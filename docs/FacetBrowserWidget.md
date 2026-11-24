@@ -133,13 +133,14 @@ What can be done with nodes comes from the `INodeActionResolver` in Core, see [F
 
 - `NodeActions.NodeActionsViewModel` keeps the actions of a set of nodes: one for the selection (`FolderContentViewModel.SelectionActions`), one for the location (`FacetBrowserWidgetViewModel.LocationActions`, shared by the address bar and the folder content). It resolves them in the background whenever the nodes change.
 - Menus list every action, the default ones semi-bold like Explorer's default verb, with details such as the applications as tool tip. Entries come from `NodeActionMenuItemTheme` in `App.axaml`.
+- An action naming a target, eg. the application, shows the target's icon in front of its name, in menus and on the status bar button (`NodeActionLabelTemplate`).
 - Actions so far:
 
 | Action | For | Default | What it does |
 |---|---|---|---|
 | Enter | one folder, not the location | yes | Navigates there. |
 | Open in new windows | several folders | yes | Opens a new window per folder, after asking; see below. Not offered without session commands, eg. in the snapshot tool. |
-| Open with … / Open | files | yes | Opens them with their default applications, like Explorer. Names the application if it opens all of them, eg. "Open with Notepad++". |
+| Open with … / Open | files | yes | Opens them with their default applications, like Explorer. Names the application with its icon if it opens all of them, eg. "Open with [icon] Notepad++". |
 | Reveal in Explorer / file manager | files and folders, not the root | no | Opens their folders in the system's file manager with them selected. |
 
 - Default actions of a mixed selection all run: Enter on a folder and two files enters the folder and opens the files.

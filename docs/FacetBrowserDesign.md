@@ -17,6 +17,7 @@ Implemented in `Cellini.Core` as a minimal slice:
 | VFS | `VFS.IVirtualFileSystem`, `VFS.VirtualFileSystem`, `VFS.VFSEntry`, `VFS.VFSChange`, `VFS.VFSPaths` | One VFS per app over `System.IO.Abstractions` (`IFileSystem`), so tests run against `MockFileSystem`. Concurrent reads of a folder are shared, listings are cached while the folder is watched, one watcher per folder shared by all subscribers. Changes are reported with kind and names. The Windows root lists the drives and polls for drives arriving and leaving. Native path conversion. |
 | VFS component | `VFS.VFSNodeProvider` | Root provider of structural nodes (drives, folders, files) on top of the VFS. Does no IO of its own. Re-keys renamed children, then rediscovers the whole folder on any change. |
 | Actions | `Actions.NodeAction`, `Actions.INodeActionResolver`, `Actions.NodeActionResolver`, `Actions.INodeActionProvider`, `Actions.BrowsingNodeActionProvider`, `Browsing.IFacetBrowserHost` | What can be done with nodes, collected from providers and cached. See [Actions](#actions). |
+| Images | `Imaging.EncodedImage`, `Imaging.PngEncoder` | Images as immutable encoded files with format and size, eg. application icons, so Core needs no image library and each client decodes them its own way. |
 | Desktop shell | `Desktop.IDesktopShell`, `Desktop.Windows.WindowsDesktopShell`, `Desktop.Linux.LinuxDesktopShell`, `Desktop.DesktopShellNodeActionProvider` | Opening files with their default applications and revealing them in the system's file manager, the way the platform's file manager does. |
 | Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. Goes back or forward several entries at once; the history can be captured and restored as `NavigationHistory`, eg. to copy it to a new window. Follows renames of the location and its ancestors, history included. |
 
@@ -114,6 +115,7 @@ Browsers are visitors. The store reacts to their view states; browsers only repo
 What a user can do with nodes, eg. entering a folder, opening files or a Facet's own operations. Called actions, not verbs: Windows shell verbs are only one source of them.
 
 - A `NodeAction` has a stable id, a label, optional detail and icon name, an order, whether it is a default action, the nodes it applies to and how to run it.
+  It may name a target (`NodeActionTarget`), eg. the application opening the files, with an icon (`EncodedImage`). The target's name ends the label, eg. "Open with VLC media player", so clients can show the icon in front of it and text clients use the label as it is.
   It is bound to the nodes and the `NodeActionContext` (browser, browser host) it was resolved for.
 - Actions are resolved for a set of nodes at once, eg. a selection, as some depend on the whole set: files of one application open together, several folders open in new windows instead of being entered.
 - `INodeActionResolver` is the only thing clients talk to. `NodeActionResolver` is a composite of `INodeActionProvider`s, eg. browsing, the desktop shell and later Facet modules, so clients do not know where actions come from.
@@ -131,9 +133,10 @@ What a user can do with nodes, eg. entering a folder, opening files or a Facet's
   So applications registered for several files at once (`MultiSelectModel` `Player`, eg. media players) get them in one call, the others one call per file.
   The default verb's handler, possibly a third-party shell extension, runs inside Cellini on its own STA thread per call. Reveal uses `SHOpenFolderAndSelectItems`, one Explorer window per folder.
   Application names come from `AssocQueryString` (`ASSOCSTR_FRIENDLYAPPNAME`); files that run themselves, eg. `.exe`, have none.
+  Application icons are the ones the shell shows (`IShellItemImageFactory`, 32 px): packaged apps (eg. Photos) by their app id in `shell:AppsFolder`, others by their program file. They are handed out as PNG `EncodedImage`s (`PngEncoder`), so clients need no platform image format.
 - Linux (`LinuxDesktopShell`) does what GIO based file managers do: files are grouped by their default application (`xdg-mime`), whose `.desktop` file decides whether it gets all files at once (`%F`, `%U`) or one start per file (`%f`, `%u`).
-  Files without a known application go to `xdg-open` one by one. Reveal calls `org.freedesktop.FileManager1.ShowItems` via `gdbus`, and opens the folders if no file manager answers. Not run on Linux yet.
-- Shells cache application names per file type for 30 s.
+  Files without a known application go to `xdg-open` one by one. Icons are the `.desktop` file's `Icon` as PNG from the hicolor theme or the pixmaps folder; SVG icons and the user's own theme are not used. Reveal calls `org.freedesktop.FileManager1.ShowItems` via `gdbus`, and opens the folders if no file manager answers. Not run on Linux yet.
+- Shells cache applications, with their icons, per file type for 30 s.
 
 ## Layering
 

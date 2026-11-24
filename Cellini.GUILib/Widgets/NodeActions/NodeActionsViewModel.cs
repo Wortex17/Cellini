@@ -36,19 +36,13 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
     public bool HasDefaultAction => _defaultActions.Count > 0;
 
     /// <returns>What Enter does, eg. <c>Open with Notepad++</c>, or <c>Open</c> if it runs several actions; empty if nothing</returns>
-    public string DefaultActionLabel => _defaultActions switch
-    {
-        [] => "",
-        [var single] => single.Label,
-        _ => "Open",
-    };
+    public string DefaultActionLabel => DefaultActionDisplay?.Label ?? "";
 
-    public string? DefaultActionIconName => _defaultActions switch
-    {
-        [] => null,
-        [var single] => single.IconName,
-        _ => "OpenInApp",
-    };
+    /// <summary>
+    /// What Enter does, as a button running <see cref="RunDefaultActionsCommand"/> shows it: icon, label and the target's icon, eg. of the application;
+    /// <c>Open</c> if it runs several actions, <c>null</c> if nothing
+    /// </summary>
+    public NodeActionMenuItemViewModel? DefaultActionDisplay { get; private set; }
 
     /// <returns>The default actions in full, eg. as tool tip of a button showing <see cref="DefaultActionLabel"/></returns>
     public string DefaultActionDescription => string.Join(Environment.NewLine, _defaultActions.Select(action => action.Detail is null ? action.Label : $"{action.Label} ({action.Detail})"));
@@ -150,11 +144,17 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
     {
         Actions = actions;
         _defaultActions = [.. actions.Where(action => action.IsDefault)];
+        DefaultActionDisplay = _defaultActions switch
+        {
+            [] => null,
+            [var single] => NodeActionMenuItemViewModel.FromAction(single, RunDefaultActionsCommand),
+            _ => new NodeActionMenuItemViewModel("Open", null, "OpenInApp", true, RunDefaultActionsCommand),
+        };
         IsResolving = false;
         OnPropertyChanged(nameof(Actions));
         OnPropertyChanged(nameof(HasDefaultAction));
         OnPropertyChanged(nameof(DefaultActionLabel));
-        OnPropertyChanged(nameof(DefaultActionIconName));
+        OnPropertyChanged(nameof(DefaultActionDisplay));
         OnPropertyChanged(nameof(DefaultActionDescription));
         UpdateMenuItems();
     }
@@ -170,7 +170,7 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
         foreach (var action in Actions)
         {
             var command = new AsyncRelayCommand(() => _runner.RunAsync([action]), AsyncRelayCommandOptions.AllowConcurrentExecutions);
-            MenuItems.Add(new NodeActionMenuItemViewModel(action.Label, action.Detail, action.IconName, action.IsDefault, command));
+            MenuItems.Add(NodeActionMenuItemViewModel.FromAction(action, command));
         }
         if (MenuItems.Count == 0)
             MenuItems.Add(NodeActionMenuItemViewModel.CreateHint("No actions"));

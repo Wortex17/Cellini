@@ -1,6 +1,7 @@
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.Browsing;
 using Cellini.Core.Desktop;
+using Cellini.Core.Imaging;
 using Cellini.Core.Nodes;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
@@ -72,13 +73,15 @@ internal sealed class RecordingDesktopShell : IDesktopShell
 
     public string RevealLabel => "Reveal in test shell";
 
-    public ValueTask<string?> GetDefaultApplicationNameAsync(string nativePath, CancellationToken cancellationToken = default)
+    public ValueTask<DesktopApplication?> GetDefaultApplicationAsync(string nativePath, CancellationToken cancellationToken = default)
         => ValueTask.FromResult(Path.GetExtension(nativePath) switch
         {
-            ".txt" => "Test Editor",
-            ".png" => "Test Viewer",
+            ".txt" => new DesktopApplication("Test Editor", EditorIcon),
+            ".png" => new DesktopApplication("Test Viewer", null),
             _ => null,
         });
+
+    public static EncodedImage EditorIcon { get; } = PngEncoder.EncodeBgra(1, 1, [0, 0, 0, 255]);
 
     public Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
     {

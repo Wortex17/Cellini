@@ -21,17 +21,31 @@
             <SolidColorBrush x:Key="FolderIconBrush" Color="#E3B341" />
             <SolidColorBrush x:Key="FileIconBrush" Color="#8A8F98" />
 
+            <!-- The label of a node action, with the target's icon in front of the target's name, eg. "Open with [icon] VLC media player" -->
+            <DataTemplate x:Key="NodeActionLabelTemplate" x:DataType="nodeActions:NodeActionMenuItemViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding LabelBeforeTarget}" Classes.default-action="{Binding IsDefault}" VerticalAlignment="Center" />
+                    <Image Width="16"
+                           Height="16"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding HasTargetIcon}"
+                           Source="{Binding TargetIcon, Converter={x:Static converters:EncodedImageBitmapConverter.Instance}}" />
+                    <TextBlock Text="{Binding TargetName}"
+                               IsVisible="{Binding HasTarget}"
+                               Classes.default-action="{Binding IsDefault}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+
             <!--
-            Entries of node action menus (NodeActionsViewModel.MenuItems), eg. context menus of items: icon, label, the default actions in semi-bold like Explorer's default verb.
+            Entries of node action menus (NodeActionsViewModel.MenuItems), eg. context menus of items: icon, label with the target's icon, the default actions in semi-bold like Explorer's default verb.
             Set as ItemContainerTheme on the MenuFlyout itself, see docs/AvaloniaQuirks.md.
             -->
             <ControlTheme x:Key="NodeActionMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="nodeActions:NodeActionMenuItemViewModel">
                 <Setter Property="Header" Value="{Binding}" />
-                <Setter Property="HeaderTemplate">
-                    <DataTemplate x:DataType="nodeActions:NodeActionMenuItemViewModel">
-                        <TextBlock Text="{Binding Label}" Classes.default-action="{Binding IsDefault}" />
-                    </DataTemplate>
-                </Setter>
+                <Setter Property="HeaderTemplate" Value="{StaticResource NodeActionLabelTemplate}" />
                 <Setter Property="ToolTip.Tip" Value="{Binding Detail}" />
                 <Setter Property="Command" Value="{Binding Command}" />
                 <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />

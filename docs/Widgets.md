@@ -62,6 +62,7 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | Collection sync | `GUILib.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
 | Natural sorting | `GUILib.Text.NaturalStringComparer` | Explorer-like name order, `file2` before `file10`. |
 | Icon names | `AvaloniaUI.Converters.MaterialIconKindConverter` | Maps icon names from view models (eg. `WeatherNight`) to Material icons. |
+| Images | `AvaloniaUI.Converters.EncodedImageBitmapConverter` | Turns `EncodedImage`s from view models, eg. application icons, into bitmaps; one per image. |
 
 ## Shared styles (`App.axaml`)
 
@@ -73,6 +74,7 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | `DataGrid.widget-grid` | Set by `DataGridWidget`: Explorer-like density (22px rows, 26px header), no grid lines, no cell outline, chevron sort indicator. |
 | `TextBlock.cell`, `TextBlock.secondary` | Text cells of widget grids, and toned-down detail cells. |
 | `NodeActionMenuItemTheme` (resource), `TextBlock.default-action` | Entries of node action menus: icon, label, default actions semi-bold. Set as `ItemContainerTheme` on the `MenuFlyout`. |
+| `NodeActionLabelTemplate` (resource) | Label of a node action with the target's icon in front of the target's name, eg. "Open with [icon] VLC media player". Used by the menu entries and the status bar's selection button. |
 | Resources | `FolderIconGeometry`, `FileIconGeometry`, `FolderIconBrush`, `FileIconBrush`; dark theme overrides of the background and input fields. |
 
 ## Tests

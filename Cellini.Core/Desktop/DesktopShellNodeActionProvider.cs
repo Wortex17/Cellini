@@ -47,17 +47,19 @@ public sealed class DesktopShellNodeActionProvider : INodeActionProvider
 
     private async Task<NodeAction> CreateOpenActionAsync(List<(Node Node, string NativePath)> files, CancellationToken cancellationToken)
     {
-        var applicationNames = new List<string?>();
+        var applications = new List<DesktopApplication?>();
         foreach (var file in files)
-            applicationNames.Add(await _shell.GetDefaultApplicationNameAsync(file.NativePath, cancellationToken));
-        var distinctNames = applicationNames.Distinct(StringComparer.Ordinal).ToList();
+            applications.Add(await _shell.GetDefaultApplicationAsync(file.NativePath, cancellationToken));
+        var distinctNames = applications.Select(application => application?.Name).Distinct(StringComparer.Ordinal).ToList();
 
         // Name the application only if it opens every file
-        var label = distinctNames is [{ } singleName] ? $"Open with {singleName}" : "Open";
+        var singleApplication = distinctNames is [not null] ? applications[0] : null;
+        var label = singleApplication is null ? "Open" : $"Open with {singleApplication.Name}";
         var knownNames = distinctNames.OfType<string>().ToList();
         return new NodeAction(NodeActionIds.OpenWithDefaultApplication, label, [.. files.Select(file => file.Node)],
             (targets, token) => _shell.OpenWithDefaultApplicationsAsync(ToNativePaths(targets), token))
         {
+            Target = singleApplication is null ? null : new NodeActionTarget(singleApplication.Name, singleApplication.Icon),
             Detail = distinctNames.Count > 1 && knownNames.Count > 0 ? string.Join(", ", knownNames) : null,
             IconName = "OpenInApp",
             IsDefault = true,

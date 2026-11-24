@@ -19,6 +19,27 @@ public sealed class NodeAction
     /// <returns>The name to show, eg. <c>Open with Notepad++</c></returns>
     public string Label { get; }
 
+    /// <summary>
+    /// What the action hands the nodes to, eg. the application opening them; <c>null</c> if it names none
+    /// </summary>
+    /// <remarks>
+    /// Its <see cref="NodeActionTarget.Name"/> ends <see cref="Label"/>, so clients may show the target's icon in front of it, see <see cref="LabelBeforeTarget"/>.
+    /// Clients showing text only use <see cref="Label"/> as it is.
+    /// </remarks>
+    public NodeActionTarget? Target
+    {
+        get => _target;
+        init
+        {
+            if (value is not null && !Label.EndsWith(value.Name, StringComparison.Ordinal))
+                throw new ArgumentException($"The label '{Label}' of the action {Id} does not end with the name of its target '{value.Name}'. End the label with the target's name.", nameof(Target));
+            _target = value;
+        }
+    }
+
+    /// <returns>The <see cref="Label"/> without the <see cref="Target"/>'s name, eg. <c>Open with</c>; the whole label if there is no target</returns>
+    public string LabelBeforeTarget => Target is null ? Label : Label[..^Target.Name.Length].TrimEnd();
+
     /// <returns>Further information to show along the label, eg. the applications that open the files; <c>null</c> for none</returns>
     public string? Detail { get; init; }
 
@@ -75,4 +96,5 @@ public sealed class NodeAction
     public override string ToString() => $"{Id} ({Nodes.Count} nodes)";
 
     private readonly Func<IReadOnlyList<Node>, CancellationToken, Task> _execute;
+    private readonly NodeActionTarget? _target;
 }

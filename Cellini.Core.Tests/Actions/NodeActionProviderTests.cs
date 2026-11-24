@@ -79,6 +79,8 @@ public class NodeActionProviderTests
 
         Assert.Equal([NodeActionIds.OpenWithDefaultApplication, NodeActionIds.Reveal], actions.Select(action => action.Id));
         Assert.Equal("Open with Test Editor", actions[0].Label);
+        Assert.Equal("Open with", actions[0].LabelBeforeTarget);
+        Assert.Equal(new NodeActionTarget("Test Editor", RecordingDesktopShell.EditorIcon), actions[0].Target);
         Assert.True(actions[0].IsDefault);
         Assert.False(actions[1].IsDefault);
         Assert.Equal([[NativePath("a/c.txt"), NativePath("a/d.txt")]], shell.OpenedPaths);
@@ -94,6 +96,7 @@ public class NodeActionProviderTests
         var actions = await provider.GetActionsAsync([await nodes.GetAsync("a.txt"), await nodes.GetAsync("b.png")], NodeActionContext.Empty, CancellationToken.None);
 
         Assert.Equal("Open", actions[0].Label);
+        Assert.Null(actions[0].Target);
         Assert.Equal("Test Editor, Test Viewer", actions[0].Detail);
     }
 

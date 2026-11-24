@@ -13,10 +13,10 @@ public interface IDesktopShell
     /// <returns>The label of <see cref="RevealAsync"/>, eg. <c>Reveal in Explorer</c></returns>
     string RevealLabel { get; }
 
-    /// <returns>The name of the application that opens <paramref name="nativePath"/> by default, eg. <c>Notepad++</c>;
+    /// <returns>The application that opens <paramref name="nativePath"/> by default, with name and icon, eg. <c>Notepad++</c>;
     /// <c>null</c> if unknown or if the file opens itself, eg. a program</returns>
-    /// <remarks>Cached per file type, so it is cheap for many files of the same type.</remarks>
-    ValueTask<string?> GetDefaultApplicationNameAsync(string nativePath, CancellationToken cancellationToken = default);
+    /// <remarks>Cached per file type, so it is cheap for many files of the same type. The first lookup of a type may read the application's icon.</remarks>
+    ValueTask<DesktopApplication?> GetDefaultApplicationAsync(string nativePath, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Opens the files with their default applications. Files that open with the same application are handed to it together where it supports that,

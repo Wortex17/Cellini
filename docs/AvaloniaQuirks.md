@@ -141,6 +141,13 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Fix**: Start the headless app with `OverlayPopups = true`, like the snapshot tool, so popups are drawn within the window's overlay layer.
 - **Where**: `Cellini.AvaloniaUI.Tests/Headless.cs`.
 
+### Bitmaps are not decoded in widget tests
+
+- **Symptom**: A `Bitmap` created from a valid 2x1 PNG in a widget test has a size of 1x1; created from invalid bytes, it does not throw.
+- **Cause**: The widget tests use headless drawing, which stubs bitmaps instead of decoding them.
+- **Fix**: Tests check only what the converter keeps and hands out; decoding is checked with the snapshot tool, which renders with Skia.
+- **Where**: `Cellini.AvaloniaUI.Tests/Controls/EncodedImageBitmapConverterTests.cs`.
+
 ### Layout rounds sizes to whole pixels
 
 - **Symptom**: A `NodeIcon` badge computed as 14.4 pixels wide is laid out 15 pixels wide.

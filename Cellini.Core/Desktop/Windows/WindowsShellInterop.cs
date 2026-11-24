@@ -63,6 +63,86 @@ internal static class WindowsShellInterop
     [DllImport("ole32.dll")]
     public static extern void CoTaskMemFree(IntPtr memory);
 
+    public const uint AssociationStringExecutable = 2;
+
+    public const uint AssociationStringApplicationId = 21;
+
+    // SIIGBF_ICONONLY: the icon, never a thumbnail of the file's content
+    public const int ImageIconOnly = 0x00000004;
+
+    public static readonly Guid ShellItemImageFactoryInterfaceId = new("BCC18B79-BA16-442F-80C4-8A59C30C463B");
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHCreateItemFromParsingName(string path, IntPtr bindContext, [In] ref Guid interfaceId,
+        [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
+
+    [DllImport("gdi32.dll")]
+    public static extern int GetObject(IntPtr gdiObject, int size, out BitmapObject bitmap);
+
+    [DllImport("gdi32.dll")]
+    public static extern int GetDIBits(IntPtr deviceContext, IntPtr bitmap, uint startScan, uint scanLines, [Out] byte[] bits, ref BitmapInfoHeader info, uint usage);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DeleteObject(IntPtr gdiObject);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetDC(IntPtr windowHandle);
+
+    [DllImport("user32.dll")]
+    public static extern int ReleaseDC(IntPtr windowHandle, IntPtr deviceContext);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BitmapObject
+    {
+        public int Type;
+        public int Width;
+        public int Height;
+        public int WidthBytes;
+        public ushort Planes;
+        public ushort BitsPerPixel;
+        public IntPtr Bits;
+    }
+
+    /// <summary>
+    /// <c>BITMAPINFOHEADER</c>, followed by room for the colour masks <c>GetDIBits</c> may write
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BitmapInfoHeader
+    {
+        public uint Size;
+        public int Width;
+        public int Height;
+        public ushort Planes;
+        public ushort BitCount;
+        public uint Compression;
+        public uint SizeImage;
+        public int XPelsPerMeter;
+        public int YPelsPerMeter;
+        public uint ColorsUsed;
+        public uint ColorsImportant;
+        public uint ColorMask0;
+        public uint ColorMask1;
+        public uint ColorMask2;
+        public uint ColorMask3;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Size
+    {
+        public int Width;
+        public int Height;
+    }
+
+    [ComImport]
+    [Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IShellItemImageFactory
+    {
+        [PreserveSig]
+        int GetImage(Size size, int flags, out IntPtr bitmap);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct ContextMenuInvokeCommandInfo
     {

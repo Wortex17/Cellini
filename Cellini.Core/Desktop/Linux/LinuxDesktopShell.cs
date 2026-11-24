@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using Cellini.Core.Imaging;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Desktop.Linux;
@@ -19,12 +20,18 @@ public sealed class LinuxDesktopShell : IDesktopShell
     {
         _logger = logger;
         _defaultEntries = new DesktopShellCache<LinuxDesktopEntry?>(timeProvider ?? TimeProvider.System);
+        _icons = new DesktopShellCache<EncodedImage?>(timeProvider ?? TimeProvider.System);
     }
 
     public string RevealLabel => "Reveal in file manager";
 
-    public async ValueTask<string?> GetDefaultApplicationNameAsync(string nativePath, CancellationToken cancellationToken = default)
-        => (await GetDefaultEntryAsync(nativePath, cancellationToken))?.Name;
+    public async ValueTask<DesktopApplication?> GetDefaultApplicationAsync(string nativePath, CancellationToken cancellationToken = default)
+    {
+        if (await GetDefaultEntryAsync(nativePath, cancellationToken) is not { } entry)
+            return null;
+        var icon = entry.Icon is null ? null : ReadIcon(entry.Icon);
+        return new DesktopApplication(entry.Name, icon);
+    }
 
     public async Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
     {
@@ -70,6 +77,17 @@ public sealed class LinuxDesktopShell : IDesktopShell
             StartDetached("xdg-open", [folder]);
     }
 
+    /// <returns>The XDG data folders, the user's first, eg. <c>~/.local/share</c>, <c>/usr/share</c></returns>
+    private static IReadOnlyList<string> GetDataFolders()
+    {
+        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } home
+            ? home
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        var dataFolders = (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dirs ? dirs : "/usr/local/share:/usr/share")
+            .Split(':', StringSplitOptions.RemoveEmptyEntries);
+        return [dataHome, .. dataFolders];
+    }
+
     /// <returns>The <c>.desktop</c> entry of the default application of <paramref name="nativePath"/>, <c>null</c> if unknown</returns>
     private async ValueTask<LinuxDesktopEntry?> GetDefaultEntryAsync(string nativePath, CancellationToken cancellationToken)
     {
@@ -95,14 +113,10 @@ public sealed class LinuxDesktopShell : IDesktopShell
     /// <returns>The entry with the desktop file id <paramref name="desktopId"/>, eg. <c>org.gnome.gedit.desktop</c>, from the XDG data folders</returns>
     private LinuxDesktopEntry? LoadDesktopEntry(string desktopId)
     {
-        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } home
-            ? home
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-        var dataFolders = (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dirs ? dirs : "/usr/local/share:/usr/share")
-            .Split(':', StringSplitOptions.RemoveEmptyEntries);
+        var dataFolders = GetDataFolders();
         // Ids of files in subfolders join the folder names with '-', eg. kde4-kate.desktop for kde4/kate.desktop
         string[] relativePaths = desktopId.Contains('-') ? [desktopId, desktopId.Replace('-', '/')] : [desktopId];
-        foreach (var dataFolder in dataFolders.Prepend(dataHome))
+        foreach (var dataFolder in dataFolders)
         {
             foreach (var relativePath in relativePaths)
             {
@@ -120,6 +134,42 @@ public sealed class LinuxDesktopShell : IDesktopShell
         }
         _logger.LogDebug("Found no desktop entry {DesktopId}", desktopId);
         return null;
+    }
+
+    /// <returns>The PNG icon <paramref name="icon"/>, a name in the hicolor theme or an absolute path; <c>null</c> if there is none, only an SVG or no valid PNG</returns>
+    /// <remarks>Looks in the hicolor theme, which every theme falls back to, and in the pixmaps folder; the user's theme is not followed.</remarks>
+    private EncodedImage? ReadIcon(string icon)
+    {
+        if (_icons.TryGetValue(icon, out var cachedIcon))
+            return cachedIcon;
+        IEnumerable<string> candidates;
+        if (Path.IsPathRooted(icon))
+        {
+            candidates = [icon];
+        }
+        else
+        {
+            var iconFolders = GetDataFolders().Select(folder => Path.Combine(folder, "icons", "hicolor")).ToList();
+            candidates = IconSizes
+                .SelectMany(size => iconFolders.Select(folder => Path.Combine(folder, size, "apps", icon + ".png")))
+                .Append(Path.Combine("/usr/share/pixmaps", icon + ".png"));
+        }
+
+        EncodedImage? image = null;
+        foreach (var candidate in candidates.Where(candidate => candidate.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                if (File.Exists(candidate) && EncodedImage.TryFromPng(File.ReadAllBytes(candidate), out image))
+                    break;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogDebug(exception, "Could not read the icon {FilePath}", candidate);
+            }
+        }
+        _icons.SetValue(icon, image);
+        return image;
     }
 
     private void StartDetached(string fileName, IEnumerable<string> arguments)
@@ -161,5 +211,11 @@ public sealed class LinuxDesktopShell : IDesktopShell
     }
 
     private readonly ILogger<LinuxDesktopShell> _logger;
+    /// <summary>
+    /// Icon sizes to look for, the best fit for menus first
+    /// </summary>
+    private static readonly string[] IconSizes = ["32x32", "48x48", "64x64", "24x24", "128x128", "256x256", "16x16"];
+
     private readonly DesktopShellCache<LinuxDesktopEntry?> _defaultEntries;
+    private readonly DesktopShellCache<EncodedImage?> _icons;
 }

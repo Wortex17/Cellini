@@ -23,6 +23,10 @@
                 </ControlTheme>
             </Setter>
         </Style>
+        <!-- The default action's label in the selection button is not highlighted like in menus -->
+        <Style Selector="TextBlock.default-action">
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
         <Style Selector="RadioButton">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="MinHeight" Value="0" />
@@ -80,9 +84,9 @@
                             IsEnabled="{Binding SelectionActions.HasDefaultAction}"
                             ToolTip.Tip="{Binding SelectionActions.DefaultActionDescription}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <materialIcons:MaterialIcon Kind="{Binding SelectionActions.DefaultActionIconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}"
+                            <materialIcons:MaterialIcon Kind="{Binding SelectionActions.DefaultActionDisplay.IconName, FallbackValue={x:Null}, Converter={x:Static converters:MaterialIconKindConverter.Instance}}"
                                                         IsVisible="{Binding SelectionActions.HasDefaultAction}" />
-                            <TextBlock Text="{Binding SelectionActions.DefaultActionLabel}" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                            <ContentControl Content="{Binding SelectionActions.DefaultActionDisplay}" ContentTemplate="{StaticResource NodeActionLabelTemplate}" MaxWidth="280" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="SelectionActionsButton" Classes="soft" Padding="2,3" ToolTip.Tip="All actions for the selection">

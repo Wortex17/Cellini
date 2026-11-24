@@ -8,13 +8,15 @@ namespace Cellini.Core.Desktop.Linux;
 /// <param name="Name">The application's name, unlocalized</param>
 /// <param name="Exec">The command line template with field codes, eg. <c>vlc --started-from-file %U</c></param>
 /// <param name="FilePath">Where the entry was read from, for the <c>%k</c> field code; <c>null</c> if unknown</param>
-public sealed record LinuxDesktopEntry(string Name, string Exec, string? FilePath = null)
+/// <param name="Icon">The icon's name in the icon theme, eg. <c>vlc</c>, or an absolute path; <c>null</c> for none</param>
+public sealed record LinuxDesktopEntry(string Name, string Exec, string? FilePath = null, string? Icon = null)
 {
     /// <returns>The entry of the <c>[Desktop Entry]</c> group in <paramref name="content"/>, <c>null</c> without <c>Name</c> or <c>Exec</c></returns>
     public static LinuxDesktopEntry? TryParse(string content, string? filePath = null)
     {
         string? name = null;
         string? exec = null;
+        string? icon = null;
         var isInMainGroup = false;
         foreach (var rawLine in content.Split('\n'))
         {
@@ -37,8 +39,10 @@ public sealed record LinuxDesktopEntry(string Name, string Exec, string? FilePat
                 name = value;
             else if (key == "Exec")
                 exec = value;
+            else if (key == "Icon")
+                icon = value;
         }
-        return name is null || exec is null ? null : new LinuxDesktopEntry(name, exec, filePath);
+        return name is null || exec is null ? null : new LinuxDesktopEntry(name, exec, filePath, string.IsNullOrEmpty(icon) ? null : icon);
     }
 
     /// <summary>

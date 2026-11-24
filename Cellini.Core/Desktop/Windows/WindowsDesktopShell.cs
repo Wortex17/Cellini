@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using Cellini.Core.Imaging;
 using Microsoft.Extensions.Logging;
 using static Cellini.Core.Desktop.Windows.WindowsShellInterop;
 
@@ -18,28 +19,27 @@ namespace Cellini.Core.Desktop.Windows;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDesktopShell : IDesktopShell
 {
-    /// <param name="timeProvider">Measures the age of cached application names; <c>null</c> for the system time</param>
+    /// <param name="timeProvider">Measures the age of cached applications; <c>null</c> for the system time</param>
     public WindowsDesktopShell(ILogger<WindowsDesktopShell> logger, TimeProvider? timeProvider = null)
     {
         _logger = logger;
-        _applicationNames = new DesktopShellCache<string?>(timeProvider ?? TimeProvider.System);
+        _applications = new DesktopShellCache<DesktopApplication?>(timeProvider ?? TimeProvider.System);
     }
 
     public string RevealLabel => "Reveal in Explorer";
 
-    public ValueTask<string?> GetDefaultApplicationNameAsync(string nativePath, CancellationToken cancellationToken = default)
+    public async ValueTask<DesktopApplication?> GetDefaultApplicationAsync(string nativePath, CancellationToken cancellationToken = default)
     {
         var extension = Path.GetExtension(nativePath);
         if (string.IsNullOrEmpty(extension))
-            return ValueTask.FromResult<string?>(null);
-        // Registry lookups, cheap enough for the calling thread
-        if (!_applicationNames.TryGetValue(extension, out var name))
-        {
-            name = QueryApplicationName(extension);
-            _logger.LogTrace("Files of type {FileExtension} open with {ApplicationName}", extension, name ?? "(unknown)");
-            _applicationNames.SetValue(extension, name);
-        }
-        return ValueTask.FromResult(name);
+            return null;
+        if (_applications.TryGetValue(extension, out var application))
+            return application;
+        // Reading the icon may load the application's file, so it runs in the background
+        application = await RunOnShellThreadAsync("look up the default application", () => QueryApplication(extension));
+        _logger.LogTrace("Files of type {FileExtension} open with {ApplicationName}, icon {Icon}", extension, application?.Name ?? "(unknown)", application?.Icon);
+        _applications.SetValue(extension, application);
+        return application;
     }
 
     public Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
@@ -72,19 +72,28 @@ public sealed class WindowsDesktopShell : IDesktopShell
     }
 
     private Task RunOnShellThreadAsync(string operation, Action action)
+        => RunOnShellThreadAsync<object?>(operation, () =>
+        {
+            action();
+            return null;
+        });
+
+    /// <returns>The result of <paramref name="function"/>; <c>default</c> if it failed, which is logged</returns>
+    private Task<T?> RunOnShellThreadAsync<T>(string operation, Func<T?> function)
     {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<T?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
+            var result = default(T);
             try
             {
-                action();
+                result = function();
             }
             catch (Exception exception)
             {
                 _logger.LogError(exception, "The shell failed to {ShellOperation}", operation);
             }
-            completion.SetResult();
+            completion.SetResult(result);
         })
         {
             IsBackground = true,
@@ -196,15 +205,120 @@ public sealed class WindowsDesktopShell : IDesktopShell
         }
     }
 
-    /// <returns>The friendly name of the application opening <paramref name="extension"/>, <c>null</c> if unknown or if the files run themselves, eg. <c>.exe</c></returns>
-    private static string? QueryApplicationName(string extension)
+    /// <returns>The application opening <paramref name="extension"/>, <c>null</c> if unknown or if the files run themselves, eg. <c>.exe</c></returns>
+    private DesktopApplication? QueryApplication(string extension)
     {
         // Programs and scripts are their own command, eg. "%1" %*
         var command = QueryAssociationString(AssociationStringCommand, extension);
         if (command is not null && (command.StartsWith("\"%1\"", StringComparison.Ordinal) || command.StartsWith("%1", StringComparison.Ordinal)))
             return null;
         var name = QueryAssociationString(AssociationStringFriendlyApplicationName, extension);
-        return string.IsNullOrWhiteSpace(name) ? null : name;
+        return string.IsNullOrWhiteSpace(name) ? null : new DesktopApplication(name, ReadApplicationIcon(extension));
+    }
+
+    /// <returns>The icon of the application opening <paramref name="extension"/>, <c>null</c> if there is none</returns>
+    /// <remarks>
+    /// Asks the shell for the icon it shows for the application: packaged apps (eg. Photos) by their app id in the apps folder, as they have no program file of their own,
+    /// others by their program file.
+    /// </remarks>
+    private EncodedImage? ReadApplicationIcon(string extension)
+    {
+        var applicationId = QueryAssociationString(AssociationStringApplicationId, extension);
+        var executable = QueryAssociationString(AssociationStringExecutable, extension);
+        string?[] candidates = [applicationId is null ? null : @"shell:AppsFolder\" + applicationId, executable];
+        foreach (var candidate in candidates.OfType<string>())
+        {
+            try
+            {
+                if (TryReadShellItemIcon(candidate) is { } icon)
+                    return icon;
+            }
+            catch (Exception exception) when (exception is COMException or InvalidCastException or ArgumentException)
+            {
+                // The application still gets its name, only without icon
+                _logger.LogWarning(exception, "Could not read the icon of {IconCandidate}", candidate);
+            }
+        }
+        _logger.LogDebug("Found no icon for the application of {FileExtension}, tried {IconCandidates}", extension, candidates.OfType<string>());
+        return null;
+    }
+
+    /// <returns>The icon the shell shows for the item <paramref name="parsingName"/>, eg. a program file; <c>null</c> if it has none</returns>
+    private static EncodedImage? TryReadShellItemIcon(string parsingName)
+    {
+        var interfaceId = ShellItemImageFactoryInterfaceId;
+        if (SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref interfaceId, out var factory) < 0)
+            return null;
+        try
+        {
+            if (factory.GetImage(new WindowsShellInterop.Size { Width = IconSize, Height = IconSize }, ImageIconOnly, out var bitmap) < 0)
+                return null;
+            try
+            {
+                return ToPng(bitmap);
+            }
+            finally
+            {
+                DeleteObject(bitmap);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(factory);
+        }
+    }
+
+    private static EncodedImage? ToPng(IntPtr bitmap)
+    {
+        if (GetObject(bitmap, Marshal.SizeOf<BitmapObject>(), out var bitmapObject) == 0 || bitmapObject.Width <= 0 || bitmapObject.Height == 0)
+            return null;
+        var width = bitmapObject.Width;
+        var height = Math.Abs(bitmapObject.Height);
+        // A negative height asks for the rows top-down; 40 is the size of the header without the colour masks
+        var header = new BitmapInfoHeader { Size = 40, Width = width, Height = -height, Planes = 1, BitCount = 32 };
+        var pixels = new byte[width * height * 4];
+        var deviceContext = GetDC(IntPtr.Zero);
+        try
+        {
+            if (GetDIBits(deviceContext, bitmap, 0, (uint)height, pixels, ref header, 0) == 0)
+                return null;
+        }
+        finally
+        {
+            ReleaseDC(IntPtr.Zero, deviceContext);
+        }
+        FixAlpha(pixels);
+        return PngEncoder.EncodeBgra(width, height, pixels);
+    }
+
+    /// <summary>
+    /// Turns the shell's pixels into plain BGRA: bitmaps without any alpha become opaque, premultiplied ones are divided by their alpha
+    /// </summary>
+    /// <remarks>The shell does not say whether its pixels are premultiplied; a colour brighter than its alpha proves they are not.</remarks>
+    private static void FixAlpha(byte[] pixels)
+    {
+        var hasAlpha = false;
+        var isPremultiplied = true;
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            var alpha = pixels[index + 3];
+            hasAlpha |= alpha != 0;
+            if (pixels[index] > alpha || pixels[index + 1] > alpha || pixels[index + 2] > alpha)
+                isPremultiplied = false;
+        }
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            var alpha = pixels[index + 3];
+            if (!hasAlpha)
+            {
+                pixels[index + 3] = 255;
+            }
+            else if (isPremultiplied && alpha is > 0 and < 255)
+            {
+                for (var channel = 0; channel < 3; channel++)
+                    pixels[index + channel] = (byte)Math.Min(255, pixels[index + channel] * 255 / alpha);
+            }
+        }
     }
 
     private static string? QueryAssociationString(uint associationString, string extension)
@@ -218,5 +332,10 @@ public sealed class WindowsDesktopShell : IDesktopShell
     }
 
     private readonly ILogger<WindowsDesktopShell> _logger;
-    private readonly DesktopShellCache<string?> _applicationNames;
+    /// <summary>
+    /// Icons are read at 32 pixels, enough for 16 pixel menu icons at twice the usual scale
+    /// </summary>
+    private const int IconSize = 32;
+
+    private readonly DesktopShellCache<DesktopApplication?> _applications;
 }

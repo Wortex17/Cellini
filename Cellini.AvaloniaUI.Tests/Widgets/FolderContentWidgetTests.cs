@@ -149,8 +149,8 @@ public sealed class FolderContentWidgetTests : IDisposable
 
         public string RevealLabel => "Reveal in test shell";
 
-        public ValueTask<string?> GetDefaultApplicationNameAsync(string nativePath, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(Path.GetExtension(nativePath) == ".txt" ? "Test Editor" : null);
+        public ValueTask<DesktopApplication?> GetDefaultApplicationAsync(string nativePath, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(Path.GetExtension(nativePath) == ".txt" ? new DesktopApplication("Test Editor", null) : null);
 
         public Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
         {
