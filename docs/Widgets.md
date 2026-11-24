@@ -66,6 +66,14 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | `TextBlock.cell`, `TextBlock.secondary` | Text cells of widget grids, and toned-down detail cells. |
 | Resources | `FolderIconGeometry`, `FileIconGeometry`, `FolderIconBrush`, `FileIconBrush`; dark theme overrides of the background and input fields. |
 
+## Tests
+
+Widgets are tested in `Cellini.AvaloniaUI.Tests` on Avalonia's headless platform, with the app's styles and resources:
+show a widget with `Headless.Show`, drive it with `window.Click(control)` or `window.Press(key, physicalKey)`, then check view model state and layout.
+Tests that wait for the app, eg. a delayed save or a folder loading, use `Headless.Run(async () => ...)` and `Headless.WaitUntilAsync`.
+Nothing is drawn; use the `cellini-snapshot` skill to look at the GUI. View models are tested in `Cellini.GUILib.Tests`.
+Add a test when adding or fixing a widget's behaviour; keep them about behaviour, not the exact visual tree.
+
 ## Avalonia quirks
 
 Known Avalonia surprises and how we handle them are collected in [AvaloniaQuirks.md](AvaloniaQuirks.md).

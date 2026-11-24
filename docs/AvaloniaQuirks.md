@@ -89,10 +89,24 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Fix**: Override `RegionColor` via `FluentTheme.Palettes` and the `TextControlBackground*` brushes in the dark theme dictionary.
 - **Where**: `App.axaml`.
 
-## Headless rendering (snapshot tool)
+## Headless platform (snapshot tool and widget tests)
 
 ### Headless frames cannot be resized by Skia
 
 - **Symptom**: `CreateScaledBitmap` on a captured headless frame throws "Invalid source bitmap type".
 - **Fix**: Render at the wanted scale with `SetRenderScaling` instead.
 - **Where**: `tools/Cellini.Snapshot` in the workspace repo.
+
+### Timers do not fire while a test blocks the UI thread
+
+- **Symptom**: In a headless widget test, a `DispatcherTimer` never ticks, eg. the grid's delayed column width save, although the test runs `Dispatcher.UIThread.RunJobs()` in a loop for seconds.
+- **Cause**: `RunJobs` only runs posted jobs. Timers are fired by the headless session's dispatcher loop, which cannot run while the test holds the UI thread.
+- **Fix**: Await while waiting (`await Task.Delay`), so the session's loop runs, timers included: `Headless.Run(async () => ...)` with `Headless.WaitUntilAsync`.
+- **Where**: `Cellini.AvaloniaUI.Tests/Headless.cs`.
+
+### Layout rounds sizes to whole pixels
+
+- **Symptom**: A `NodeIcon` badge computed as 14.4 pixels wide is laid out 15 pixels wide.
+- **Cause**: `UseLayoutRounding` is on by default and snaps bounds to device pixels.
+- **Fix**: Tests compare laid-out sizes with a tolerance of one pixel.
+- **Where**: `Cellini.AvaloniaUI.Tests/Controls/NodeIconTests.cs`.

@@ -16,4 +16,4 @@ Windows 10 and Arch Linux.
 - [Command line](docs/CommandLine.md): options of the desktop app, eg. opening the window at a given size and position.
 - [Facet browser design](docs/FacetBrowserDesign.md) and [facet browser widget](docs/FacetBrowserWidget.md).
 - [Sessions design](docs/SessionsDesign.md): users, sessions, windows and terminals, and where their preferences are kept.
-- [Widget index](docs/Widgets.md) and [Avalonia quirks](docs/AvaloniaQuirks.md), for development.
+- [Widget index](docs/Widgets.md), including how widgets are tested, and [Avalonia quirks](docs/AvaloniaQuirks.md), for development.

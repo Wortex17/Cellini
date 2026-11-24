@@ -5,6 +5,7 @@
     <File Path="global.json" />
     <File Path="nuget.config" />
   </Folder>
+  <Project Path="Cellini.AvaloniaUI.Tests/Cellini.AvaloniaUI.Tests.csproj" />
   <Project Path="Cellini.AvaloniaUI/Cellini.AvaloniaUI.csproj" />
   <Project Path="Cellini.CLI/Cellini.CLI.csproj" />
   <Project Path="Cellini.Core.Tests/Cellini.Core.Tests.csproj" />
