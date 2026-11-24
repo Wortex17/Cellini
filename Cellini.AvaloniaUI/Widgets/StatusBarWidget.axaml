@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cellini.GUILib.Widgets.StatusBar"
+             xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.StatusBarWidget"
              x:DataType="vm:StatusBarViewModel">
@@ -10,19 +11,7 @@
                 <RadioButton GroupName="FolderContentViewMode" Content="Details" IsChecked="{Binding IsDetailsView}" />
                 <RadioButton GroupName="FolderContentViewMode" Content="Icons" IsChecked="{Binding IsIconsView}" />
 
-                <Border Classes="segmented" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Classes="segment" GroupName="ThemeMode" IsChecked="{Binding IsThemeModeAuto}" ToolTip.Tip="Theme: like the system">
-                            <materialIcons:MaterialIcon Kind="ThemeLightDark" />
-                        </RadioButton>
-                        <RadioButton Classes="segment" GroupName="ThemeMode" IsChecked="{Binding IsThemeModeLight}" ToolTip.Tip="Theme: light">
-                            <materialIcons:MaterialIcon Kind="WeatherSunny" />
-                        </RadioButton>
-                        <RadioButton Classes="segment" GroupName="ThemeMode" IsChecked="{Binding IsThemeModeDark}" ToolTip.Tip="Theme: dark">
-                            <materialIcons:MaterialIcon Kind="WeatherNight" />
-                        </RadioButton>
-                    </StackPanel>
-                </Border>
+                <widgets:ChoiceSwitchWidget DataContext="{Binding ThemeModeSwitch}" VerticalAlignment="Center" />
 
                 <Button Classes="soft" ToolTip.Tip="Settings" Margin="-8,0,0,0">
                     <materialIcons:MaterialIcon Kind="Cog" />

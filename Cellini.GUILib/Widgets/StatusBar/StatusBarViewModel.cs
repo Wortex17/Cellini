@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
+using Cellini.GUILib.Widgets.ChoiceSwitch;
 using Cellini.GUILib.Widgets.FolderContent;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -33,23 +34,10 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         set => _content.IsIconsView = value;
     }
 
-    public bool IsThemeModeAuto
-    {
-        get => _appearance.ThemeMode == ThemeMode.Auto;
-        set => SetThemeModeIfChecked(ThemeMode.Auto, value);
-    }
-
-    public bool IsThemeModeLight
-    {
-        get => _appearance.ThemeMode == ThemeMode.Light;
-        set => SetThemeModeIfChecked(ThemeMode.Light, value);
-    }
-
-    public bool IsThemeModeDark
-    {
-        get => _appearance.ThemeMode == ThemeMode.Dark;
-        set => SetThemeModeIfChecked(ThemeMode.Dark, value);
-    }
+    /// <summary>
+    /// Cycles through auto, light and dark theme; follows the <see cref="AppearanceSettings"/>
+    /// </summary>
+    public ChoiceSwitchViewModel ThemeModeSwitch { get; }
 
     /// <summary>
     /// Clears all <see cref="IUserPreferences"/>, ie. resets the theme and any other stored GUI setting to its default
@@ -61,6 +49,14 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         _content = content;
         _appearance = appearance;
         ClearPreferencesCommand = new RelayCommand(preferences.Clear);
+        ThemeModeSwitch = new ChoiceSwitchViewModel("Theme",
+            [
+                new ChoiceSwitchOptionViewModel(ThemeMode.Auto, "Auto (like the system)", "ThemeLightDark"),
+                new ChoiceSwitchOptionViewModel(ThemeMode.Light, "Light", "WeatherSunny"),
+                new ChoiceSwitchOptionViewModel(ThemeMode.Dark, "Dark", "WeatherNight"),
+            ],
+            appearance.ThemeMode);
+        ThemeModeSwitch.SelectedOptionChanged += HandleThemeModeSwitchChanged;
         content.PropertyChanged += HandleContentPropertyChanged;
         content.Items.CollectionChanged += HandleItemsChanged;
         appearance.PropertyChanged += HandleAppearancePropertyChanged;
@@ -71,6 +67,7 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         _content.PropertyChanged -= HandleContentPropertyChanged;
         _content.Items.CollectionChanged -= HandleItemsChanged;
         _appearance.PropertyChanged -= HandleAppearancePropertyChanged;
+        ThemeModeSwitch.SelectedOptionChanged -= HandleThemeModeSwitchChanged;
     }
 
     private static string FormatCount(int count) => count == 1 ? "1 item" : $"{count} items";
@@ -100,22 +97,15 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// Radio buttons also report being unchecked; only the checked one decides the mode
-    /// </summary>
-    private void SetThemeModeIfChecked(ThemeMode themeMode, bool isChecked)
+    private void HandleThemeModeSwitchChanged(object? sender, EventArgs e)
     {
-        if (isChecked)
-            _appearance.ThemeMode = themeMode;
+        _appearance.ThemeMode = (ThemeMode)ThemeModeSwitch.SelectedOption!.Value;
     }
 
     private void HandleAppearancePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(AppearanceSettings.ThemeMode))
-            return;
-        OnPropertyChanged(nameof(IsThemeModeAuto));
-        OnPropertyChanged(nameof(IsThemeModeLight));
-        OnPropertyChanged(nameof(IsThemeModeDark));
+        if (e.PropertyName == nameof(AppearanceSettings.ThemeMode))
+            ThemeModeSwitch.SelectValue(_appearance.ThemeMode);
     }
 
     private readonly FolderContentViewModel _content;

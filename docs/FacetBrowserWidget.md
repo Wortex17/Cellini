@@ -17,7 +17,7 @@ It is made of independent pane widgets, so panes can be reused or recombined lat
 |      > me      |  notes.txt      ...            TXT File 1 KB |
 |  > D:          |                                             |
 +----------------+---------------------------------------------+
-| 12 items  3 selected  Loading…  (o)Details ( )Icons [A|L|D] * |  Status bar
+| 12 items  3 selected  Loading…  (o)Details ( )Icons [A|v] *   |  Status bar
 +--------------------------------------------------------------+
 ```
 
@@ -93,8 +93,18 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 - Item count, selected item count, and "Loading…" while the location's children are being discovered.
 - No item count while an error page is shown.
 - View mode switch (details, icons) on the right.
-- Theme switch: a segmented switch for auto (like the system), light and dark. Stored in the user preferences.
+- Theme switch: a choice switch (see below) for auto (like the system), light and dark. Stored in the user preferences.
 - Settings cog, opening a menu. "Clear user preferences" resets every stored setting to its default at once, eg. the theme back to auto.
+
+### Choice switch
+
+A compact pick of one out of a few options, used for the theme. View model `ChoiceSwitch.ChoiceSwitchViewModel`, Avalonia widget `ChoiceSwitchWidget`.
+
+- Shows the selected option's icon. Clicking it selects the next option, wrapping around, eg. auto, light, dark, auto.
+- A thin drop-down arrow, behind a separator, opens the list of all options under the choice's title. Right-clicking anywhere on the switch opens it too. Picking an option closes the list.
+- The tool tip shows the title and the selected option, eg. "Theme: Light".
+- Options name their icon (`IconName`); the Avalonia client reads it as a Material icon kind.
+- A segmented switch, ie. all options side by side as one button group, is also styled in `App.axaml` (`Border.segmented` with `RadioButton.segment`), but currently unused.
 
 ## User preferences
 
