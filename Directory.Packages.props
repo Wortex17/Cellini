@@ -13,6 +13,11 @@
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
+  <!-- Icons, versioned apart from Avalonia -->
+  <ItemGroup>
+    <PackageVersion Include="Material.Icons.Avalonia" Version="3.0.2" />
+  </ItemGroup>
+
   <!-- MVVM -->
   <ItemGroup>
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />

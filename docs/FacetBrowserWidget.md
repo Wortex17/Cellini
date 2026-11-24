@@ -17,7 +17,7 @@ It is made of independent pane widgets, so panes can be reused or recombined lat
 |      > me      |  notes.txt      ...            TXT File 1 KB |
 |  > D:          |                                             |
 +----------------+---------------------------------------------+
-| 12 items   3 items selected   Loading…   (o) Details ( ) Icons |  Status bar
+| 12 items  3 selected  Loading…  (o)Details ( )Icons [A|L|D] * |  Status bar
 +--------------------------------------------------------------+
 ```
 
@@ -42,6 +42,8 @@ It is made of independent pane widgets, so panes can be reused or recombined lat
 ### Address bar
 
 - Back, forward and up buttons, plus a refresh button at the end. Up counts as a navigation, ie. it can be undone with back.
+- They are soft buttons (`Button.soft` in `App.axaml`) with Material icons: no chrome, a background only on hover and press.
+  Disabled ones only fade their icon and do not react to hover, so they draw less attention than enabled ones.
 - The address shows as breadcrumbs. Each crumb navigates to that ancestor. Crumbs use the display name of known nodes, eg. `Local Disk (C:)` instead of `C:`.
 - Clicking empty space in the bar turns it into a text field with the canonical `vfs://` path.
   - Enter navigates. Accepted are `vfs://` paths and absolute native paths (`C:\Users`, `/home/me`).
@@ -91,11 +93,24 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 - Item count, selected item count, and "Loading…" while the location's children are being discovered.
 - No item count while an error page is shown.
 - View mode switch (details, icons) on the right.
+- Theme switch: a segmented switch for auto (like the system), light and dark. Stored in the user preferences.
+- Settings cog, opening a menu. "Clear user preferences" resets every stored setting to its default at once, eg. the theme back to auto.
+
+## User preferences
+
+GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), a key-value store shared by all widgets of the app.
+
+- `UserPreferences` keeps them in memory and saves them as JSON on every change: `%APPDATA%\Cellini\preferences.json` on Windows, `~/.config/Cellini/preferences.json` on Linux.
+- Keys are dotted and grouped by owner, eg. `appearance.themeMode`. Values are JSON; enums are stored by name. Defaults are not stored.
+- An unreadable file starts with defaults instead of failing.
+- Owners follow `Changed`, which also fires with a `null` key when everything is cleared, and fall back to their defaults.
+- `Appearance.AppearanceSettings` wraps the app-wide look (theme mode). The client applies it; the Avalonia `App` maps it to `RequestedThemeVariant`.
+- Only the GUI uses them, not `Cellini.Core`.
 
 ## Not done yet
 
 - Opening files, context menus, drag and drop, renaming and other file operations.
-- Sorting by column, column resizing.
+- Sorting by column, column resizing; the details view still overlaps long names into the next column. A DataGrid is planned.
 - Overflowing breadcrumbs for deep paths are clipped instead of collapsed.
 - Reporting visible rows as `Seen` to the store.
 - System icons; generic folder and file glyphs are used.

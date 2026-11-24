@@ -1,17 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cellini.GUILib.Widgets.AddressBar"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.AddressBarWidget"
              x:DataType="vm:AddressBarViewModel">
     <UserControl.Styles>
-        <Style Selector="Button.navigation">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
         <Style Selector="Button.crumb">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -24,9 +17,16 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="6,6,6,4">
-        <Button Grid.Column="0" Classes="navigation" Content="←" ToolTip.Tip="Back" Command="{Binding GoBackCommand}" />
-        <Button Grid.Column="1" Classes="navigation" Content="→" ToolTip.Tip="Forward" Command="{Binding GoForwardCommand}" />
-        <Button Grid.Column="2" Classes="navigation" Content="↑" ToolTip.Tip="Up" Command="{Binding GoUpCommand}" />
+        <!-- Soft buttons, see App.axaml -->
+        <Button Grid.Column="0" Classes="soft" ToolTip.Tip="Back" Command="{Binding GoBackCommand}">
+            <materialIcons:MaterialIcon Kind="ArrowLeft" />
+        </Button>
+        <Button Grid.Column="1" Classes="soft" ToolTip.Tip="Forward" Command="{Binding GoForwardCommand}">
+            <materialIcons:MaterialIcon Kind="ArrowRight" />
+        </Button>
+        <Button Grid.Column="2" Classes="soft" ToolTip.Tip="Up" Command="{Binding GoUpCommand}">
+            <materialIcons:MaterialIcon Kind="ArrowUp" />
+        </Button>
 
         <!-- Clicking empty space turns the breadcrumbs into an editable path -->
         <Border Grid.Column="3"
@@ -70,6 +70,8 @@
             </Panel>
         </Border>
 
-        <Button Grid.Column="4" Classes="navigation" Content="⟳" ToolTip.Tip="Refresh" Command="{Binding RefreshCommand}" />
+        <Button Grid.Column="4" Classes="soft" ToolTip.Tip="Refresh" Command="{Binding RefreshCommand}">
+            <materialIcons:MaterialIcon Kind="Refresh" />
+        </Button>
     </Grid>
 </UserControl>

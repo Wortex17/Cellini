@@ -9,5 +9,6 @@
   <Project Path="Cellini.CLI/Cellini.CLI.csproj" />
   <Project Path="Cellini.Core.Tests/Cellini.Core.Tests.csproj" />
   <Project Path="Cellini.Core/Cellini.Core.csproj" />
+  <Project Path="Cellini.GUILib.Tests/Cellini.GUILib.Tests.csproj" />
   <Project Path="Cellini.GUILib/Cellini.GUILib.csproj" />
 </Solution>

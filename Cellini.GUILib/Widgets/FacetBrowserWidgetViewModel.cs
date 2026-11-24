@@ -1,6 +1,8 @@
 using Cellini.Core.Browsing;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
+using Cellini.GUILib.Appearance;
+using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets.AddressBar;
 using Cellini.GUILib.Widgets.FolderContent;
@@ -26,13 +28,15 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
 
     public StatusBarViewModel StatusBar { get; }
 
-    public FacetBrowserWidgetViewModel(INodeStore store, IUIDispatcher dispatcher)
+    /// <param name="preferences">The user's GUI settings, shared with other widgets of the app</param>
+    /// <param name="appearance">The app-wide appearance, applied by the client; switched from the status bar</param>
+    public FacetBrowserWidgetViewModel(INodeStore store, IUIDispatcher dispatcher, IUserPreferences preferences, AppearanceSettings appearance)
     {
         Browser = new FacetBrowser(store);
         AddressBar = new AddressBarViewModel(Browser, store, dispatcher);
         FolderTree = new FolderTreeViewModel(store, Browser, dispatcher);
         FolderContent = new FolderContentViewModel(Browser, dispatcher);
-        StatusBar = new StatusBarViewModel(FolderContent);
+        StatusBar = new StatusBarViewModel(FolderContent, appearance, preferences);
     }
 
     public Task NavigateAsync(NodePath path) => Browser.NavigateAsync(path);
