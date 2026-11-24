@@ -1,6 +1,7 @@
 using Cellini.Core.Nodes;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.Core.Tests.Store;
 
@@ -10,7 +11,7 @@ public class NodeStoreTests
     public async Task ResolveAsync_SelfDiscoversAncestorsWithoutListingThem()
     {
         var provider = new InMemoryNodeProvider("a/", "a/b/", "a/b/c.txt");
-        var store = new NodeStore(provider);
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
 
         var result = await store.ResolveAsync(NodePath.Parse("mem:///a/b/c.txt"));
 
@@ -23,7 +24,7 @@ public class NodeStoreTests
     [Fact]
     public async Task ResolveAsync_ReturnsSameInstance()
     {
-        var store = new NodeStore(new InMemoryNodeProvider("a/"));
+        var store = new NodeStore(new InMemoryNodeProvider("a/"), NullLogger<NodeStore>.Instance);
 
         var first = await store.ResolveAsync(NodePath.Parse("mem:///a"));
         var second = await store.ResolveAsync(NodePath.Parse("mem:///a"));
@@ -35,7 +36,7 @@ public class NodeStoreTests
     [Fact]
     public async Task ResolveAsync_ReportsNotFoundWithClosestNode()
     {
-        var store = new NodeStore(new InMemoryNodeProvider("a/"));
+        var store = new NodeStore(new InMemoryNodeProvider("a/"), NullLogger<NodeStore>.Instance);
 
         var result = await store.ResolveAsync(NodePath.Parse("mem:///a/missing/deeper"));
 
@@ -47,7 +48,7 @@ public class NodeStoreTests
     [Fact]
     public async Task ResolveAsync_RejectsOtherSchemes()
     {
-        var store = new NodeStore(new InMemoryNodeProvider());
+        var store = new NodeStore(new InMemoryNodeProvider(), NullLogger<NodeStore>.Instance);
 
         var result = await store.ResolveAsync(NodePath.Parse("vfs:///a"));
 
@@ -58,7 +59,7 @@ public class NodeStoreTests
     public async Task VisitedLease_DiscoversAndObservesChildren()
     {
         var provider = new InMemoryNodeProvider("a/", "a/x.txt", "a/sub/");
-        var store = new NodeStore(provider);
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
         var node = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
 
         using (store.AcquireViewState(this, node, NodeViewState.Visited))
@@ -75,7 +76,7 @@ public class NodeStoreTests
     public async Task SeenLease_DoesNotDiscoverChildren()
     {
         var provider = new InMemoryNodeProvider("a/");
-        var store = new NodeStore(provider);
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
         var node = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
 
         using var lease = store.AcquireViewState(this, node, NodeViewState.Seen);
@@ -89,7 +90,7 @@ public class NodeStoreTests
     public async Task InvalidateChildren_KeepsInstancesAndDetachesRemoved()
     {
         var provider = new InMemoryNodeProvider("a/", "a/keep.txt", "a/gone.txt");
-        var store = new NodeStore(provider, TimeSpan.FromMilliseconds(1));
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance, TimeSpan.FromMilliseconds(1));
         var node = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
         using var lease = store.AcquireViewState(this, node, NodeViewState.Visited);
         await WaitUntil(() => node.Children.Count == 2);
@@ -110,7 +111,7 @@ public class NodeStoreTests
     public async Task Discovery_DetachesResolvedButUnlistedChildren()
     {
         var provider = new InMemoryNodeProvider("a/", "a/b/", "a/b/c/");
-        var store = new NodeStore(provider);
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
         var deepNode = (await store.ResolveAsync(NodePath.Parse("mem:///a/b/c"))).Node!;
         var parentNode = deepNode.Parent!.Parent!;
 
@@ -127,7 +128,7 @@ public class NodeStoreTests
     {
         var provider = new InMemoryNodeProvider("a/");
         provider.AccessDeniedFolders.Add("a/");
-        var store = new NodeStore(provider);
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
         var node = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
 
         using var lease = store.AcquireViewState(this, node, NodeViewState.Visited);

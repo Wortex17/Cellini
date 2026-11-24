@@ -1,9 +1,10 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.GUILib.Preferences;
 
@@ -16,7 +17,7 @@ namespace Cellini.GUILib.Preferences;
 /// applies only the keys this instance changed since its last save and writes the result. Values other processes saved meanwhile are taken over,
 /// and <see cref="Changed"/> is raised for them.
 /// A missing file starts empty. A file that cannot be read also starts empty, and is overwritten by the next change.
-/// Failing to save is logged to <see cref="Trace"/> and does not throw, as losing a setting should not break the GUI.
+/// Failing to save is logged as warning and does not throw, as losing a setting should not break the GUI.
 /// Changes that could not be saved are tried again with the next change.
 /// </remarks>
 public sealed class UserPreferences : IUserPreferences
@@ -29,10 +30,12 @@ public sealed class UserPreferences : IUserPreferences
     public event EventHandler<UserPreferencesChangedEventArgs>? Changed;
 
     /// <param name="filePath">File to load from and save to; <c>null</c> to keep the preferences in memory only, eg. for tests</param>
-    public UserPreferences(string? filePath = null)
+    /// <param name="logger"><c>null</c> to log nothing, eg. for tests</param>
+    public UserPreferences(string? filePath = null, ILogger<UserPreferences>? logger = null)
     {
         FilePath = filePath;
-        _values = LoadValues(filePath);
+        _logger = logger ?? NullLogger<UserPreferences>.Instance;
+        _values = LoadValues(filePath, _logger);
     }
 
     public IReadOnlyList<string> GetKeys()
@@ -100,6 +103,7 @@ public sealed class UserPreferences : IUserPreferences
     {
         lock (_lock)
         {
+            _logger.LogInformation("Clearing the user preferences in {FilePath}", FilePath);
             _values.Clear();
             _pendingChanges.Clear();
             _isClearPending = true;
@@ -122,10 +126,11 @@ public sealed class UserPreferences : IUserPreferences
             try
             {
                 File.Delete(FilePath);
+                _logger.LogDebug("Deleted the user preferences file {FilePath}", FilePath);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                Trace.TraceWarning($"Could not delete the user preferences file '{FilePath}': {exception.Message}");
+                _logger.LogWarning("Could not delete the user preferences file {FilePath}: {ErrorMessage}", FilePath, exception.Message);
             }
         }
     }
@@ -169,21 +174,28 @@ public sealed class UserPreferences : IUserPreferences
         }
     }
 
-    private static JsonObject LoadValues(string? filePath)
+    private static JsonObject LoadValues(string? filePath, ILogger logger)
     {
-        if (filePath is null || !File.Exists(filePath))
+        if (filePath is null)
             return [];
+        if (!File.Exists(filePath))
+        {
+            logger.LogDebug("No user preferences in {FilePath} yet, starting with defaults", filePath);
+            return [];
+        }
         try
         {
             using var stream = OpenLocked(filePath, FileMode.Open);
             var values = ReadValues(stream);
             if (values is null)
-                Trace.TraceWarning($"Could not read the user preferences from '{filePath}', starting with defaults.");
+                logger.LogWarning("Could not read the user preferences from {FilePath}, starting with defaults", filePath);
+            else
+                logger.LogDebug("Loaded {KeyCount} user preferences from {FilePath}", values.Count, filePath);
             return values ?? [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Trace.TraceWarning($"Could not read the user preferences from '{filePath}', starting with defaults: {exception.Message}");
+            logger.LogWarning("Could not read the user preferences from {FilePath}, starting with defaults: {ErrorMessage}", filePath, exception.Message);
             return [];
         }
     }
@@ -224,9 +236,10 @@ public sealed class UserPreferences : IUserPreferences
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Trace.TraceWarning($"Could not save the user preferences to '{FilePath}': {exception.Message}");
+            _logger.LogWarning("Could not save the user preferences to {FilePath}, trying again with the next change: {ErrorMessage}", FilePath, exception.Message);
             return [];
         }
+        _logger.LogTrace("Saved {ChangeCount} changed user preferences to {FilePath}", _pendingChanges.Count, FilePath);
 
         _pendingChanges.Clear();
         _isClearPending = false;
@@ -236,6 +249,8 @@ public sealed class UserPreferences : IUserPreferences
             .Where(key => !JsonNode.DeepEquals(_values[key], mergedValues[key]) || _values.ContainsKey(key) != mergedValues.ContainsKey(key))
             .ToList();
         _values = mergedValues;
+        if (foreignKeys.Count > 0)
+            _logger.LogDebug("Took over {KeyCount} user preferences other processes saved to {FilePath}: {Keys}", foreignKeys.Count, FilePath, foreignKeys);
         return foreignKeys;
     }
 
@@ -256,6 +271,7 @@ public sealed class UserPreferences : IUserPreferences
         Converters = { new JsonStringEnumConverter() },
     };
 
+    private readonly ILogger<UserPreferences> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, PendingChange> _pendingChanges = [];
     private JsonObject _values;

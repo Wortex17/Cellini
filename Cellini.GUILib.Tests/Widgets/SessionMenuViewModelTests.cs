@@ -1,6 +1,7 @@
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Users;
 using Cellini.GUILib.Widgets.SessionMenu;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.GUILib.Tests.Widgets;
 
@@ -56,5 +57,5 @@ public sealed class SessionMenuViewModelTests : IDisposable
     }
 
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("cellini-session-menu-");
-    private SessionCatalog _catalog => new(new CelliniUser(_directory.FullName));
+    private SessionCatalog _catalog => new(new CelliniUser(_directory.FullName), NullLoggerFactory.Instance);
 }

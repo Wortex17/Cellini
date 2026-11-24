@@ -6,6 +6,7 @@
     <AvaloniaVersion>12.2.0</AvaloniaVersion>
     <!-- The DataGrid is released apart from Avalonia and lags behind its version -->
     <AvaloniaDataGridVersion>12.1.2</AvaloniaDataGridVersion>
+    <MicrosoftExtensionsVersion>11.0.0</MicrosoftExtensionsVersion>
   </PropertyGroup>
 
   <!-- Avalonia -->
@@ -19,6 +20,15 @@
   <!-- Icons, versioned apart from Avalonia -->
   <ItemGroup>
     <PackageVersion Include="Material.Icons.Avalonia" Version="3.0.2" />
+  </ItemGroup>
+
+  <!-- Logging and configuration, as in ASP.NET Core -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Configuration" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="$(MicrosoftExtensionsVersion)" />
   </ItemGroup>
 
   <!-- MVVM -->

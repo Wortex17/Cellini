@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Cellini.GUILib.Preferences;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.GUILib.Sessions;
 
@@ -35,12 +35,14 @@ public sealed class Session
     /// </summary>
     public UserPreferences Preferences { get; }
 
-    internal Session(string name, string folderPath, bool isTemporary)
+    internal Session(string name, string folderPath, bool isTemporary, ILoggerFactory loggerFactory)
     {
         Name = name;
         FolderPath = folderPath;
         IsTemporary = isTemporary;
-        Preferences = new UserPreferences(Path.Combine(folderPath, "session.json"));
+        _logger = loggerFactory.CreateLogger<Session>();
+        _preferencesLogger = loggerFactory.CreateLogger<UserPreferences>();
+        Preferences = new UserPreferences(Path.Combine(folderPath, "session.json"), _preferencesLogger);
     }
 
     /// <returns>The ids of the clients of <paramref name="kind"/> that have stored preferences, in no particular order</returns>
@@ -63,7 +65,7 @@ public sealed class Session
     {
         if (clientId.Length == 0 || clientId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || clientId.Contains('/') || clientId.Contains('\\'))
             throw new ArgumentException($"The client id '{clientId}' must be a valid file name. Use {nameof(CreateClientId)} for new clients.", nameof(clientId));
-        return new UserPreferences(Path.Combine(GetClientFolderPath(kind), clientId + ClientFileExtension));
+        return new UserPreferences(Path.Combine(GetClientFolderPath(kind), clientId + ClientFileExtension), _preferencesLogger);
     }
 
     /// <returns>A new, unique client id</returns>
@@ -77,6 +79,10 @@ public sealed class Session
     public bool TryLockWindows([NotNullWhen(true)] out IDisposable? windowsLock)
     {
         windowsLock = TryOpenLockFile(Path.Combine(FolderPath, WindowsLockFileName));
+        if (windowsLock is null)
+            _logger.LogDebug("The windows of session {SessionName} are locked by another process", Name);
+        else
+            _logger.LogDebug("Locked the windows of session {SessionName}", Name);
         return windowsLock is not null;
     }
 
@@ -91,10 +97,11 @@ public sealed class Session
         {
             if (Directory.Exists(FolderPath))
                 Directory.Delete(FolderPath, recursive: true);
+            _logger.LogInformation("Deleted the folder of session {SessionName}: {FolderPath}", Name, FolderPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Trace.TraceWarning($"Could not delete the session folder '{FolderPath}': {exception.Message}");
+            _logger.LogWarning("Could not delete the folder of session {SessionName} at {FolderPath}: {ErrorMessage}", Name, FolderPath, exception.Message);
         }
     }
 
@@ -116,6 +123,9 @@ public sealed class Session
     internal const string WindowsLockFileName = "windows.lock";
 
     private const string ClientFileExtension = ".json";
+
+    private readonly ILogger<Session> _logger;
+    private readonly ILogger<UserPreferences> _preferencesLogger;
 
     private string GetClientFolderPath(SessionClientKind kind) => Path.Combine(FolderPath, kind switch
     {

@@ -3,7 +3,7 @@
 Options of the Cellini desktop app (`Cellini.AvaloniaUI`). Unknown options are ignored.
 
 ```
-Cellini.AvaloniaUI [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement]
+Cellini.AvaloniaUI [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement] [--log-level LEVEL] [--Logging:KEY=VALUE]...
 ```
 
 From the source folder, put the options after `--`:
@@ -73,6 +73,41 @@ You can give `--window` several times, once per window.
 
 Opens the session's windows at the default size, centered and cascaded, instead of where they were.
 Use it if a window opens somewhere you cannot reach or use it. The windows keep their folders. Once you move or resize a window, its new place is stored as usual.
+
+## Logging
+
+Cellini writes what it does to its standard output, eg. which session it opened and which windows it opened or closed. Errors go to the standard error stream.
+On Windows the desktop app is a GUI program: to keep its log, redirect its output, eg. `Cellini.AvaloniaUI.exe > cellini.log`.
+
+The options follow the `Logging` settings of ASP.NET Core. They also work for `Cellini.CLI`, which logs to the standard error stream only and shows only warnings by default.
+
+### `--log-level LEVEL`
+
+Logs messages of this level and above. Defaults to `Information`.
+
+| Level | Logs |
+|---|---|
+| `Trace` | Everything, eg. every saved setting |
+| `Debug` | Also details, eg. every folder that is listed and where windows are placed |
+| `Information` | What Cellini does, eg. sessions and windows that open and close |
+| `Warning` | Only problems, eg. settings that could not be saved |
+| `Error` | Only failures |
+| `Critical` | Only crashes |
+| `None` | Nothing |
+
+### `--Logging:KEY=VALUE`
+
+Sets a key of the `Logging` settings, like in an ASP.NET Core `appsettings.json`. The value may also follow as next argument.
+Most useful is the level of a single category: a namespace or class name, which includes everything below it.
+
+| Option | Logs |
+|---|---|
+| `--Logging:LogLevel:Cellini.GUILib.Sessions=Trace` | Everything about sessions |
+| `--Logging:LogLevel:Cellini.Core=Warning` | Only problems of the core, eg. no folder listings |
+| `--Logging:LogLevel:Avalonia=Information` | More of Avalonia's own messages. They are kept at `Warning` by default, as Avalonia logs a lot. |
+| `--Logging:Console:FormatterOptions:SingleLine=false` | Each message with its category on a line of its own |
+
+Invalid levels are reported as a warning and skipped.
 
 ## Settings
 

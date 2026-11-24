@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Cellini.GUILib.Users;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.GUILib.Sessions;
 
@@ -10,9 +10,13 @@ public sealed class SessionCatalog : ISessionCatalog
 {
     public string SessionsFolderPath { get; }
 
-    public SessionCatalog(CelliniUser user)
+    /// <param name="loggerFactory">Also creates the loggers of the sessions and their preferences</param>
+    public SessionCatalog(CelliniUser user, ILoggerFactory loggerFactory)
     {
         SessionsFolderPath = user.SessionsFolderPath;
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger<SessionCatalog>();
+        _logger.LogDebug("Using the sessions in {SessionsFolderPath}", SessionsFolderPath);
     }
 
     public IReadOnlyList<string> GetSessionNames()
@@ -54,20 +58,27 @@ public sealed class SessionCatalog : ISessionCatalog
             {
                 // Held by this process
                 if (_sessions.ContainsKey(name))
+                {
+                    _logger.LogTrace("Keeping the temporary session {SessionName}, as it is open in this process", name);
                     continue;
+                }
             }
             using (var windowsLock = Session.TryOpenLockFile(Path.Combine(folderPath, Session.WindowsLockFileName)))
             {
                 if (windowsLock is null)
-                    continue; // Held by another process
+                {
+                    _logger.LogDebug("Keeping the temporary session {SessionName}, as it is open in another process", name);
+                    continue;
+                }
             }
             try
             {
                 Directory.Delete(folderPath, recursive: true);
+                _logger.LogInformation("Deleted the leftover temporary session {SessionName}", name);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                Trace.TraceWarning($"Could not delete the leftover temporary session '{folderPath}': {exception.Message}");
+                _logger.LogWarning("Could not delete the leftover temporary session at {FolderPath}: {ErrorMessage}", folderPath, exception.Message);
             }
         }
     }
@@ -79,8 +90,12 @@ public sealed class SessionCatalog : ISessionCatalog
         lock (_lock)
         {
             if (_sessions.TryGetValue(name, out var session))
+            {
+                _logger.LogTrace("Session {SessionName} is loaded already", name);
                 return session;
+            }
             var folderPath = Path.Combine(SessionsFolderPath, name);
+            var isNew = !Directory.Exists(folderPath);
             try
             {
                 // Listed from now on, even before anything is stored
@@ -88,14 +103,22 @@ public sealed class SessionCatalog : ISessionCatalog
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                Trace.TraceWarning($"Could not create the session folder '{folderPath}': {exception.Message}");
+                _logger.LogWarning("Could not create the folder of session {SessionName} at {FolderPath}: {ErrorMessage}", name, folderPath, exception.Message);
             }
-            session = new Session(name, folderPath, isTemporary);
+            if (isTemporary)
+                _logger.LogInformation("Created the temporary session {SessionName}", name);
+            else if (isNew)
+                _logger.LogInformation("Created the session {SessionName}", name);
+            else
+                _logger.LogDebug("Loaded the session {SessionName}", name);
+            session = new Session(name, folderPath, isTemporary, _loggerFactory);
             _sessions.Add(name, session);
             return session;
         }
     }
 
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<SessionCatalog> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Session> _sessions = new(StringComparer.OrdinalIgnoreCase);
 }

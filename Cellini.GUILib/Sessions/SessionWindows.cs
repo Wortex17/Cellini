@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Cellini.GUILib.Preferences;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.GUILib.Sessions;
 
@@ -37,7 +38,7 @@ public sealed class SessionWindows
     /// Opens the windows of <paramref name="session"/> for this process
     /// </summary>
     /// <returns><c>false</c> with a message if another process hosts the session's windows</returns>
-    public static bool TryOpen(Session session, [NotNullWhen(true)] out SessionWindows? windows, [NotNullWhen(false)] out string? error)
+    public static bool TryOpen(Session session, ILogger<SessionWindows> logger, [NotNullWhen(true)] out SessionWindows? windows, [NotNullWhen(false)] out string? error)
     {
         windows = null;
         if (!session.TryLockWindows(out var windowsLock))
@@ -46,7 +47,8 @@ public sealed class SessionWindows
             return false;
         }
         error = null;
-        windows = new SessionWindows(session, windowsLock);
+        windows = new SessionWindows(session, windowsLock, logger);
+        logger.LogInformation("Opened the windows of session {SessionName}", session.Name);
         return true;
     }
 
@@ -59,6 +61,8 @@ public sealed class SessionWindows
             .Select(id => new SessionWindow(id, Session.OpenClientPreferences(SessionClientKind.Window, id)))
             .ToList();
         _openWindows.AddRange(restored);
+        if (restored.Count > 0)
+            _logger.LogInformation("Restoring {WindowCount} stored windows of session {SessionName}: {WindowIds}", restored.Count, Session.Name, restored.Select(window => window.Id));
         return restored;
     }
 
@@ -69,7 +73,10 @@ public sealed class SessionWindows
     {
         ThrowIfClosed();
         foreach (var id in Session.GetStoredClientIds(SessionClientKind.Window).Where(id => _openWindows.All(window => window.Id != id)))
+        {
+            _logger.LogInformation("Forgetting the stored window {WindowId} of session {SessionName}", id, Session.Name);
             Session.OpenClientPreferences(SessionClientKind.Window, id).DeleteFile();
+        }
     }
 
     /// <returns>A new open window, without stored preferences</returns>
@@ -79,6 +86,7 @@ public sealed class SessionWindows
         var id = Session.CreateClientId();
         var window = new SessionWindow(id, Session.OpenClientPreferences(SessionClientKind.Window, id));
         _openWindows.Add(window);
+        _logger.LogDebug("Added the new window {WindowId} to session {SessionName}", id, Session.Name);
         return window;
     }
 
@@ -92,9 +100,11 @@ public sealed class SessionWindows
             return false;
         if (_openWindows.Count > 0)
         {
+            _logger.LogInformation("Forgetting the closed window {WindowId} of session {SessionName}, {WindowCount} windows stay open", window.Id, Session.Name, _openWindows.Count);
             window.Preferences.DeleteFile();
             return false;
         }
+        _logger.LogInformation("The last window {WindowId} of session {SessionName} closed, keeping it", window.Id, Session.Name);
         _openWindows.Add(window);
         Close();
         return true;
@@ -112,17 +122,21 @@ public sealed class SessionWindows
         _windowsLock = null;
         if (Session.IsTemporary)
         {
+            _logger.LogInformation("Closed the temporary session {SessionName}, deleting it", Session.Name);
             foreach (var window in _openWindows)
                 window.Preferences.DeleteFile();
             Session.DeleteFolder();
         }
+        else
+            _logger.LogInformation("Closed the windows of session {SessionName}, keeping {WindowCount} windows: {WindowIds}", Session.Name, _openWindows.Count, _openWindows.Select(window => window.Id));
         _openWindows.Clear();
     }
 
-    private SessionWindows(Session session, IDisposable windowsLock)
+    private SessionWindows(Session session, IDisposable windowsLock, ILogger<SessionWindows> logger)
     {
         Session = session;
         _windowsLock = windowsLock;
+        _logger = logger;
     }
 
     private void ThrowIfClosed()
@@ -131,6 +145,7 @@ public sealed class SessionWindows
             throw new InvalidOperationException($"The windows of the session '{Session.DisplayName}' are closed. Open them again with {nameof(TryOpen)}.");
     }
 
+    private readonly ILogger<SessionWindows> _logger;
     private readonly List<SessionWindow> _openWindows = [];
     private IDisposable? _windowsLock;
 }

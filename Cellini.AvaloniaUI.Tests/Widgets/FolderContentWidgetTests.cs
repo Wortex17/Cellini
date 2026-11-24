@@ -7,6 +7,7 @@ using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Widgets.FolderContent;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.AvaloniaUI.Tests.Widgets;
 
@@ -27,7 +28,7 @@ public sealed class FolderContentWidgetTests : IDisposable
     [Fact]
     public Task Enter_OpensSelectedFolder() => Headless.Run(async () =>
     {
-        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider()));
+        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
         using var viewModel = new FolderContentViewModel(browser, new AvaloniaUIDispatcher(), new UserPreferences());
         var widget = new FolderContentWidget { DataContext = viewModel };
         var window = Headless.Show(widget);
@@ -45,7 +46,7 @@ public sealed class FolderContentWidgetTests : IDisposable
     [Fact]
     public Task Enter_OnFileStaysInFolder() => Headless.Run(async () =>
     {
-        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider()));
+        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
         using var viewModel = new FolderContentViewModel(browser, new AvaloniaUIDispatcher(), new UserPreferences());
         var widget = new FolderContentWidget { DataContext = viewModel };
         var window = Headless.Show(widget);

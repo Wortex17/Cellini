@@ -1,6 +1,7 @@
 using Cellini.Core.Nodes;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Browsing;
 
@@ -22,14 +23,16 @@ public sealed class FacetBrowser : IFacetBrowser
 
     public event EventHandler? LocationChanged;
 
-    public FacetBrowser(INodeStore store)
+    public FacetBrowser(INodeStore store, ILogger<FacetBrowser> logger)
     {
         _store = store;
+        _logger = logger;
         _synchronizationContext = SynchronizationContext.Current;
     }
 
     public Task NavigateAsync(NodePath path)
     {
+        _logger.LogDebug("Navigating from {PreviousNodePath} to {NodePath}", LocationPath, path);
         if (LocationPath is not null && LocationPath != path)
         {
             _backHistory.Push(LocationPath);
@@ -42,6 +45,7 @@ public sealed class FacetBrowser : IFacetBrowser
     {
         if (!_backHistory.TryPop(out var path))
             return Task.CompletedTask;
+        _logger.LogDebug("Going back to {NodePath}", path);
         if (LocationPath is not null)
             _forwardHistory.Push(LocationPath);
         return ShowAsync(path);
@@ -51,6 +55,7 @@ public sealed class FacetBrowser : IFacetBrowser
     {
         if (!_forwardHistory.TryPop(out var path))
             return Task.CompletedTask;
+        _logger.LogDebug("Going forward to {NodePath}", path);
         if (LocationPath is not null)
             _backHistory.Push(LocationPath);
         return ShowAsync(path);
@@ -63,6 +68,7 @@ public sealed class FacetBrowser : IFacetBrowser
 
     public Task RefreshAsync()
     {
+        _logger.LogDebug("Refreshing {NodePath}", LocationPath);
         if (LocationNode is { } node)
         {
             _store.InvalidateChildren(node);
@@ -89,9 +95,22 @@ public sealed class FacetBrowser : IFacetBrowser
         SetLocationNode(null);
         LocationChanged?.Invoke(this, EventArgs.Empty);
 
-        var result = await _store.ResolveAsync(path);
+        NodeResolveResult result;
+        try
+        {
+            result = await _store.ResolveAsync(path);
+        }
+        catch (Exception exception)
+        {
+            // Callers usually do not await navigations, so show the failure instead of losing it in a task nobody observes
+            _logger.LogError(exception, "Navigating to {NodePath} failed unexpectedly", path);
+            result = NodeResolveResult.Failure(NodeError.FromException(exception), null);
+        }
         if (navigationVersion != _navigationVersion)
+        {
+            _logger.LogTrace("Dropping the result for {NodePath}, as a later navigation took over", path);
             return;
+        }
 
         IsResolvingLocation = false;
         if (result.IsSuccess)
@@ -99,9 +118,13 @@ public sealed class FacetBrowser : IFacetBrowser
             // Show the canonical path, eg. with the actual casing
             LocationPath = result.Node.Path;
             SetLocationNode(result.Node);
+            _logger.LogDebug("Showing {NodePath}", LocationPath);
         }
         else
+        {
             LocationError = result.Error;
+            _logger.LogWarning("Could not navigate to {NodePath}, showing the error: {ErrorKind} {ErrorMessage}", path, result.Error.Kind, result.Error.Message);
+        }
         LocationChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -129,7 +152,10 @@ public sealed class FacetBrowser : IFacetBrowser
         Post(() =>
         {
             if (LocationNode == detachedNode && LocationPath is { } path)
+            {
+                _logger.LogDebug("The location {NodePath} was detached, resolving it again", path);
                 _ = ShowAsync(path);
+            }
         });
     }
 
@@ -142,6 +168,7 @@ public sealed class FacetBrowser : IFacetBrowser
     }
 
     private readonly INodeStore _store;
+    private readonly ILogger<FacetBrowser> _logger;
     private readonly SynchronizationContext? _synchronizationContext;
     private readonly Stack<NodePath> _backHistory = new();
     private readonly Stack<NodePath> _forwardHistory = new();

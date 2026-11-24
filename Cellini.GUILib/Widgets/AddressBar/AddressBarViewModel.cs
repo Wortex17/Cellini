@@ -6,6 +6,7 @@ using Cellini.Core.VFS;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.GUILib.Widgets.AddressBar;
 
@@ -60,9 +61,10 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
 
     public IAsyncRelayCommand SubmitEditCommand { get; }
 
-    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher)
+    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger)
     {
         _browser = browser;
+        _logger = logger;
         _store = store;
         _dispatcher = dispatcher;
 
@@ -109,9 +111,11 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
         if (!NodePath.TryParse(text, out var path) && !VFSPaths.TryFromNativePath(text, out path))
         {
             InputError = $"'{text}' is neither a {VFSPaths.Scheme}:// path nor an absolute native path.";
+            _logger.LogWarning("Could not navigate to the typed address {Address}: {ErrorMessage}", text, InputError);
             return;
         }
 
+        _logger.LogDebug("Navigating to the typed address {Address}", text);
         IsEditing = false;
         await _browser.NavigateAsync(path);
     }
@@ -142,6 +146,7 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
     private readonly IFacetBrowser _browser;
     private readonly INodeStore _store;
     private readonly IUIDispatcher _dispatcher;
+    private readonly ILogger<AddressBarViewModel> _logger;
     private bool _isEditing;
     private string _editText = "";
     private string? _inputError;

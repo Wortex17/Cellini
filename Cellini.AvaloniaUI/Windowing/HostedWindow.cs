@@ -1,5 +1,6 @@
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.AvaloniaUI.Windowing;
 
@@ -20,14 +21,16 @@ internal sealed class HostedWindow : IWindowSessionCommands, IDisposable
 
     public WindowPlacementTracker PlacementTracker { get; }
 
-    public HostedWindow(SessionWindowHost host, SessionWindows sessionWindows, SessionWindow client, Func<HostedWindow, FacetBrowserWidgetViewModel> createViewModel)
+    public HostedWindow(SessionWindowHost host, SessionWindows sessionWindows, SessionWindow client, Func<HostedWindow, FacetBrowserWidgetViewModel> createViewModel,
+        ILoggerFactory loggerFactory)
     {
         _host = host;
         SessionWindows = sessionWindows;
         Client = client;
         ViewModel = createViewModel(this);
         Window = new MainWindow { DataContext = ViewModel };
-        PlacementTracker = new WindowPlacementTracker(Window, new GUILib.Windowing.WindowPlacementStore(client.Preferences, sessionWindows.Session.Preferences));
+        PlacementTracker = new WindowPlacementTracker(Window, new GUILib.Windowing.WindowPlacementStore(client.Preferences, sessionWindows.Session.Preferences),
+            loggerFactory.CreateLogger<WindowPlacementTracker>());
         _locationTracker = new BrowserLocationTracker(ViewModel.Browser, client.Preferences);
     }
 

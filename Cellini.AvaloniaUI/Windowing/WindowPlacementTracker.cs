@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Cellini.GUILib.Windowing;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.AvaloniaUI.Windowing;
 
@@ -16,10 +17,11 @@ namespace Cellini.AvaloniaUI.Windowing;
 /// </remarks>
 public sealed class WindowPlacementTracker : IDisposable
 {
-    public WindowPlacementTracker(Window window, WindowPlacementStore store)
+    public WindowPlacementTracker(Window window, WindowPlacementStore store, ILogger<WindowPlacementTracker> logger)
     {
         _window = window;
         _store = store;
+        _logger = logger;
         _saveTimer = new DispatcherTimer { Interval = SaveDelay };
         _saveTimer.Tick += HandleSaveTimerTick;
 
@@ -76,6 +78,7 @@ public sealed class WindowPlacementTracker : IDisposable
         _window.Width = bounds.Width / scaling;
         _window.Height = bounds.Height / scaling;
         _normalBounds = bounds;
+        _logger.LogDebug("Placing a window at {Bounds} with scaling {Scaling}, maximized {IsMaximized}", bounds, scaling, placement.IsMaximized);
         if (placement.IsMaximized)
             _window.Opened += HandleWindowOpenedToMaximize;
     }
@@ -95,6 +98,7 @@ public sealed class WindowPlacementTracker : IDisposable
     private void HandleWindowOpenedToMaximize(object? sender, EventArgs e)
     {
         _window.Opened -= HandleWindowOpenedToMaximize;
+        _logger.LogDebug("Maximizing the window, as it was shown");
         _window.WindowState = WindowState.Maximized;
     }
 
@@ -131,11 +135,17 @@ public sealed class WindowPlacementTracker : IDisposable
     {
         _saveTimer.Stop();
         if (CapturePlacement() is { } placement)
+        {
+            _logger.LogDebug("Storing the window placement {Placement}", placement);
             _store.Save(placement);
+        }
+        else
+            _logger.LogTrace("Not storing the window placement, as the window is minimized or was never shown normally");
     }
 
     private readonly Window _window;
     private readonly WindowPlacementStore _store;
+    private readonly ILogger<WindowPlacementTracker> _logger;
     private readonly DispatcherTimer _saveTimer;
     private ScreenArea? _normalBounds;
 }

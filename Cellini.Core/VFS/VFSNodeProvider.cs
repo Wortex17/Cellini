@@ -1,5 +1,6 @@
 using Cellini.Core.Nodes;
 using Cellini.Core.Store;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.VFS;
 
@@ -13,6 +14,11 @@ namespace Cellini.Core.VFS;
 /// </remarks>
 public sealed class VFSNodeProvider : INodeRootProvider
 {
+    public VFSNodeProvider(ILogger<VFSNodeProvider> logger)
+    {
+        _logger = logger;
+    }
+
     public string Name => "VFS";
 
     public string Scheme => VFSPaths.Scheme;
@@ -75,12 +81,17 @@ public sealed class VFSNodeProvider : INodeRootProvider
             watcher.Changed += handleChange;
             watcher.Renamed += (_, _) => store.InvalidateChildren(node);
             // Buffer overflow or the folder vanished: we no longer know what changed
-            watcher.Error += (_, _) => store.InvalidateChildren(node);
+            watcher.Error += (_, e) =>
+            {
+                _logger.LogDebug("Watching {NodePath} failed, rediscovering it: {ErrorMessage}", node.Path, e.GetException().Message);
+                store.InvalidateChildren(node);
+            };
             watcher.EnableRaisingEvents = true;
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
             // Not watchable (vanished, inaccessible, unsupported network share); the folder still refreshes on every visit
+            _logger.LogDebug("Cannot watch {NodePath} for changes, it refreshes on every visit only: {ErrorMessage}", node.Path, exception.Message);
             return;
         }
 
@@ -176,6 +187,7 @@ public sealed class VFSNodeProvider : INodeRootProvider
 
     private const string FolderTypeDescription = "File folder";
 
+    private readonly ILogger<VFSNodeProvider> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<Node, FileSystemWatcher> _watchersByNode = [];
 

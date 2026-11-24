@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Cellini.AvaloniaUI.Threading;
@@ -10,6 +9,7 @@ using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets;
 using Cellini.GUILib.Windowing;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.AvaloniaUI.Windowing;
 
@@ -24,8 +24,11 @@ namespace Cellini.AvaloniaUI.Windowing;
 public sealed class SessionWindowHost
 {
     public SessionWindowHost(IClassicDesktopStyleApplicationLifetime desktop, ISessionCatalog catalog, SessionSettings sessionSettings,
-        IUserPreferences appPreferences, AppearanceSettings appearance, INodeStore store)
+        IUserPreferences appPreferences, AppearanceSettings appearance, INodeStore store, ILoggerFactory loggerFactory)
     {
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger<SessionWindowHost>();
+        _sessionWindowsLogger = loggerFactory.CreateLogger<SessionWindows>();
         _catalog = catalog;
         _sessionSettings = sessionSettings;
         _appPreferences = appPreferences;
@@ -42,13 +45,14 @@ public sealed class SessionWindowHost
     /// <returns><c>false</c> with a message if the session is open in another process</returns>
     public bool TryOpenStartSession(Session session, LaunchOptions options, out string? error)
     {
-        if (!SessionWindows.TryOpen(session, out var sessionWindows, out error))
+        if (!SessionWindows.TryOpen(session, _sessionWindowsLogger, out var sessionWindows, out error))
             return false;
         _openSessions.Add(sessionWindows);
 
         if (options.Windows.Count > 0)
         {
             // The command line replaces the session's windows
+            _logger.LogInformation("Opening {WindowCount} windows from the command line in place of the stored windows of session {SessionName}", options.Windows.Count, session.Name);
             sessionWindows.ForgetStoredWindows();
             foreach (var spec in options.Windows)
             {
@@ -70,6 +74,7 @@ public sealed class SessionWindowHost
     {
         if (!source.SessionWindows.IsOpen)
             return;
+        _logger.LogDebug("Opening a copy of window {WindowId} of session {SessionName}", source.Client.Id, source.Session.Name);
         var client = source.SessionWindows.AddNewWindow();
         CopyPreferences(source.Client.Preferences, client.Preferences);
         var sourcePlacement = source.PlacementTracker.CapturePlacement();
@@ -83,7 +88,11 @@ public sealed class SessionWindowHost
     {
         var target = _catalog.Open(selector, _sessionSettings.LastSessionName);
         if (target == source.Session)
+        {
+            _logger.LogDebug("Window {WindowId} shows session {SessionName} already", source.Client.Id, target.Name);
             return;
+        }
+        _logger.LogInformation("Switching window {WindowId} from session {SourceSessionName} to {TargetSessionName}", source.Client.Id, source.Session.Name, target.Name);
         // A session without stored windows opens where the window was, as it replaces it
         if (!TryActivateOrOpen(target, source.PlacementTracker.CapturePlacement(), cascadeSteps: 0))
             return;
@@ -96,6 +105,7 @@ public sealed class SessionWindowHost
     internal void OpenSession(HostedWindow source, SessionSelector selector)
     {
         var target = _catalog.Open(selector, _sessionSettings.LastSessionName);
+        _logger.LogInformation("Opening session {SessionName} next to {SourceSessionName}", target.Name, source.Session.Name);
         TryActivateOrOpen(target, source.PlacementTracker.CapturePlacement(), cascadeSteps: 1);
     }
 
@@ -107,13 +117,14 @@ public sealed class SessionWindowHost
     {
         if (_openSessions.FirstOrDefault(open => open.Session == session) is { } openSession)
         {
+            _logger.LogInformation("Session {SessionName} is open already, bringing its windows to the front", session.Name);
             foreach (var hosted in _windows.Where(hosted => hosted.SessionWindows == openSession))
                 hosted.Window.Activate();
             return true;
         }
-        if (!SessionWindows.TryOpen(session, out var sessionWindows, out var error))
+        if (!SessionWindows.TryOpen(session, _sessionWindowsLogger, out var sessionWindows, out var error))
         {
-            Trace.TraceWarning(error);
+            _logger.LogWarning("Could not open session {SessionName}: {OpenError}", session.Name, error);
             return false;
         }
         _openSessions.Add(sessionWindows);
@@ -146,6 +157,7 @@ public sealed class SessionWindowHost
         if (restored.Count > 0)
             return;
 
+        _logger.LogInformation("Session {SessionName} has no stored windows, opening a new one", sessionWindows.Session.Name);
         var newClient = sessionWindows.AddNewWindow();
         ShowWindow(sessionWindows, newClient, (window, screens) =>
         {
@@ -169,21 +181,31 @@ public sealed class SessionWindowHost
         var session = sessionWindows.Session;
         // Created on the UI thread, so the browser raises its events there
         var hosted = new HostedWindow(this, sessionWindows, client,
-            commands => new FacetBrowserWidgetViewModel(_store, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _appPreferences, commands));
+            commands => new FacetBrowserWidgetViewModel(_store, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _loggerFactory, _appPreferences, commands),
+            _loggerFactory);
         var window = hosted.Window;
         window.Title = session.Name == SessionNames.Default ? "Cellini" : $"Cellini - {session.DisplayName}";
 
         var screens = WindowPlacementTracker.DescribeScreens(window);
-        var placement = placeWindow(window, screens) ?? WindowPlacementResolver.Default(screens, (window.Width, window.Height));
+        _logger.LogDebug("Screens: {Screens}", screens);
+        var placement = placeWindow(window, screens);
+        if (placement is null)
+            _logger.LogDebug("Window {WindowId} has no placement, using the default one", client.Id);
+        placement ??= WindowPlacementResolver.Default(screens, (window.Width, window.Height));
         hosted.PlacementTracker.Apply(placement, screens);
 
-        window.Activated += (_, _) => _sessionSettings.MarkAsLast(session);
+        window.Activated += (_, _) =>
+        {
+            _logger.LogTrace("Window {WindowId} of session {SessionName} was activated", client.Id, session.Name);
+            _sessionSettings.MarkAsLast(session);
+        };
         window.Closed += (_, _) => HandleWindowClosed(hosted);
         _windows.Add(hosted);
         window.Show();
 
         if (location is null && !BrowserLocationTracker.TryGetStoredLocation(client.Preferences, out location))
             location = HomePath;
+        _logger.LogInformation("Opened window {WindowId} of session {SessionName} at {Placement}, showing {NodePath}", client.Id, session.Name, placement, location);
         _ = hosted.ViewModel.NavigateAsync(location);
     }
 
@@ -192,6 +214,7 @@ public sealed class SessionWindowHost
     /// </summary>
     private void CloseSession(SessionWindows sessionWindows)
     {
+        _logger.LogInformation("Closing session {SessionName} with all its windows", sessionWindows.Session.Name);
         _closingSessions.Add(sessionWindows);
         foreach (var hosted in _windows.Where(hosted => hosted.SessionWindows == sessionWindows).ToList())
             hosted.Window.Close();
@@ -213,6 +236,7 @@ public sealed class SessionWindowHost
 
     private void HandleWindowClosed(HostedWindow hosted)
     {
+        _logger.LogInformation("Closed window {WindowId} of session {SessionName}", hosted.Client.Id, hosted.Session.Name);
         _windows.Remove(hosted);
         hosted.Dispose();
         var sessionWindows = hosted.SessionWindows;
@@ -225,12 +249,14 @@ public sealed class SessionWindowHost
     private void HandleShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         // The windows close one by one now; keep them all, as when a session closes at once
+        _logger.LogInformation("Shutdown requested, keeping the windows of {SessionCount} open sessions", _openSessions.Count);
         foreach (var sessionWindows in _openSessions)
             _closingSessions.Add(sessionWindows);
     }
 
     private void HandleExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        _logger.LogDebug("Closing {SessionCount} open sessions with {WindowCount} windows on exit", _openSessions.Count, _windows.Count);
         foreach (var hosted in _windows.ToList())
             hosted.Dispose();
         _windows.Clear();
@@ -240,6 +266,9 @@ public sealed class SessionWindowHost
         _closingSessions.Clear();
     }
 
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<SessionWindowHost> _logger;
+    private readonly ILogger<SessionWindows> _sessionWindowsLogger;
     private readonly ISessionCatalog _catalog;
     private readonly SessionSettings _sessionSettings;
     private readonly IUserPreferences _appPreferences;

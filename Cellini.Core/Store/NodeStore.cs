@@ -1,5 +1,6 @@
 using Cellini.Core.Nodes;
 using Cellini.Core.Paths;
+using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Store;
 
@@ -10,13 +11,15 @@ public sealed class NodeStore : INodeStore
     public Node RootNode { get; }
 
     /// <param name="invalidationDelay">How long to wait after <see cref="InvalidateChildren"/> before rediscovering, so bursts of changes cause one discovery. Defaults to 150ms.</param>
-    public NodeStore(INodeRootProvider rootProvider, TimeSpan? invalidationDelay = null)
+    public NodeStore(INodeRootProvider rootProvider, ILogger<NodeStore> logger, TimeSpan? invalidationDelay = null)
     {
+        _logger = logger;
         Scheme = rootProvider.Scheme;
         _invalidationDelay = invalidationDelay ?? TimeSpan.FromMilliseconds(150);
         RootNode = new Node(NodePath.CreateRoot(Scheme), null, rootProvider, rootProvider.DescribeRoot());
         _nodesById.Add(RootNode.Id, RootNode);
         _nodesByPath.Add(RootNode.Path, RootNode);
+        _logger.LogDebug("Created the node store for {Scheme} with root provider {RootProvider}", Scheme, rootProvider.GetType().Name);
     }
 
     public Node? TryGetNode(Guid nodeId)
@@ -32,6 +35,49 @@ public sealed class NodeStore : INodeStore
     }
 
     public async Task<NodeResolveResult> ResolveAsync(NodePath path, CancellationToken cancellationToken = default)
+    {
+        var result = await ResolveInternalAsync(path, cancellationToken);
+        if (result.IsSuccess)
+            _logger.LogTrace("Resolved {NodePath}", path);
+        else
+            _logger.LogDebug("Could not resolve {NodePath}: {ErrorKind} {ErrorMessage}", path, result.Error.Kind, result.Error.Message);
+        return result;
+    }
+
+    public IDisposable AcquireViewState(object visitor, Node node, NodeViewState state)
+    {
+        lock (_lock)
+        {
+            if (node.IsDetached)
+                return _detachedLease;
+
+            node.ViewStates.Add((visitor, state));
+            var addsChildrenDemand = NeedsChildren(state) && node.Attributes.IsContainer;
+            if (addsChildrenDemand && ++node.ChildrenDemandCount == 1)
+            {
+                _logger.LogTrace("Started observing {NodePath}", node.Path);
+                node.Owner.StartObservingNode(node, this);
+                // Children of unobserved nodes may be stale, so refresh on every first demand
+                RequestChildrenDiscovery(node, isDelayed: false);
+            }
+            return new ViewStateLease(this, node, visitor, state, addsChildrenDemand);
+        }
+    }
+
+    public void InvalidateChildren(Node node)
+    {
+        lock (_lock)
+        {
+            // Unobserved nodes get rediscovered on their next demand anyway
+            if (!node.IsDetached && node.ChildrenDemandCount > 0)
+            {
+                _logger.LogTrace("Invalidated the children of {NodePath}", node.Path);
+                RequestChildrenDiscovery(node, isDelayed: true);
+            }
+        }
+    }
+
+    private async Task<NodeResolveResult> ResolveInternalAsync(NodePath path, CancellationToken cancellationToken)
     {
         if (path.Scheme != Scheme || path.Authority.Length > 0)
             return NodeResolveResult.Failure(new NodeError(NodeErrorKind.InvalidPath, $"'{path}' does not belong to this store. Expected a path like '{RootNode.Path}...'."), null);
@@ -82,35 +128,6 @@ public sealed class NodeStore : INodeStore
         return NodeResolveResult.Success(node);
     }
 
-    public IDisposable AcquireViewState(object visitor, Node node, NodeViewState state)
-    {
-        lock (_lock)
-        {
-            if (node.IsDetached)
-                return _detachedLease;
-
-            node.ViewStates.Add((visitor, state));
-            var addsChildrenDemand = NeedsChildren(state) && node.Attributes.IsContainer;
-            if (addsChildrenDemand && ++node.ChildrenDemandCount == 1)
-            {
-                node.Owner.StartObservingNode(node, this);
-                // Children of unobserved nodes may be stale, so refresh on every first demand
-                RequestChildrenDiscovery(node, isDelayed: false);
-            }
-            return new ViewStateLease(this, node, visitor, state, addsChildrenDemand);
-        }
-    }
-
-    public void InvalidateChildren(Node node)
-    {
-        lock (_lock)
-        {
-            // Unobserved nodes get rediscovered on their next demand anyway
-            if (!node.IsDetached && node.ChildrenDemandCount > 0)
-                RequestChildrenDiscovery(node, isDelayed: true);
-        }
-    }
-
     private static bool NeedsChildren(NodeViewState state) => state is NodeViewState.Visited or NodeViewState.Expanded;
 
     private void ReleaseViewState(Node node, object visitor, NodeViewState state, bool removesChildrenDemand)
@@ -121,6 +138,7 @@ public sealed class NodeStore : INodeStore
             node.ViewStates.Remove((visitor, state));
             if (removesChildrenDemand && --node.ChildrenDemandCount == 0 && !node.IsDetached)
             {
+                _logger.LogTrace("Stopped observing {NodePath}", node.Path);
                 node.Owner.StopObservingNode(node);
                 cancellationToCancel = node.ChildrenDiscoveryCancellation;
             }
@@ -173,12 +191,14 @@ public sealed class NodeStore : INodeStore
             }
             changes.Raise();
 
+            _logger.LogDebug("Discovering the children of {NodePath}", node.Path);
             var descriptors = await Task.Run(() => node.Owner.DiscoverChildrenAsync(node, cancellationToken).AsTask(), cancellationToken);
             lock (_lock)
             {
                 if (!cancellationToken.IsCancellationRequested && !node.IsDetached)
                 {
                     MergeChildren(node, descriptors, changes);
+                    _logger.LogDebug("Discovered {ChildCount} children of {NodePath}", node.Children.Count, node.Path);
                     node.ChildrenState = NodeChildrenState.Discovered;
                     node.ChildrenError = null;
                     changes.Add(node, NodeChangeKinds.DiscoveryState);
@@ -188,9 +208,13 @@ public sealed class NodeStore : INodeStore
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Nobody needs the children anymore
+            _logger.LogTrace("Cancelled the discovery of the children of {NodePath}", node.Path);
         }
         catch (Exception exception)
         {
+            // Usually expected, eg. an inaccessible folder, which the GUI shows as error page
+            _logger.LogWarning("Could not discover the children of {NodePath}: {ErrorMessage}", node.Path, exception.Message);
+            _logger.LogDebug(exception, "Discovery of the children of {NodePath} failed", node.Path);
             lock (_lock)
             {
                 if (!node.IsDetached)
@@ -284,6 +308,7 @@ public sealed class NodeStore : INodeStore
             Detach(knownChild, changes);
 
         node.IsDetached = true;
+        _logger.LogDebug("Detached {NodePath}", node.Path);
         node.KnownChildrenBySegment.Clear();
         node.Parent?.KnownChildrenBySegment.Remove(node.Path.LastSegment!.Value.Name);
         _nodesById.Remove(node.Id);
@@ -358,6 +383,7 @@ public sealed class NodeStore : INodeStore
         }
     }
 
+    private readonly ILogger<NodeStore> _logger;
     private readonly Lock _lock = new();
     private readonly TimeSpan _invalidationDelay;
     private readonly Dictionary<Guid, Node> _nodesById = [];

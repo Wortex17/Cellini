@@ -1,11 +1,11 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Cellini.AvaloniaUI.Windowing;
+using Cellini.Core.Logging;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Appearance;
@@ -13,11 +13,27 @@ using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Users;
 using Cellini.GUILib.Windowing;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.AvaloniaUI;
 
 public partial class App : Application
 {
+    /// <summary>
+    /// Logs nothing, eg. for the visual designer and headless tests
+    /// </summary>
+    public App() : this(NullLoggerFactory.Instance)
+    {
+    }
+
+    /// <param name="loggerFactory">Creates the loggers of everything the app creates. Owned by the caller, which disposes it after the app exited.</param>
+    public App(ILoggerFactory loggerFactory)
+    {
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger<App>();
+    }
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -25,6 +41,7 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        _logger.LogDebug("Avalonia is initialized, lifetime {Lifetime}", ApplicationLifetime?.GetType().Name);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             StartDesktop(desktop);
 
@@ -48,27 +65,40 @@ public partial class App : Application
     private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var launchOptions = LaunchOptions.Parse(desktop.Args ?? [], out var errors);
-        foreach (var error in errors)
-            Trace.TraceWarning(error);
+        StartupLog.LogOptionErrors(_logger, errors);
+        _logger.LogDebug("Launch options: session {SessionSelector}, {WindowCount} windows {WindowSpecs}, ignores window placement {IgnoresWindowPlacement}",
+            launchOptions.Session?.ToString() ?? "from preferences", launchOptions.Windows.Count, launchOptions.Windows, launchOptions.IgnoresWindowPlacement);
 
         var user = CelliniUser.FromHostUser(HostUser.Current);
-        var appPreferences = new UserPreferences(user.PreferencesFilePath);
+        _logger.LogInformation("Cellini user folder: {UserFolderPath}", user.FolderPath);
+        var appPreferences = new UserPreferences(user.PreferencesFilePath, _loggerFactory.CreateLogger<UserPreferences>());
         var appearance = new AppearanceSettings(appPreferences);
         FollowAppearance(appearance);
 
-        var catalog = new SessionCatalog(user);
+        var catalog = new SessionCatalog(user, _loggerFactory);
         catalog.DeleteLeftoverTemporarySessions();
         if (LegacyPreferencesMigration.HasSessionKeys(appPreferences))
+        {
+            _logger.LogInformation("Moving session preferences from the app preferences to the session {SessionName}", SessionNames.Default);
             LegacyPreferencesMigration.MoveSessionKeys(appPreferences, catalog.Open(SessionNames.Default).Preferences);
+        }
 
         var sessionSettings = new SessionSettings(appPreferences);
-        var session = catalog.Open(launchOptions.Session ?? sessionSettings.StartWith, sessionSettings.LastSessionName);
-        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, new NodeStore(new VFSNodeProvider()));
-        desktop.Exit += (_, _) => appearance.Dispose();
+        var sessionSelector = launchOptions.Session ?? sessionSettings.StartWith;
+        var session = catalog.Open(sessionSelector, sessionSettings.LastSessionName);
+        _logger.LogInformation("Starting with session {SessionName}, picked by {SessionSelector} from the {SelectorSource}",
+            session.Name, sessionSelector.ToString(), launchOptions.Session is null ? "app preferences" : "command line");
+        var store = new NodeStore(new VFSNodeProvider(_loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory.CreateLogger<NodeStore>());
+        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, store, _loggerFactory);
+        desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
+        desktop.Exit += (_, e) =>
+        {
+            _logger.LogInformation("The desktop lifetime exits with code {ExitCode}", e.ApplicationExitCode);
+            appearance.Dispose();
+        };
         if (!host.TryOpenStartSession(session, launchOptions, out var startError))
         {
-            Trace.TraceError(startError);
-            Console.Error.WriteLine(startError);
+            _logger.LogError("Could not start: {StartError}", startError);
             // Shutting down from Startup stops the dispatcher before its main loop runs, which then throws; see docs/AvaloniaQuirks.md
             desktop.Startup += (_, _) => Dispatcher.UIThread.Post(() => desktop.Shutdown(1));
         }
@@ -82,6 +112,7 @@ public partial class App : Application
 
     private void ApplyThemeMode(ThemeMode themeMode)
     {
+        _logger.LogDebug("Applying the theme mode {ThemeMode}", themeMode);
         // The default variant follows the operating system
         RequestedThemeVariant = themeMode switch
         {
@@ -90,4 +121,7 @@ public partial class App : Application
             _ => ThemeVariant.Default,
         };
     }
+
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<App> _logger;
 }

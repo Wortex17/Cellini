@@ -2,6 +2,7 @@ using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Users;
 using Cellini.GUILib.Windowing;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.GUILib.Tests.Sessions;
 
@@ -24,7 +25,7 @@ public sealed class SessionCatalogTests : IDisposable
     [Fact]
     public void Open_CreatesTheSessionOnceAndListsIt()
     {
-        var catalog = new SessionCatalog(_user);
+        var catalog = new SessionCatalog(_user, NullLoggerFactory.Instance);
 
         var music = catalog.Open("music");
         catalog.Open("Archive");
@@ -40,7 +41,7 @@ public sealed class SessionCatalogTests : IDisposable
     [Fact]
     public void Open_PicksTheSessionOfTheSelector()
     {
-        var catalog = new SessionCatalog(_user);
+        var catalog = new SessionCatalog(_user, NullLoggerFactory.Instance);
 
         Assert.Equal("music", catalog.Open(SessionSelector.Named("music"), "other").Name);
         Assert.Equal("other", catalog.Open(SessionSelector.Last, "other").Name);
@@ -54,19 +55,19 @@ public sealed class SessionCatalogTests : IDisposable
     [Fact]
     public void Open_ThrowsForInvalidName()
     {
-        Assert.Throws<ArgumentException>(() => new SessionCatalog(_user).Open(":last"));
+        Assert.Throws<ArgumentException>(() => new SessionCatalog(_user, NullLoggerFactory.Instance).Open(":last"));
     }
 
     [Fact]
     public void DeleteLeftoverTemporarySessions_SkipsSessionsHeldByAnotherProcess()
     {
         // Two catalogs stand for two processes
-        var otherCatalog = new SessionCatalog(_user);
+        var otherCatalog = new SessionCatalog(_user, NullLoggerFactory.Instance);
         var held = otherCatalog.CreateTemporary();
-        Assert.True(SessionWindows.TryOpen(held, out var heldWindows, out _));
+        Assert.True(SessionWindows.TryOpen(held, NullLogger<SessionWindows>.Instance, out var heldWindows, out _));
         var leftover = otherCatalog.CreateTemporary();
 
-        new SessionCatalog(_user).DeleteLeftoverTemporarySessions();
+        new SessionCatalog(_user, NullLoggerFactory.Instance).DeleteLeftoverTemporarySessions();
 
         Assert.True(Directory.Exists(held.FolderPath));
         Assert.False(Directory.Exists(leftover.FolderPath));
@@ -76,7 +77,7 @@ public sealed class SessionCatalogTests : IDisposable
     [Fact]
     public void GetStoredClientIds_KeepsWindowsAndTerminalsApart()
     {
-        var session = new SessionCatalog(_user).Open("work");
+        var session = new SessionCatalog(_user, NullLoggerFactory.Instance).Open("work");
         session.OpenClientPreferences(SessionClientKind.Window, "w1").SetValue("a", 1);
         session.OpenClientPreferences(SessionClientKind.Terminal, "t1").SetValue("a", 1);
 
@@ -90,7 +91,7 @@ public sealed class SessionCatalogTests : IDisposable
     {
         var preferences = new UserPreferences();
         var settings = new SessionSettings(preferences);
-        var catalog = new SessionCatalog(_user);
+        var catalog = new SessionCatalog(_user, NullLoggerFactory.Instance);
 
         Assert.Equal(SessionSelector.Last, settings.StartWith);
         settings.StartWith = SessionSelector.Named("music");
