@@ -24,7 +24,8 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 
 - Tree and content scroll independently. A splitter between them resizes the tree.
 - Every window belongs to a session; which windows a session keeps and restores is described in [SessionsDesign.md](SessionsDesign.md).
-- A window opens at its stored location (`BrowserLocationTracker`, `browser.location` in the window preferences). A new window with nothing stored starts at the user's home directory; a window opened from another one at that window's location.
+- A window opens at its stored location (`BrowserLocationTracker`, `browser.location` in the window preferences). A new window with nothing stored starts at the user's home directory; a window opened from another one at that window's location, with a copy of its back and forward history.
+- Every way to open a new window from a window copies the history, ie. goes through `IWindowSessionCommands.OpenNewWindow`. Navigating in the new window then rewrites its forward history as usual. Histories are not stored, so a restored window starts without one.
 - The title shows the session, unless it is `default`, eg. "Cellini - music".
 
 ### Window placement
@@ -53,6 +54,8 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 ### Address bar
 
 - Back, forward and up buttons, plus a refresh button at the end. Up counts as a navigation, ie. it can be undone with back.
+- Right-clicking back or forward lists its history entries, the nearest first, with the full path as tool tip. Clicking an entry goes back or forward to it, like web browsers: the skipped entries stay in the history.
+  Middle-clicking an entry opens a new window there, with a copy of the history moved to that entry, forward entries included. The lists are filled when a menu opens (`AddressBarViewModel.RefreshHistoryItems`).
 - They are soft buttons (`Button.soft` in `App.axaml`) with Material icons: no chrome, a background only on hover and press.
   Soft buttons are dense like FinPress's status bar buttons (`Padding="8,3"`, 14px icons); the address bar makes them square and as high as the address field.
   Disabled ones only fade their icon and do not react to hover, so they draw less attention than enabled ones.

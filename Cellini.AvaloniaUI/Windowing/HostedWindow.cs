@@ -1,3 +1,4 @@
+using Cellini.Core.Browsing;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets;
 using Microsoft.Extensions.Logging;
@@ -36,7 +37,7 @@ internal sealed class HostedWindow : IWindowSessionCommands, IDisposable
 
     public IReadOnlyList<string> GetSessionNames() => _host.GetSessionNames();
 
-    public void OpenNewWindow() => _host.OpenNewWindow(this);
+    public void OpenNewWindow(NavigationHistory? history = null) => _host.OpenNewWindow(this, history);
 
     public void SwitchSession(SessionSelector selector) => _host.SwitchSession(this, selector);
 

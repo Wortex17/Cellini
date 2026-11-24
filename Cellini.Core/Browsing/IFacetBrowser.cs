@@ -43,9 +43,25 @@ public interface IFacetBrowser : IDisposable
     /// </summary>
     Task NavigateAsync(NodePath path);
 
-    Task GoBackAsync();
+    /// <summary>
+    /// Goes back <paramref name="steps"/> entries in the history, as far as it goes. The skipped entries become forward entries, like in a web browser.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="steps"/> is less than 1</exception>
+    Task GoBackAsync(int steps = 1);
 
-    Task GoForwardAsync();
+    /// <summary>
+    /// Goes forward <paramref name="steps"/> entries in the history, as far as it goes. The skipped entries become back entries.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="steps"/> is less than 1</exception>
+    Task GoForwardAsync(int steps = 1);
+
+    /// <returns>The location with the back and forward history, <c>null</c> before the first navigation</returns>
+    NavigationHistory? CaptureHistory();
+
+    /// <summary>
+    /// Replaces the history with <paramref name="history"/> and shows its current location, eg. in a new window copied from another.
+    /// </summary>
+    Task RestoreHistoryAsync(NavigationHistory history);
 
     /// <summary>
     /// Navigates to the parent path. Counts as a regular navigation, ie. it adds to the back history.

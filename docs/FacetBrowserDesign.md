@@ -16,7 +16,7 @@ Implemented in `Cellini.Core` as a minimal slice:
 | Store | `Store.INodeStore`, `Store.NodeStore`, `Store.INodeProvider`, `Store.INodeRootProvider` | Path resolution with ancestor self-discovery, view state leases, children discovery and rediscovery on invalidation, detaching removed nodes, re-keying renamed nodes in place (`RenameChild`). |
 | VFS | `VFS.IVirtualFileSystem`, `VFS.VirtualFileSystem`, `VFS.VFSEntry`, `VFS.VFSChange`, `VFS.VFSPaths` | One VFS per app over `System.IO.Abstractions` (`IFileSystem`), so tests run against `MockFileSystem`. Concurrent reads of a folder are shared, listings are cached while the folder is watched, one watcher per folder shared by all subscribers. Changes are reported with kind and names. The Windows root lists the drives and polls for drives arriving and leaving. Native path conversion. |
 | VFS component | `VFS.VFSNodeProvider` | Root provider of structural nodes (drives, folders, files) on top of the VFS. Does no IO of its own. Re-keys renamed children, then rediscovers the whole folder on any change. |
-| Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. Follows renames of the location and its ancestors, history included. |
+| Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. Goes back or forward several entries at once; the history can be captured and restored as `NavigationHistory`, eg. to copy it to a new window. Follows renames of the location and its ancestors, history included. |
 
 Not implemented yet:
 

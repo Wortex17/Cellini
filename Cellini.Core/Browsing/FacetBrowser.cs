@@ -41,24 +41,38 @@ public sealed class FacetBrowser : IFacetBrowser
         return ShowAsync(path);
     }
 
-    public Task GoBackAsync()
+    public Task GoBackAsync(int steps = 1)
     {
-        if (!_backHistory.TryPop(out var path))
+        ArgumentOutOfRangeException.ThrowIfLessThan(steps, 1);
+        if (_backHistory.Count == 0)
             return Task.CompletedTask;
-        _logger.LogDebug("Going back to {NodePath}", path);
-        if (LocationPath is not null)
-            _forwardHistory.Push(LocationPath);
+        var path = MoveInHistory(_backHistory, _forwardHistory, steps);
+        _logger.LogDebug("Going back {StepCount} entries to {NodePath}", steps, path);
         return ShowAsync(path);
     }
 
-    public Task GoForwardAsync()
+    public Task GoForwardAsync(int steps = 1)
     {
-        if (!_forwardHistory.TryPop(out var path))
+        ArgumentOutOfRangeException.ThrowIfLessThan(steps, 1);
+        if (_forwardHistory.Count == 0)
             return Task.CompletedTask;
-        _logger.LogDebug("Going forward to {NodePath}", path);
-        if (LocationPath is not null)
-            _backHistory.Push(LocationPath);
+        var path = MoveInHistory(_forwardHistory, _backHistory, steps);
+        _logger.LogDebug("Going forward {StepCount} entries to {NodePath}", steps, path);
         return ShowAsync(path);
+    }
+
+    public NavigationHistory? CaptureHistory()
+    {
+        // Enumerating a stack starts at the top, ie. the nearest entry
+        return LocationPath is { } location ? new NavigationHistory(_backHistory.ToList(), location, _forwardHistory.ToList()) : null;
+    }
+
+    public Task RestoreHistoryAsync(NavigationHistory history)
+    {
+        _logger.LogDebug("Restoring a history of {BackCount} back and {ForwardCount} forward entries at {NodePath}", history.Back.Count, history.Forward.Count, history.Current);
+        RefillHistory(_backHistory, history.Back);
+        RefillHistory(_forwardHistory, history.Forward);
+        return ShowAsync(history.Current);
     }
 
     public Task GoUpAsync()
@@ -188,11 +202,33 @@ public sealed class FacetBrowser : IFacetBrowser
 
     private static void RebaseHistory(Stack<NodePath> history, NodePath oldAncestor, NodePath newAncestor)
     {
-        // Enumerating a stack starts at the top, so push the reversed entries back in their old order
-        var entries = history.Reverse().Select(path => path.Rebase(oldAncestor, newAncestor)).ToList();
+        RefillHistory(history, history.Select(path => path.Rebase(oldAncestor, newAncestor)).ToList());
+    }
+
+    /// <param name="entries">The new entries, the nearest first</param>
+    private static void RefillHistory(Stack<NodePath> history, IReadOnlyList<NodePath> entries)
+    {
+        // Push the oldest first, so the nearest ends up on top
         history.Clear();
-        foreach (var entry in entries)
-            history.Push(entry);
+        for (var index = entries.Count - 1; index >= 0; index--)
+            history.Push(entries[index]);
+    }
+
+    /// <summary>
+    /// Pops up to <paramref name="steps"/> entries from <paramref name="from"/>, pushing the location and the skipped entries onto <paramref name="to"/>
+    /// </summary>
+    /// <returns>The entry to show</returns>
+    private NodePath MoveInHistory(Stack<NodePath> from, Stack<NodePath> to, int steps)
+    {
+        var path = from.Pop();
+        if (LocationPath is not null)
+            to.Push(LocationPath);
+        for (var step = 1; step < steps && from.Count > 0; step++)
+        {
+            to.Push(path);
+            path = from.Pop();
+        }
+        return path;
     }
 
     private void Post(Action action)

@@ -1,3 +1,4 @@
+using Cellini.Core.Browsing;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Users;
 using Cellini.GUILib.Widgets.SessionMenu;
@@ -49,7 +50,7 @@ public sealed class SessionMenuViewModelTests : IDisposable
 
         public IReadOnlyList<string> GetSessionNames() => sessionNames;
 
-        public void OpenNewWindow() => Calls.Add("new window");
+        public void OpenNewWindow(NavigationHistory? history = null) => Calls.Add(history is null ? "new window" : $"new window at {history.Current}");
 
         public void SwitchSession(SessionSelector selector) => Calls.Add($"switch {selector}");
 

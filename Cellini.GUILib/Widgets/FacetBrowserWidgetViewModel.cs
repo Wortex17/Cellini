@@ -40,7 +40,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
         IUserPreferences? appPreferences = null, IWindowSessionCommands? sessionCommands = null)
     {
         Browser = new FacetBrowser(store, loggerFactory.CreateLogger<FacetBrowser>());
-        AddressBar = new AddressBarViewModel(Browser, store, dispatcher, loggerFactory.CreateLogger<AddressBarViewModel>());
+        AddressBar = new AddressBarViewModel(Browser, store, dispatcher, loggerFactory.CreateLogger<AddressBarViewModel>(), sessionCommands);
         FolderTree = new FolderTreeViewModel(store, Browser, dispatcher);
         FolderContent = new FolderContentViewModel(Browser, dispatcher, preferences);
         IReadOnlyList<IUserPreferences> clearablePreferences = appPreferences is null ? [preferences] : [appPreferences, preferences];

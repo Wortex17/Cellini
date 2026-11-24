@@ -3,6 +3,7 @@ using Cellini.Core.Browsing;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
+using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,10 +13,21 @@ namespace Cellini.GUILib.Widgets.AddressBar;
 
 /// <summary>
 /// Navigation buttons plus an address bar showing the location as breadcrumbs, which turns into a text field for typing a path.
+/// The back and forward buttons also offer their history entries as menus.
 /// </summary>
 public sealed class AddressBarViewModel : ObservableObject, IDisposable
 {
     public ObservableCollection<BreadcrumbViewModel> Breadcrumbs { get; } = [];
+
+    /// <summary>
+    /// The back history, the nearest entry first. Only filled by <see cref="RefreshHistoryItems"/>, eg. when the menu opens.
+    /// </summary>
+    public ObservableCollection<HistoryMenuItemViewModel> BackHistoryItems { get; } = [];
+
+    /// <summary>
+    /// The forward history, the nearest entry first. Only filled by <see cref="RefreshHistoryItems"/>, eg. when the menu opens.
+    /// </summary>
+    public ObservableCollection<HistoryMenuItemViewModel> ForwardHistoryItems { get; } = [];
 
     /// <returns>Whether the address is shown as editable text instead of breadcrumbs</returns>
     public bool IsEditing
@@ -61,16 +73,18 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
 
     public IAsyncRelayCommand SubmitEditCommand { get; }
 
-    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger)
+    /// <param name="sessionCommands">Opens history entries in new windows; <c>null</c> if the client hosts no windows</param>
+    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger, IWindowSessionCommands? sessionCommands = null)
     {
         _browser = browser;
+        _sessionCommands = sessionCommands;
         _logger = logger;
         _store = store;
         _dispatcher = dispatcher;
 
         const AsyncRelayCommandOptions options = AsyncRelayCommandOptions.AllowConcurrentExecutions;
-        GoBackCommand = new AsyncRelayCommand(browser.GoBackAsync, () => browser.CanGoBack, options);
-        GoForwardCommand = new AsyncRelayCommand(browser.GoForwardAsync, () => browser.CanGoForward, options);
+        GoBackCommand = new AsyncRelayCommand(() => browser.GoBackAsync(), () => browser.CanGoBack, options);
+        GoForwardCommand = new AsyncRelayCommand(() => browser.GoForwardAsync(), () => browser.CanGoForward, options);
         GoUpCommand = new AsyncRelayCommand(browser.GoUpAsync, () => browser.CanGoUp, options);
         RefreshCommand = new AsyncRelayCommand(browser.RefreshAsync, () => browser.LocationPath is not null, options);
         BeginEditCommand = new RelayCommand(BeginEdit);
@@ -84,6 +98,51 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _browser.LocationChanged -= HandleLocationChanged;
+    }
+
+    /// <summary>
+    /// Fills <see cref="BackHistoryItems"/> and <see cref="ForwardHistoryItems"/> with the history as it is now
+    /// </summary>
+    /// <remarks>The entries go back or forward by their distance, so refresh again once the history changed.</remarks>
+    public void RefreshHistoryItems()
+    {
+        BackHistoryItems.Clear();
+        ForwardHistoryItems.Clear();
+        if (_browser.CaptureHistory() is not { } history)
+            return;
+
+        for (var index = 0; index < history.Back.Count; index++)
+        {
+            var steps = index + 1;
+            BackHistoryItems.Add(CreateHistoryItem(history.Back[index], () => _browser.GoBackAsync(steps), () => history.MoveBack(steps)));
+        }
+        for (var index = 0; index < history.Forward.Count; index++)
+        {
+            var steps = index + 1;
+            ForwardHistoryItems.Add(CreateHistoryItem(history.Forward[index], () => _browser.GoForwardAsync(steps), () => history.MoveForward(steps)));
+        }
+    }
+
+    private HistoryMenuItemViewModel CreateHistoryItem(NodePath path, Func<Task> navigate, Func<NavigationHistory> moveHistory)
+    {
+        Action? openInNewWindow = null;
+        if (_sessionCommands is { } sessionCommands)
+        {
+            openInNewWindow = () =>
+            {
+                _logger.LogDebug("Opening the history entry {NodePath} in a new window", path);
+                sessionCommands.OpenNewWindow(moveHistory());
+            };
+        }
+        return new HistoryMenuItemViewModel(GetLabel(path), path, navigate, openInNewWindow);
+    }
+
+    /// <returns>The display name of the node at <paramref name="path"/> if known, eg. 'Local Disk (C:)' over 'C:', otherwise its last segment</returns>
+    private string GetLabel(NodePath path)
+    {
+        if (_store.TryGetNode(path) is { } node)
+            return node.Attributes.DisplayName;
+        return path.LastSegment is { } segment ? segment.ToString() : _store.RootNode.Attributes.DisplayName;
     }
 
     private void BeginEdit()
@@ -137,13 +196,12 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
         for (var segmentCount = 1; segmentCount <= locationPath.Segments.Length; segmentCount++)
         {
             var crumbPath = locationPath.Truncate(segmentCount);
-            // Prefer the display name of known nodes, eg. 'Local Disk (C:)' over 'C:'
-            var label = _store.TryGetNode(crumbPath)?.Attributes.DisplayName ?? crumbPath.LastSegment!.Value.ToString();
-            Breadcrumbs.Add(new BreadcrumbViewModel(label, crumbPath, isFirst: false, _browser.NavigateAsync));
+            Breadcrumbs.Add(new BreadcrumbViewModel(GetLabel(crumbPath), crumbPath, isFirst: false, _browser.NavigateAsync));
         }
     }
 
     private readonly IFacetBrowser _browser;
+    private readonly IWindowSessionCommands? _sessionCommands;
     private readonly INodeStore _store;
     private readonly IUIDispatcher _dispatcher;
     private readonly ILogger<AddressBarViewModel> _logger;

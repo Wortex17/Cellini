@@ -25,7 +25,8 @@ public static class Headless
     /// <summary>
     /// Used by the headless session to start the app, see <see cref="AvaloniaTestApplicationAttribute"/>
     /// </summary>
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+    /// <remarks>Popups, eg. menus and flyouts, are shown within their window, so tests find and click them there.</remarks>
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { OverlayPopups = true });
 
     /// <summary>
     /// Runs <paramref name="test"/> on the UI thread of the headless app
@@ -89,13 +90,18 @@ public static class Headless
     /// <summary>
     /// Clicks the middle of <paramref name="control"/> with the left mouse button
     /// </summary>
-    public static void Click(this Window window, Control control)
+    public static void Click(this Window window, Control control) => Click(control, MouseButton.Left);
+
+    /// <summary>
+    /// Clicks the middle of <paramref name="control"/> with <paramref name="button"/>, also within a popup, eg. a menu entry
+    /// </summary>
+    public static void Click(Control control, MouseButton button)
     {
-        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
-                     ?? throw new InvalidOperationException($"{control} is not in {window}.");
-        window.MouseMove(center);
-        window.MouseDown(center, MouseButton.Left);
-        window.MouseUp(center, MouseButton.Left);
+        var topLevel = TopLevel.GetTopLevel(control) ?? throw new InvalidOperationException($"{control} is not shown.");
+        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), topLevel)!.Value;
+        topLevel.MouseMove(center);
+        topLevel.MouseDown(center, button);
+        topLevel.MouseUp(center, button);
         Pump();
     }
 

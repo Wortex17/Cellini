@@ -1,3 +1,5 @@
+using Cellini.Core.Browsing;
+
 namespace Cellini.GUILib.Sessions;
 
 /// <summary>
@@ -12,9 +14,11 @@ public interface IWindowSessionCommands
     IReadOnlyList<string> GetSessionNames();
 
     /// <summary>
-    /// Opens a new window in the window's session, as a copy of the window, slightly offset
+    /// Opens a new window in the window's session, as a copy of the window, slightly offset.
+    /// The new window gets a copy of the browser history, back and forward entries included, so every way to open a new window from a window should come through here.
     /// </summary>
-    void OpenNewWindow();
+    /// <param name="history">The history to show in the new window, eg. moved to an entry picked from the history; <c>null</c> for the window's own</param>
+    void OpenNewWindow(NavigationHistory? history = null);
 
     /// <summary>
     /// Closes the window's session, keeping its windows, and opens the session <paramref name="selector"/> picks instead.

@@ -131,7 +131,7 @@ Only one GUI process may host a session's windows. The process holds a lock file
 ### Lifecycle
 
 - Every window belongs to exactly one session. There is no window without a session, and the GUI always has at least one open session while it runs.
-- A window opened from another window (eg. "New window") gets a new id in the same session. It clones the other window's preferences, and its position is offset like Windows cascades new windows.
+- A window opened from another window (eg. "New window") gets a new id in the same session. It clones the other window's preferences and browser history (back and forward), and its position is offset like Windows cascades new windows.
 - Closing a window while its session has other open windows forgets it: its file is deleted.
 - Closing the last window of a session closes the session. That window stays stored, so closing windows one by one only remembers the last one, like browsers do.
 - Closing a session at once (switching it, or quitting the app) keeps all of its open windows stored.

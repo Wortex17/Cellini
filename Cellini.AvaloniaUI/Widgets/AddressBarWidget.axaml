@@ -1,9 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cellini.GUILib.Widgets.AddressBar"
+             xmlns:controls="using:Cellini.AvaloniaUI.Controls"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.AddressBarWidget"
              x:DataType="vm:AddressBarViewModel">
+    <UserControl.Resources>
+        <!-- Entries of the history menus: a click goes there, a middle click opens it in a new window.
+             Set on the MenuFlyout itself, as it overrides a theme styled onto its presenter. -->
+        <ControlTheme x:Key="HistoryMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:HistoryMenuItemViewModel">
+            <Setter Property="Header" Value="{Binding Label}" />
+            <Setter Property="ToolTip.Tip" Value="{Binding PathText}" />
+            <Setter Property="Command" Value="{Binding NavigateCommand}" />
+            <Setter Property="controls:MiddleClick.Command" Value="{Binding OpenInNewWindowCommand}" />
+        </ControlTheme>
+    </UserControl.Resources>
     <UserControl.Styles>
         <!-- Square buttons as high as the address field -->
         <Style Selector="Button.soft">
@@ -27,11 +38,18 @@
 
     <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="4">
         <!-- Soft buttons, see App.axaml -->
-        <Button Grid.Column="0" Classes="soft" ToolTip.Tip="Back" Command="{Binding GoBackCommand}">
+        <!-- Right-clicking back or forward lists their history entries -->
+        <Button x:Name="BackButton" Grid.Column="0" Classes="soft" ToolTip.Tip="Back (right-click for history)" Command="{Binding GoBackCommand}">
             <materialIcons:MaterialIcon Kind="ArrowLeft" />
+            <Button.ContextFlyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding BackHistoryItems}" ItemContainerTheme="{StaticResource HistoryMenuItemTheme}" />
+            </Button.ContextFlyout>
         </Button>
-        <Button Grid.Column="1" Classes="soft" ToolTip.Tip="Forward" Command="{Binding GoForwardCommand}">
+        <Button x:Name="ForwardButton" Grid.Column="1" Classes="soft" ToolTip.Tip="Forward (right-click for history)" Command="{Binding GoForwardCommand}">
             <materialIcons:MaterialIcon Kind="ArrowRight" />
+            <Button.ContextFlyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ForwardHistoryItems}" ItemContainerTheme="{StaticResource HistoryMenuItemTheme}" />
+            </Button.ContextFlyout>
         </Button>
         <Button Grid.Column="2" Classes="soft" ToolTip.Tip="Up" Command="{Binding GoUpCommand}">
             <materialIcons:MaterialIcon Kind="ArrowUp" />

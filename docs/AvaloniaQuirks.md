@@ -78,6 +78,21 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Symptom**: Code-behind cannot find a named flyout.
 - **Fix**: Reach it via its button's `Flyout` property.
 
+### A `MenuFlyout` ignores an item container theme styled onto its presenter
+
+- **Symptom**: Entries of a bound `MenuFlyout` show their view model's `ToString()` instead of the header set by an `ItemContainerTheme` in a `MenuFlyoutPresenter` style (`FlyoutPresenterClasses`).
+- **Cause**: The flyout hands its own `ItemContainerTheme`, `null` if unset, to the presenter, which overrides the style.
+- **Fix**: Set `ItemContainerTheme` on the `MenuFlyout` itself, eg. from a keyed `ControlTheme` resource shared by several flyouts.
+- **Where**: `Cellini.AvaloniaUI.Widgets.AddressBarWidget` (history menus).
+
+### A menu closes on any button's release, before handlers of the entry run
+
+- **Symptom**: A middle click handler on a bound menu entry finds its command `null` and does nothing.
+- **Cause**: The menu handles the release of any button and closes first. Closing detaches the entry, which clears its data context and with it the bound command. Bubbling handlers, also with `handledEventsToo`, run only after that.
+- **Failed fix**: Handling `PointerReleased` bubbling with `handledEventsToo`.
+- **Fix**: Handle the release in the tunnel phase, which runs before the entry's own handling, then close the menu and run the command.
+- **Where**: `Cellini.AvaloniaUI.Controls.MiddleClick`.
+
 ### `PathIcon` does not stretch
 
 - **Symptom**: A `PathIcon` without explicit size stays small inside a larger control.
@@ -117,6 +132,13 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Symptom**: In a headless widget test, a `DispatcherTimer` never ticks, eg. the grid's delayed column width save, although the test runs `Dispatcher.UIThread.RunJobs()` in a loop for seconds.
 - **Cause**: `RunJobs` only runs posted jobs. Timers are fired by the headless session's dispatcher loop, which cannot run while the test holds the UI thread.
 - **Fix**: Await while waiting (`await Task.Delay`), so the session's loop runs, timers included: `Headless.Run(async () => ...)` with `Headless.WaitUntilAsync`.
+- **Where**: `Cellini.AvaloniaUI.Tests/Headless.cs`.
+
+### Popups are separate top levels, out of reach of the test window
+
+- **Symptom**: A widget test opens a context menu (`IsOpen` is `true`), but finds no `MenuItem` among the descendants of the window or the button, and clicks via the window miss it.
+- **Cause**: By default the headless platform shows popups in their own top level, not in the window, and they are not in the logical tree of their target either.
+- **Fix**: Start the headless app with `OverlayPopups = true`, like the snapshot tool, so popups are drawn within the window's overlay layer.
 - **Where**: `Cellini.AvaloniaUI.Tests/Headless.cs`.
 
 ### Layout rounds sizes to whole pixels

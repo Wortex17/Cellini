@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Cellini.AvaloniaUI.Threading;
+using Cellini.Core.Browsing;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
@@ -68,17 +69,19 @@ public sealed class SessionWindowHost
     internal IReadOnlyList<string> GetSessionNames() => _catalog.GetSessionNames();
 
     /// <summary>
-    /// Opens a copy of <paramref name="source"/> in its session, cascaded from it
+    /// Opens a copy of <paramref name="source"/> in its session, cascaded from it, with a copy of its history
     /// </summary>
-    internal void OpenNewWindow(HostedWindow source)
+    /// <param name="history">The history the copy shows; <c>null</c> for the history of <paramref name="source"/></param>
+    internal void OpenNewWindow(HostedWindow source, NavigationHistory? history)
     {
         if (!source.SessionWindows.IsOpen)
             return;
-        _logger.LogDebug("Opening a copy of window {WindowId} of session {SessionName}", source.Client.Id, source.Session.Name);
+        history ??= source.ViewModel.Browser.CaptureHistory();
+        _logger.LogDebug("Opening a copy of window {WindowId} of session {SessionName} at {NodePath}", source.Client.Id, source.Session.Name, history?.Current);
         var client = source.SessionWindows.AddNewWindow();
         CopyPreferences(source.Client.Preferences, client.Preferences);
         var sourcePlacement = source.PlacementTracker.CapturePlacement();
-        ShowWindow(source.SessionWindows, client, (_, screens) => sourcePlacement is null ? null : WindowPlacementResolver.Cascade(sourcePlacement, 1, screens), source.ViewModel.Browser.LocationPath);
+        ShowWindow(source.SessionWindows, client, (_, screens) => sourcePlacement is null ? null : WindowPlacementResolver.Cascade(sourcePlacement, 1, screens), history);
     }
 
     /// <summary>
@@ -175,8 +178,8 @@ public sealed class SessionWindowHost
     /// Creates, places and shows a window for <paramref name="client"/>
     /// </summary>
     /// <param name="placeWindow">Where the window opens; returns <c>null</c> for the default placement, ie. centered on the primary screen at the default size</param>
-    /// <param name="location">Where the window browses to; <c>null</c> for its stored location, or the home folder</param>
-    private void ShowWindow(SessionWindows sessionWindows, SessionWindow client, Func<Window, IReadOnlyList<ScreenInfo>, WindowPlacement?> placeWindow, NodePath? location)
+    /// <param name="history">Where the window browses to, with its back and forward entries; <c>null</c> for its stored location, or the home folder</param>
+    private void ShowWindow(SessionWindows sessionWindows, SessionWindow client, Func<Window, IReadOnlyList<ScreenInfo>, WindowPlacement?> placeWindow, NavigationHistory? history)
     {
         var session = sessionWindows.Session;
         // Created on the UI thread, so the browser raises its events there
@@ -203,10 +206,14 @@ public sealed class SessionWindowHost
         _windows.Add(hosted);
         window.Show();
 
-        if (location is null && !BrowserLocationTracker.TryGetStoredLocation(client.Preferences, out location))
-            location = HomePath;
-        _logger.LogInformation("Opened window {WindowId} of session {SessionName} at {Placement}, showing {NodePath}", client.Id, session.Name, placement, location);
-        _ = hosted.ViewModel.NavigateAsync(location);
+        if (history is null)
+        {
+            if (!BrowserLocationTracker.TryGetStoredLocation(client.Preferences, out var location))
+                location = HomePath;
+            history = new NavigationHistory([], location, []);
+        }
+        _logger.LogInformation("Opened window {WindowId} of session {SessionName} at {Placement}, showing {NodePath}", client.Id, session.Name, placement, history.Current);
+        _ = hosted.ViewModel.Browser.RestoreHistoryAsync(history);
     }
 
     /// <summary>

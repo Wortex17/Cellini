@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -11,9 +12,17 @@ public partial class AddressBarWidget : UserControl
     public AddressBarWidget()
     {
         InitializeComponent();
+        // The history changes with every navigation, so list it only when a menu opens; the flyouts are reached via their buttons, see docs/AvaloniaQuirks.md
+        ((PopupFlyoutBase)BackButton.ContextFlyout!).Opening += HandleHistoryFlyoutOpening;
+        ((PopupFlyoutBase)ForwardButton.ContextFlyout!).Opening += HandleHistoryFlyoutOpening;
     }
 
     private AddressBarViewModel? ViewModel => DataContext as AddressBarViewModel;
+
+    private void HandleHistoryFlyoutOpening(object? sender, EventArgs e)
+    {
+        ViewModel?.RefreshHistoryItems();
+    }
 
     private void HandleAddressPointerPressed(object? sender, PointerPressedEventArgs e)
     {

@@ -30,7 +30,7 @@ public sealed class SessionMenuViewModel
     public SessionMenuViewModel(IWindowSessionCommands commands)
     {
         _commands = commands;
-        NewWindowCommand = new RelayCommand(commands.OpenNewWindow);
+        NewWindowCommand = new RelayCommand(() => commands.OpenNewWindow());
     }
 
     /// <summary>
