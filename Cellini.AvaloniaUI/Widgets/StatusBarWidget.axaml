@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cellini.GUILib.Widgets.StatusBar"
+             xmlns:sessionMenu="using:Cellini.GUILib.Widgets.SessionMenu"
              xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.StatusBarWidget"
@@ -9,6 +10,17 @@
         <Style Selector="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Entries of the session lists: one per session, the window's own checked, or a separator -->
+        <Style Selector="MenuItem.sessionList">
+            <Setter Property="ItemContainerTheme">
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="sessionMenu:SessionMenuItemViewModel">
+                    <Setter Property="Header" Value="{Binding Label}" />
+                    <Setter Property="ToggleType" Value="Radio" />
+                    <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}" />
+                    <Setter Property="Command" Value="{Binding Command}" />
+                </ControlTheme>
+            </Setter>
         </Style>
         <Style Selector="RadioButton">
             <Setter Property="FontSize" Value="12" />
@@ -27,10 +39,28 @@
 
                 <widgets:ChoiceMenuButton DataContext="{Binding ThemeModeMenu}" />
 
-                <Button Classes="soft" ToolTip.Tip="Settings">
+                <Button x:Name="SettingsButton" Classes="soft" ToolTip.Tip="Settings">
                     <materialIcons:MaterialIcon Kind="CogOutline" />
                     <Button.Flyout>
                         <MenuFlyout Placement="TopEdgeAlignedRight">
+                            <MenuItem Header="New window"
+                                      InputGesture="Ctrl+N"
+                                      IsVisible="{Binding HasSessionMenu}"
+                                      Command="{Binding SessionMenu.NewWindowCommand, FallbackValue={x:Null}}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=OpenInNew}" />
+                            <MenuItem Header="Switch session"
+                                      Classes="sessionList"
+                                      ToolTip.Tip="Closes the windows of this session, keeping them for later, and opens another session"
+                                      IsVisible="{Binding HasSessionMenu}"
+                                      ItemsSource="{Binding SessionMenu.SwitchItems, FallbackValue={x:Null}}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=SwapHorizontal}" />
+                            <MenuItem Header="Open session"
+                                      Classes="sessionList"
+                                      ToolTip.Tip="Opens another session next to the open ones"
+                                      IsVisible="{Binding HasSessionMenu}"
+                                      ItemsSource="{Binding SessionMenu.OpenItems, FallbackValue={x:Null}}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=PlusBoxMultipleOutline}" />
+                            <Separator IsVisible="{Binding HasSessionMenu}" />
                             <MenuItem Header="Clear user preferences"
                                       ToolTip.Tip="Resets the theme and every other stored setting to its default"
                                       Command="{Binding ClearPreferencesCommand}"

@@ -3,13 +3,15 @@ using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Widgets.ChoiceMenu;
 using Cellini.GUILib.Widgets.FolderContent;
+using Cellini.GUILib.Widgets.SessionMenu;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Cellini.GUILib.Widgets.StatusBar;
 
 /// <summary>
-/// Summary of the folder content (item and selection count, loading state), the view mode switch, the theme menu and the settings menu.
+/// Summary of the folder content (item and selection count, loading state), the view mode switch, the theme menu and the settings menu,
+/// which also holds the window and session entries.
 /// </summary>
 public sealed class StatusBarViewModel : ObservableObject, IDisposable
 {
@@ -40,15 +42,28 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
     public ChoiceMenuViewModel ThemeModeMenu { get; }
 
     /// <summary>
-    /// Clears all <see cref="IUserPreferences"/>, ie. resets the theme and any other stored GUI setting to its default
+    /// Clears the given <see cref="IUserPreferences"/>, ie. resets the theme and any other stored GUI setting to its default
     /// </summary>
     public IRelayCommand ClearPreferencesCommand { get; }
 
-    public StatusBarViewModel(FolderContentViewModel content, AppearanceSettings appearance, IUserPreferences preferences)
+    /// <summary>
+    /// New window and session entries of the settings menu; <c>null</c> if the client hosts no sessions, eg. a single offscreen window
+    /// </summary>
+    public SessionMenuViewModel? SessionMenu { get; }
+
+    public bool HasSessionMenu => SessionMenu is not null;
+
+    /// <param name="clearablePreferences">The preferences <see cref="ClearPreferencesCommand"/> clears, eg. the app's and the session's</param>
+    public StatusBarViewModel(FolderContentViewModel content, AppearanceSettings appearance, IReadOnlyList<IUserPreferences> clearablePreferences, SessionMenuViewModel? sessionMenu = null)
     {
         _content = content;
         _appearance = appearance;
-        ClearPreferencesCommand = new RelayCommand(preferences.Clear);
+        SessionMenu = sessionMenu;
+        ClearPreferencesCommand = new RelayCommand(() =>
+        {
+            foreach (var preferences in clearablePreferences)
+                preferences.Clear();
+        });
         ThemeModeMenu = new ChoiceMenuViewModel("Theme",
             [
                 new ChoiceMenuOptionViewModel(ThemeMode.Auto, "Follow system", "ThemeLightDark"),

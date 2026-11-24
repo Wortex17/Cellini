@@ -1,0 +1,51 @@
+using Cellini.GUILib.Sessions;
+using Cellini.GUILib.Widgets;
+
+namespace Cellini.AvaloniaUI.Windowing;
+
+/// <summary>
+/// A <see cref="MainWindow"/> shown by the <see cref="SessionWindowHost"/>, with what belongs to it. Hands the window's session commands to the host.
+/// </summary>
+internal sealed class HostedWindow : IWindowSessionCommands, IDisposable
+{
+    public Session Session => SessionWindows.Session;
+
+    public SessionWindows SessionWindows { get; }
+
+    public SessionWindow Client { get; }
+
+    public MainWindow Window { get; }
+
+    public FacetBrowserWidgetViewModel ViewModel { get; }
+
+    public WindowPlacementTracker PlacementTracker { get; }
+
+    public HostedWindow(SessionWindowHost host, SessionWindows sessionWindows, SessionWindow client, Func<HostedWindow, FacetBrowserWidgetViewModel> createViewModel)
+    {
+        _host = host;
+        SessionWindows = sessionWindows;
+        Client = client;
+        ViewModel = createViewModel(this);
+        Window = new MainWindow { DataContext = ViewModel };
+        PlacementTracker = new WindowPlacementTracker(Window, new GUILib.Windowing.WindowPlacementStore(client.Preferences, sessionWindows.Session.Preferences));
+        _locationTracker = new BrowserLocationTracker(ViewModel.Browser, client.Preferences);
+    }
+
+    public IReadOnlyList<string> GetSessionNames() => _host.GetSessionNames();
+
+    public void OpenNewWindow() => _host.OpenNewWindow(this);
+
+    public void SwitchSession(SessionSelector selector) => _host.SwitchSession(this, selector);
+
+    public void OpenSession(SessionSelector selector) => _host.OpenSession(this, selector);
+
+    public void Dispose()
+    {
+        _locationTracker.Dispose();
+        PlacementTracker.Dispose();
+        ViewModel.Dispose();
+    }
+
+    private readonly SessionWindowHost _host;
+    private readonly BrowserLocationTracker _locationTracker;
+}

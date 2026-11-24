@@ -8,5 +8,8 @@
         Icon="/Assets/cellini.ico"
         Width="1100"
         Height="680">
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding StatusBar.SessionMenu.NewWindowCommand, FallbackValue={x:Null}}" />
+    </Window.KeyBindings>
     <widgets:FacetBrowserWidget />
 </Window>

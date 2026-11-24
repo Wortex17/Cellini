@@ -7,7 +7,7 @@ using Cellini.GUILib.Windowing;
 namespace Cellini.AvaloniaUI.Windowing;
 
 /// <summary>
-/// Stores where a window is in the <see cref="WindowPlacementStore"/> whenever it was moved, resized, maximized or restored,
+/// Stores where a window is in its <see cref="WindowPlacementStore"/> whenever it was moved, resized, maximized or restored,
 /// and places windows from stored placements.
 /// </summary>
 /// <remarks>
@@ -37,6 +37,20 @@ public sealed class WindowPlacementTracker : IDisposable
         _window.Resized -= HandleWindowChanged;
         _window.PropertyChanged -= HandleWindowPropertyChanged;
         _window.Closing -= HandleWindowClosing;
+    }
+
+    /// <returns>Where the window is now, as it would be stored; <c>null</c> if it was never shown normally or is minimized</returns>
+    public WindowPlacement? CapturePlacement()
+    {
+        CaptureNormalBounds();
+        if (_normalBounds is not { } bounds || _window.WindowState is WindowState.Minimized or WindowState.FullScreen)
+            return null;
+        var screen = _window.Screens.ScreenFromWindow(_window);
+        return new WindowPlacement(
+            bounds,
+            _window.WindowState == WindowState.Maximized,
+            screen?.DisplayName,
+            screen is null ? null : ToScreenArea(screen.Bounds));
     }
 
     /// <summary>
@@ -116,16 +130,8 @@ public sealed class WindowPlacementTracker : IDisposable
     private void Save()
     {
         _saveTimer.Stop();
-        CaptureNormalBounds();
-        if (_normalBounds is not { } bounds || _window.WindowState is WindowState.Minimized or WindowState.FullScreen)
-            return;
-        var screen = _window.Screens.ScreenFromWindow(_window);
-        var placement = new WindowPlacement(
-            bounds,
-            _window.WindowState == WindowState.Maximized,
-            screen?.DisplayName,
-            screen is null ? null : ToScreenArea(screen.Bounds));
-        _store.SetLast(placement);
+        if (CapturePlacement() is { } placement)
+            _store.Save(placement);
     }
 
     private readonly Window _window;

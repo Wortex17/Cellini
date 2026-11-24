@@ -32,10 +32,11 @@ public class WindowPlacementTests
     [Fact]
     public void Parse_CollectsWindowsAndSkipsUnknownArguments()
     {
-        var options = LaunchOptions.Parse(["--some-framework-option", "--window", "800x600", "--ignore-last-window", "--window", "bad", "--window", "+0+0"], out var errors);
+        var options = LaunchOptions.Parse(["--some-framework-option", "--window", "800x600", "--ignore-window-placement", "--session", ":temp", "--window", "bad", "--window", "+0+0"], out var errors);
 
         Assert.Equal(2, options.Windows.Count);
-        Assert.True(options.IgnoresLastWindow);
+        Assert.True(options.IgnoresWindowPlacement);
+        Assert.Equal(Cellini.GUILib.Sessions.SessionSelector.Temporary, options.Session);
         Assert.Single(errors);
     }
 
@@ -89,10 +90,13 @@ public class WindowPlacementTests
         var preferences = new UserPreferences();
         var placement = new WindowPlacement(new ScreenArea(-100, 20, 800, 600), true, "Left", new ScreenArea(-1920, 0, 1920, 1080));
 
-        new WindowPlacementStore(preferences).SetLast(placement);
+        var sessionPreferences = new UserPreferences();
+        new WindowPlacementStore(preferences, sessionPreferences).Save(placement);
 
-        Assert.True(new WindowPlacementStore(preferences).TryGetLast(out var restored));
+        Assert.True(new WindowPlacementStore(preferences, sessionPreferences).TryGetWindowPlacement(out var restored));
         Assert.Equal(placement, restored);
+        Assert.True(new WindowPlacementStore(new UserPreferences(), sessionPreferences).TryGetLastPlacement(out var last));
+        Assert.Equal(placement, last);
     }
 
     private static WindowLaunchSpec ParseSpec(string text)

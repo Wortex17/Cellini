@@ -1,17 +1,16 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
-using Cellini.AvaloniaUI.Threading;
 using Cellini.AvaloniaUI.Windowing;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
-using Cellini.GUILib.Widgets;
+using Cellini.GUILib.Sessions;
+using Cellini.GUILib.Users;
 using Cellini.GUILib.Windowing;
 
 namespace Cellini.AvaloniaUI;
@@ -26,56 +25,9 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            var preferences = new UserPreferences(UserPreferences.DefaultFilePath);
-            var appearance = new AppearanceSettings(preferences);
-            FollowAppearance(appearance);
-
-            var store = new NodeStore(new VFSNodeProvider());
-            // Created on the UI thread, so the browser raises its events there
-            var browserWidget = new FacetBrowserWidgetViewModel(store, new AvaloniaUIDispatcher(), preferences, appearance);
-            var window = new MainWindow { DataContext = browserWidget };
-            var placementTracker = PlaceMainWindow(window, desktop.Args ?? [], new WindowPlacementStore(preferences));
-            desktop.MainWindow = window;
-            desktop.Exit += (_, _) =>
-            {
-                placementTracker.Dispose();
-                browserWidget.Dispose();
-                appearance.Dispose();
-            };
-
-            // TODO Make the start location configurable
-            var homePath = VFSPaths.TryFromNativePath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), out var path) ? path : VFSPaths.RootPath;
-            _ = browserWidget.NavigateAsync(homePath);
-        }
+            StartDesktop(desktop);
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    /// <summary>
-    /// Places <paramref name="window"/> before it is shown: as given by <c>--window</c>, otherwise where the last window was,
-    /// unless <c>--ignore-last-window</c> is given; see <see cref="LaunchOptions"/>. Then tracks it as the new last window.
-    /// </summary>
-    private static WindowPlacementTracker PlaceMainWindow(Window window, IReadOnlyList<string> args, WindowPlacementStore placementStore)
-    {
-        var launchOptions = LaunchOptions.Parse(args, out var errors);
-        foreach (var error in errors)
-            Trace.TraceWarning(error);
-        // TODO Open one window per --window once there are several windows
-        if (launchOptions.Windows.Count > 1)
-            Trace.TraceWarning($"Only one window is supported yet; using the first of {launchOptions.Windows.Count} --window options.");
-
-        var screens = WindowPlacementTracker.DescribeScreens(window);
-        WindowPlacement? placement = null;
-        if (launchOptions.Windows.Count > 0)
-            placement = WindowPlacementResolver.FromSpec(launchOptions.Windows[0], screens, (window.Width, window.Height));
-        else if (!launchOptions.IgnoresLastWindow && placementStore.TryGetLast(out var lastPlacement))
-            placement = WindowPlacementResolver.FitToScreens(lastPlacement, screens);
-
-        var tracker = new WindowPlacementTracker(window, placementStore);
-        if (placement is not null)
-            tracker.Apply(placement, screens);
-        return tracker;
     }
 
     /// <summary>
@@ -86,6 +38,39 @@ public partial class App : Application
     {
         ApplyThemeMode(appearance.ThemeMode);
         appearance.PropertyChanged += HandleAppearancePropertyChanged;
+    }
+
+    /// <summary>
+    /// Opens the session the command line or the app preferences pick, and restores its windows; see docs/SessionsDesign.md
+    /// </summary>
+    /// <remarks>Quits if the session is open in another process, as the session's windows are only hosted by one.</remarks>
+    private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var launchOptions = LaunchOptions.Parse(desktop.Args ?? [], out var errors);
+        foreach (var error in errors)
+            Trace.TraceWarning(error);
+
+        var user = CelliniUser.FromHostUser(HostUser.Current);
+        var appPreferences = new UserPreferences(user.PreferencesFilePath);
+        var appearance = new AppearanceSettings(appPreferences);
+        FollowAppearance(appearance);
+
+        var catalog = new SessionCatalog(user);
+        catalog.DeleteLeftoverTemporarySessions();
+        if (LegacyPreferencesMigration.HasSessionKeys(appPreferences))
+            LegacyPreferencesMigration.MoveSessionKeys(appPreferences, catalog.Open(SessionNames.Default).Preferences);
+
+        var sessionSettings = new SessionSettings(appPreferences);
+        var session = catalog.Open(launchOptions.Session ?? sessionSettings.StartWith, sessionSettings.LastSessionName);
+        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, new NodeStore(new VFSNodeProvider()));
+        desktop.Exit += (_, _) => appearance.Dispose();
+        if (!host.TryOpenStartSession(session, launchOptions, out var startError))
+        {
+            Trace.TraceError(startError);
+            Console.Error.WriteLine(startError);
+            // Before the lifetime started, so it stops right after starting
+            desktop.Startup += (_, _) => desktop.Shutdown(1);
+        }
     }
 
     private void HandleAppearancePropertyChanged(object? sender, PropertyChangedEventArgs e)

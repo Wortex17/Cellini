@@ -1,0 +1,170 @@
+# Sessions design
+
+Status: draft from design discussion, 2026-11-24. Not implemented.
+
+Describes users, sessions and clients (windows, terminals), where their preferences are kept and how windows are restored.
+The node model is described separately in [FacetBrowserDesign.md](FacetBrowserDesign.md).
+
+## Goals
+
+- Every window and every terminal belongs to a named session. Closing the app keeps the session's windows; the next start with that session restores them.
+- Sessions are independent: starting a new session leaves the windows stored in another one untouched.
+- The GUI and the CLI share sessions without dropping each other's state: the CLI never touches a session's windows, the GUI never touches its terminals.
+- Every preference lives at exactly one level: app, session or client.
+- Several sessions can be open at once in one GUI process, and a window can switch to another session without quitting the app.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Host user | The operating system account Cellini runs as: its name, home folder and config folder. |
+| Cellini user | The user as Cellini sees it. Owns the app preferences and the sessions. For now exactly one per host user. |
+| Session | A named set of clients and the preferences they share, eg. `default` or `music`. |
+| Session selector | What `--session` takes: a session name, or a special selector starting with `:`, eg. `:last`. |
+| Client | Something a user works in, inside a session: a window or a terminal. Has an id that is stable within its session. |
+| Window | A GUI window of a desktop client. |
+| Terminal | A CLI client, eg. an interactive CLI prompt. |
+| Open session | A session with at least one open window in the running GUI process. |
+| Preference level | Where a preference lives: app, session or client. |
+
+## Host user and Cellini user
+
+A small layer between the two, so they can drift apart later without touching the rest:
+
+- `HostUser` describes the OS account and gives its config root: `%APPDATA%` on Windows, `~/.config` on Linux.
+- `CelliniUser` gives the folder of everything Cellini keeps for the user. For now it is created from the host user and its folder is `<config root>/Cellini`, ie. where `preferences.json` already is.
+- Everything else asks the `CelliniUser` for paths, never the host user or `Environment` directly.
+- Several Cellini users per host user (like browser profiles for different people) are possible later as subfolders. That is a move of files behind `CelliniUser`, not a change elsewhere.
+
+## Files
+
+```
+Cellini/
+├── preferences.json              App preferences of the Cellini user
+└── sessions/
+    ├── default/
+    │   ├── session.json          Session preferences and the session's state
+    │   ├── windows/
+    │   │   └── <window id>.json  Window preferences, eg. placement
+    │   └── terminals/
+    │       └── <terminal id>.json Terminal preferences, eg. location and history
+    ├── music/
+    │   └── ...
+    └── ~temp-<id>/               A temporary session, see :temp
+```
+
+- One file per level and client. A client file is only written by the process that hosts the client.
+- `preferences.json` and `session.json` may be written by several processes, eg. the GUI and the CLI. Every save takes an exclusive lock on the file, reads it again, applies only the keys this process changed since it last saved, writes and unlocks. Changes from other processes are only picked up on the next save or start, not live.
+- Session names are folder names: valid on Windows and Linux (no `\ / : * ? " < > |`, no trailing dot or space). Names starting with `:` are selectors, names starting with `~` are reserved for Cellini.
+- A session folder is created on first use.
+
+## Preference levels
+
+Every preference is declared at one level. Reading and writing it always go to that level's file. There is no general fallback from window to session to app; where a fallback makes sense, it is written out for that preference (see [Window placement](#window-placement)).
+
+| Level | File | Examples |
+|---|---|---|
+| App | `preferences.json` | Theme, which session to start with |
+| Session | `sessions/<name>/session.json` | Fallback window placement (last placement), column layouts per context |
+| Window | `sessions/<name>/windows/<id>.json` | Placement, maximized state, location |
+| Terminal | `sessions/<name>/terminals/<id>.json` | Location, history |
+
+Preference contexts (`UserPreferencesContext`, eg. per paradigm or location) are a separate axis within a level. Column layouts are session × context.
+
+Moving the existing keys:
+
+| Key | Today | Level |
+|---|---|---|
+| `appearance.themeMode` | `preferences.json` | App |
+| `windows.last` | `preferences.json` | Session |
+| `context.<context>.<owner>.*` | `preferences.json` | Session |
+
+On the first start with sessions, session keys found in `preferences.json` move to the `default` session.
+
+## Choosing the session
+
+```
+--session NAME | :last | :temp
+```
+
+- `NAME` opens that session, and creates it if it does not exist.
+- `:last` opens the session that was used last, ie. the one of the window that had the focus last. Temporary sessions never become the last one.
+- `:temp` creates a temporary session. It is deleted when its last window closes or the app quits. Temporary sessions left over after a crash are deleted at the next start, unless another process holds them.
+- Without `--session`, the app preference `sessions.startWith` decides. It holds a selector: `:last` or a session name, eg. `default`.
+
+## Starting
+
+1. Resolve the selector to a session and open it.
+2. With `--window`: drop the session's stored windows and open one window per `--window` instead. They are the session's windows from then on, so the next start restores them, not the ones dropped.
+3. Otherwise restore the session's windows from `windows/*.json`. If there are none, open one window at the [fallback placement](#window-placement).
+
+`--window` thus replaces a session's layout. To try something without touching a session, combine it with `:temp`, eg. `--session :temp --window 1200x800`. Dev commands and agent tools (eg. the snapshot tool) always use `:temp`, so they never change the user's sessions.
+
+`--ignore-last-window` becomes `--ignore-window-placement`: the session's windows are restored as usual, with their locations and other preferences, but their stored placements are ignored. They open at the default placement, cascaded. It repairs windows that open off screen without dropping them.
+
+Only one GUI process may host a session's windows. The process holds a lock file in the session folder (`windows.lock`) while the session is open. A second GUI process asking for an open session is refused for now. Later it hands over to the running process, which opens the session there (like a browser does when launched again).
+
+## Windows
+
+### Lifecycle
+
+- Every window belongs to exactly one session. There is no window without a session, and the GUI always has at least one open session while it runs.
+- A window opened from another window (eg. "New window") gets a new id in the same session. It clones the other window's preferences, and its position is offset like Windows cascades new windows.
+- Closing a window while its session has other open windows forgets it: its file is deleted.
+- Closing the last window of a session closes the session. That window stays stored, so closing windows one by one only remembers the last one, like browsers do.
+- Closing a session at once (switching it, or quitting the app) keeps all of its open windows stored.
+- The app quits when no session is open anymore.
+- Window files are saved on every change, so after a crash the windows that were open are restored.
+
+### Window placement
+
+A window opens at the first placement found:
+
+1. Its own stored placement, when restored.
+2. The placement of the window it was opened from, offset.
+3. The session's last placement (`windows.last`), ie. of the window that was moved or resized last.
+4. The default placement, centered on the main screen.
+
+The placement is then fitted to the current screens, as today.
+
+### Switching and opening sessions
+
+- "Switch session" in a window closes that window's session (keeping its windows) and opens the target session. If the target session is already open, its windows come to the front.
+- "Open session" opens another session next to the open ones, without closing any.
+- Other open sessions are not affected by either.
+
+## Terminals
+
+- A terminal belongs to a session, like a window. The CLI never reads or writes `windows/`, the GUI never `terminals/`.
+- Restoring a terminal means its location and, maybe, its history.
+- Several terminals may use the same session at once, also while the GUI has it open.
+
+## Placement in the code
+
+| Part | Project | Notes |
+|---|---|---|
+| `HostUser`, `CelliniUser` | `Cellini.GUILib` | Paths only. |
+| Sessions: selector, catalog of sessions, `Session` with its clients and locks | `Cellini.GUILib` | Shared by the Avalonia client and the CLI. |
+| Preferences file with lock and merge on save | `Cellini.GUILib` | The current `UserPreferences`, opened once per file. Maybe renamed, eg. to `PreferencesFile`. |
+| What a window stores, restoring and placing windows | `Cellini.AvaloniaUI` | Uses the GUILib session to open its window preferences. |
+| What a terminal stores | `Cellini.CLI` | |
+
+`Cellini.Core` knows nothing about sessions. If the store should one day group visitors by session, eg. for discovery priorities, it gets an opaque id, not the session model.
+
+## Open questions
+
+- How a terminal is identified across runs: one terminal per session, or named by an option.
+- Live updates of shared files: a theme changed in one process is only seen by another after a restart.
+- Renaming, deleting and listing sessions, in the GUI and on the command line (eg. `--list-sessions`).
+- Handing over to a running GUI process instead of refusing a second one.
+- Whether "recently closed windows" are kept, like browsers do.
+
+## References
+
+- Browser profiles (Firefox `-P`, Chrome `--profile-directory`): named, one folder each, one process per profile with a lock (Firefox `parent.lock`), launching again hands over to the running process (Chrome). The startup choice "continue where you left off" vs "new tab" is the `sessions.startWith` preference here. A profile holds its own settings; a Cellini session does not, the app preferences stay shared.
+- Browser windows: a new window opened from another one keeps its profile and cascades from its position. Closing windows one by one keeps only the last. Session state is saved continuously, so crashes restore.
+- tmux and screen: named sessions that outlive their clients, `new -A -s NAME` attaches or creates, windows belong to the session.
+- Windows Terminal: restores persisted window layouts, `wt -w NAME` targets windows.
+- VS Code: every setting declares its scope (application, window, resource); windows are restored per workspace.
+- Edge Workspaces and Vivaldi sessions: swapping the open set of windows or tabs inside the running app.
+- lvl2: user profile, user session and user client, with tracked sessions persisted. There a session belongs to one client; here it spans several.

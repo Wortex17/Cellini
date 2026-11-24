@@ -67,6 +67,38 @@ public static class WindowPlacementResolver
         return placement with { Bounds = new ScreenArea(x, y, width, height), ScreenName = screen.Name, ScreenBounds = screen.Bounds };
     }
 
+    /// <summary>
+    /// Offset between cascaded windows, in logical pixels, see <see cref="Cascade"/>
+    /// </summary>
+    public const int CascadeOffset = 32;
+
+    /// <summary>
+    /// The placement of a window with nothing to go by: <paramref name="defaultLogicalSize"/>, centered on the primary screen
+    /// </summary>
+    public static WindowPlacement Default(IReadOnlyList<ScreenInfo> screens, (double Width, double Height) defaultLogicalSize)
+        => FromSpec(new WindowLaunchSpec(null, null, null, null, null, null), screens, defaultLogicalSize);
+
+    /// <summary>
+    /// Moves <paramref name="placement"/> right and down by <paramref name="steps"/> times <see cref="CascadeOffset"/>, like Windows cascades new windows,
+    /// so windows opened from the same placement do not hide each other.
+    /// </summary>
+    /// <remarks>Stays within the working area of its screen as far as the window fits, and on the current screens.</remarks>
+    public static WindowPlacement Cascade(WindowPlacement placement, int steps, IReadOnlyList<ScreenInfo> screens)
+    {
+        var screen = FindScreenOf(placement.Bounds, screens);
+        var offset = (int)Math.Round(CascadeOffset * (screen?.Scaling ?? 1)) * steps;
+        var bounds = placement.Bounds;
+        var x = bounds.X + offset;
+        var y = bounds.Y + offset;
+        if (screen is not null)
+        {
+            var area = screen.WorkingArea;
+            x = Math.Max(area.X, Math.Min(x, area.Right - bounds.Width));
+            y = Math.Max(area.Y, Math.Min(y, area.Bottom - bounds.Height));
+        }
+        return FitToScreens(placement with { Bounds = bounds with { X = x, Y = y } }, screens);
+    }
+
     /// <returns>The screen <paramref name="bounds"/> lies on mostly, by its center; <c>null</c> if none</returns>
     public static ScreenInfo? FindScreenOf(ScreenArea bounds, IReadOnlyList<ScreenInfo> screens)
         => screens.FirstOrDefault(screen => screen.Bounds.Contains(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2))
