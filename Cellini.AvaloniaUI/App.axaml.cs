@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO.Abstractions;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -93,7 +94,9 @@ public partial class App : Application
         StartupLog.LogOptionErrors(_logger, developmentErrors);
         if (developmentOptions.MinimumDiscoveryTime is { } minimumDiscoveryTime)
             _logger.LogWarning("Every discovery takes at least {MinimumDiscoveryTime}, as asked by {OptionName}", minimumDiscoveryTime.ToString(), DevelopmentOptions.MinimumDiscoveryTimeOption);
-        var rootProvider = developmentOptions.WrapRootProvider(new VFSNodeProvider(_loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory);
+        // One VFS for the whole app, so every component shares its listings and watchers
+        var virtualFileSystem = new VirtualFileSystem(new FileSystem(), _loggerFactory.CreateLogger<VirtualFileSystem>());
+        var rootProvider = developmentOptions.WrapRootProvider(new VFSNodeProvider(virtualFileSystem, _loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory);
         var store = new NodeStore(rootProvider, _loggerFactory.CreateLogger<NodeStore>());
         var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, store, _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
@@ -101,6 +104,7 @@ public partial class App : Application
         {
             _logger.LogInformation("The desktop lifetime exits with code {ExitCode}", e.ApplicationExitCode);
             appearance.Dispose();
+            virtualFileSystem.Dispose();
         };
         if (!host.TryOpenStartSession(session, launchOptions, out var startError))
         {

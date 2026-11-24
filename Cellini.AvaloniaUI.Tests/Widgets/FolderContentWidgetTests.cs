@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Cellini.AvaloniaUI.Threading;
@@ -28,7 +29,7 @@ public sealed class FolderContentWidgetTests : IDisposable
     [Fact]
     public Task Enter_OpensSelectedFolder() => Headless.Run(async () =>
     {
-        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
+        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(new VirtualFileSystem(new FileSystem(), NullLogger<VirtualFileSystem>.Instance), NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
         using var viewModel = new FolderContentViewModel(browser, new AvaloniaUIDispatcher(), new UserPreferences());
         var widget = new FolderContentWidget { DataContext = viewModel };
         var window = Headless.Show(widget);
@@ -46,7 +47,7 @@ public sealed class FolderContentWidgetTests : IDisposable
     [Fact]
     public Task Enter_OnFileStaysInFolder() => Headless.Run(async () =>
     {
-        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
+        using var browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(new VirtualFileSystem(new FileSystem(), NullLogger<VirtualFileSystem>.Instance), NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
         using var viewModel = new FolderContentViewModel(browser, new AvaloniaUIDispatcher(), new UserPreferences());
         var widget = new FolderContentWidget { DataContext = viewModel };
         var window = Headless.Show(widget);

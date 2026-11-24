@@ -14,7 +14,8 @@ Implemented in `Cellini.Core` as a minimal slice:
 | Paths | `Paths.NodePath`, `Paths.NodePathSegment` | Parsing and formatting of canonical paths, including `/:` Facet steps and escaping. |
 | Nodes | `Nodes.Node`, `Nodes.NodeAttributes`, `Nodes.NodeDescriptor` | One instance per path, GUID per instance, child edges only. |
 | Store | `Store.INodeStore`, `Store.NodeStore`, `Store.INodeProvider`, `Store.INodeRootProvider` | Path resolution with ancestor self-discovery, view state leases, children discovery and rediscovery on invalidation, detaching removed nodes. |
-| VFS | `VFS.VFSNodeProvider`, `VFS.VFSPaths` | Root provider over `System.IO`: drives on Windows, `/` on Linux, watchers for observed folders. Native path conversion. |
+| VFS | `VFS.IVirtualFileSystem`, `VFS.VirtualFileSystem`, `VFS.VFSEntry`, `VFS.VFSChange`, `VFS.VFSPaths` | One VFS per app over `System.IO.Abstractions` (`IFileSystem`), so tests run against `MockFileSystem`. Concurrent reads of a folder are shared, listings are cached while the folder is watched, one watcher per folder shared by all subscribers. Changes are reported with kind and names. The Windows root lists the drives and polls for drives arriving and leaving. Native path conversion. |
+| VFS component | `VFS.VFSNodeProvider` | Root provider of structural nodes (drives, folders, files) on top of the VFS. Does no IO of its own. Rediscovers a whole folder on any change. |
 | Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. |
 
 Not implemented yet:
@@ -22,8 +23,7 @@ Not implemented yet:
 - Facet links and facet nodes, links, labels, eviction.
 - Discovery components from other modules. Children are always owned by their parent's owner.
 - Discovery state per contributor, scheduling priorities and concurrency limits.
-- Rename as re-key in place; renames currently use the remove and add fallback.
-- The split of the VFS into IO abstraction, VFS (cache, shared watchers) and structural provider. `VFSNodeProvider` talks to `System.IO` directly.
+- Rename as re-key in place; renames currently use the remove and add fallback, although the VFS reports renames with old and new name.
 - UNC paths and the authority part.
 
 ## Terms
@@ -110,12 +110,14 @@ Browsers are visitors. The store reacts to their view states; browsers only repo
 ## Layering
 
 ```
-IO abstractions        platform specifics (Windows, Linux)
+IO abstractions        System.IO.Abstractions (IFileSystem), platform specifics (Windows, Linux)
   VFS                  listing and metadata cache, shared listings, ref-counted watchers
     VFS component      structural nodes wrapping the VFS (folders, files, links)
       node store       nodes, edges, visitors, discovery
 ```
 
+- The app creates one `VirtualFileSystem` and hands it to every component that needs file data.
+- The VFS keeps state only for folders that are being read or watched. Listings of unwatched folders are read anew on every call, as nothing would tell the VFS that they changed.
 - Components that need file data, eg. music, use the VFS directly for now, not the VFS component's nodes. That avoids ordering dependencies between discovery components.
 - The VFS deduplicates work, so a listing needed by both the VFS component and the music component is read once.
 - An archive component could later implement the VFS for archive contents, so file-based components work inside archives unchanged.
