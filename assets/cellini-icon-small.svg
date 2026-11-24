@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 104 104" width="100%" height="100%">
+  <title>Cellini</title>
+  <g transform="rotate(15 50 50)" stroke="#14254A" stroke-width="1" stroke-linejoin="round">
+    <path d="M50,2 L91.6,26 L76,35 L54.5,42.2 L50,20 Z" fill="#FF8C78"/>
+    <path d="M91.6,26 L91.6,74 L76,65 L59,50 L76,35 Z" fill="#1FA58F"/>
+    <path d="M91.6,74 L50,98 L50,80 L54.5,57.8 L76,65 Z" fill="#0F5E63"/>
+    <path d="M50,98 L8.4,74 L24,65 L45.5,57.8 L50,80 Z" fill="#24479E"/>
+    <path d="M8.4,74 L8.4,26 L24,35 L41,50 L24,65 Z" fill="#8EE3F0"/>
+    <path d="M8.4,26 L50,2 L50,20 L45.5,42.2 L24,35 Z" fill="#4F86F0"/>
+  </g>
+</svg>

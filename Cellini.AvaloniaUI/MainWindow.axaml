@@ -5,6 +5,7 @@
         x:Class="Cellini.AvaloniaUI.MainWindow"
         x:DataType="vm:FacetBrowserWidgetViewModel"
         Title="Cellini"
+        Icon="/Assets/cellini.ico"
         Width="1100"
         Height="680">
     <widgets:FacetBrowserWidget />
