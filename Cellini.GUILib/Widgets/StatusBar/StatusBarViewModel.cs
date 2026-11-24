@@ -3,6 +3,7 @@ using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Widgets.ChoiceMenu;
 using Cellini.GUILib.Widgets.FolderContent;
+using Cellini.GUILib.Widgets.NodeActions;
 using Cellini.GUILib.Widgets.SessionMenu;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cellini.GUILib.Widgets.StatusBar;
 
 /// <summary>
-/// Summary of the folder content (item and selection count, loading state), the view mode switch, the theme menu and the settings menu,
+/// Summary of the folder content (item and selection count, loading state), the selection's actions, the view mode switch, the theme menu and the settings menu,
 /// which also holds the window and session entries.
 /// </summary>
 public sealed class StatusBarViewModel : ObservableObject, IDisposable
@@ -23,6 +24,11 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
     public string SelectedCountText => _content.SelectedCount > 0 ? $"{FormatCount(_content.SelectedCount)} selected" : "";
 
     public bool IsLoading => _content.IsLoading;
+
+    /// <summary>
+    /// The actions of the selection: its default action as button, all of them as menu, like a fixed place for the selection's context menu
+    /// </summary>
+    public NodeActionsViewModel SelectionActions => _content.SelectionActions;
 
     public bool IsDetailsView
     {

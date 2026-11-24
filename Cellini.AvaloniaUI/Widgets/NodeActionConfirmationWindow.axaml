@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Cellini.GUILib.Widgets.NodeActions"
+        xmlns:controls="using:Cellini.AvaloniaUI.Controls"
+        x:Class="Cellini.AvaloniaUI.Widgets.NodeActionConfirmationWindow"
+        x:DataType="vm:NodeActionConfirmationViewModel"
+        Title="Cellini"
+        Icon="/Assets/cellini.ico"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <!-- Entries look like list rows; a click runs the action on that node alone -->
+        <Style Selector="Button.confirmation-item">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Question}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock DockPanel.Dock="Top" Text="Click an entry to open it on its own; it is then left out." Opacity="0.7" FontSize="12" Margin="0,4,0,8" />
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
+            <Button Classes="accent" Content="{Binding AcceptLabel}" Command="{Binding AcceptCommand}" IsDefault="True" />
+            <Button Content="Skip" Command="{Binding SkipCommand}" ToolTip.Tip="Leaves these out, but runs the other actions, eg. opening the selected files" />
+            <Button Content="Cancel all" Command="{Binding CancelCommand}" IsCancel="True" ToolTip.Tip="Runs nothing, also not the other actions" />
+        </StackPanel>
+
+        <Border BorderThickness="1" BorderBrush="{DynamicResource TextControlBorderBrush}" CornerRadius="4">
+            <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Items}" Margin="2">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NodeActionConfirmationItemViewModel">
+                            <Button Classes="confirmation-item" Command="{Binding RunCommand}" Opacity="{Binding Opacity}" ToolTip.Tip="{Binding PathText}">
+                                <DockPanel>
+                                    <controls:NodeIcon DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" IsContainer="{Binding IsContainer}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding PathText}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

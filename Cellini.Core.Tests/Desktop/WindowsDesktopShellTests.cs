@@ -1,0 +1,26 @@
+using Cellini.Core.Desktop.Windows;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Cellini.Core.Tests.Desktop;
+
+/// <summary>
+/// Asks the real Windows shell; does nothing on other platforms. Never opens or reveals anything.
+/// </summary>
+public class WindowsDesktopShellTests
+{
+    [Fact]
+    public async Task DefaultApplicationName_KnowsTextFilesButNotPrograms()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var shell = new WindowsDesktopShell(NullLogger<WindowsDesktopShell>.Instance);
+
+        var textApplication = await shell.GetDefaultApplicationNameAsync(@"C:\any\notes.txt");
+        var programApplication = await shell.GetDefaultApplicationNameAsync(@"C:\any\tool.exe");
+        var unknownApplication = await shell.GetDefaultApplicationNameAsync(@"C:\any\file.cellini-unknown-type");
+
+        Assert.False(string.IsNullOrWhiteSpace(textApplication));
+        Assert.Null(programApplication);
+        Assert.Null(unknownApplication);
+    }
+}

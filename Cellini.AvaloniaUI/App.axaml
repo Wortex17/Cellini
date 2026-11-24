@@ -1,6 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:nodeActions="using:Cellini.GUILib.Widgets.NodeActions"
+             xmlns:converters="using:Cellini.AvaloniaUI.Converters"
              x:Class="Cellini.AvaloniaUI.App"
              RequestedThemeVariant="Default">
     <Application.Resources>
@@ -18,6 +20,29 @@
             <StreamGeometry x:Key="FileIconGeometry">M6,2 L14,2 L20,8 L20,21 C20,21.6 19.6,22 19,22 L6,22 C5.4,22 5,21.6 5,21 L5,3 C5,2.4 5.4,2 6,2 Z</StreamGeometry>
             <SolidColorBrush x:Key="FolderIconBrush" Color="#E3B341" />
             <SolidColorBrush x:Key="FileIconBrush" Color="#8A8F98" />
+
+            <!--
+            Entries of node action menus (NodeActionsViewModel.MenuItems), eg. context menus of items: icon, label, the default actions in semi-bold like Explorer's default verb.
+            Set as ItemContainerTheme on the MenuFlyout itself, see docs/AvaloniaQuirks.md.
+            -->
+            <ControlTheme x:Key="NodeActionMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="nodeActions:NodeActionMenuItemViewModel">
+                <Setter Property="Header" Value="{Binding}" />
+                <Setter Property="HeaderTemplate">
+                    <DataTemplate x:DataType="nodeActions:NodeActionMenuItemViewModel">
+                        <TextBlock Text="{Binding Label}" Classes.default-action="{Binding IsDefault}" />
+                    </DataTemplate>
+                </Setter>
+                <Setter Property="ToolTip.Tip" Value="{Binding Detail}" />
+                <Setter Property="Command" Value="{Binding Command}" />
+                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                <Setter Property="Icon">
+                    <Template>
+                        <materialIcons:MaterialIcon x:DataType="nodeActions:NodeActionMenuItemViewModel"
+                                                    IsVisible="{Binding HasIcon}"
+                                                    Kind="{Binding IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+                    </Template>
+                </Setter>
+            </ControlTheme>
         </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>
@@ -92,6 +117,11 @@
         </Style>
         <Style Selector="DataGrid.widget-grid DataGridColumnHeader /template/ Path#SortIcon">
             <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!-- The default actions of node action menus, see NodeActionMenuItemTheme -->
+        <Style Selector="TextBlock.default-action">
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
         <!-- Badges of NodeIcon: plain glyphs without tile or outline; links in the accent colour, hidden items in the text colour -->

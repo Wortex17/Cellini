@@ -10,7 +10,7 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 
 ```
 +--------------------------------------------------------------+
-| <- -> ^  [ This PC > Local Disk (C:) > Users > me ]       ⟳  |  Address bar
+| <- -> ^  [ This PC > Local Disk (C:) > Users > me ]     ϟ˅ ⟳ |  Address bar
 +----------------+---------------------------------------------+
 | Folder tree    | Folder content                              |
 |  > C:          |  Name           Date modified  Type    Size  |
@@ -18,7 +18,7 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 |      > me      |  notes.txt      ...            TXT File 1 KB |
 |  > D:          |                                             |
 +----------------+---------------------------------------------+
-| 12 items  3 selected  Loading…    (o)Details ( )Icons  A  *   |  Status bar
+| 12 items  3 selected Open ^  Loading…  (o)Details ( )Icons A * |  Status bar
 +--------------------------------------------------------------+
 ```
 
@@ -53,7 +53,8 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 
 ### Address bar
 
-- Back, forward and up buttons, plus a refresh button at the end. Up counts as a navigation, ie. it can be undone with back.
+- Back, forward and up buttons, plus an actions button and a refresh button at the end. Up counts as a navigation, ie. it can be undone with back.
+- The actions button (lightning bolt with a chevron) opens the menu of the location's actions, the same as right-clicking empty space in the folder content. See [Actions](#actions).
 - Right-clicking back or forward lists its history entries, the nearest first, with the full path as tool tip. Clicking an entry goes back or forward to it, like web browsers: the skipped entries stay in the history.
   Middle-clicking an entry opens a new window there, with a copy of the history moved to that entry, forward entries included. The lists are filled when a menu opens (`AddressBarViewModel.RefreshHistoryItems`).
 - They are soft buttons (`Button.soft` in `App.axaml`) with Material icons: no chrome, a background only on hover and press.
@@ -88,8 +89,9 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 - Hidden items are shown, but faded, and their icon has a crossed-out eye badge in the lower right corner.
 - Links (symbolic links, junctions) have an arrow badge in the lower right corner of their icon. A hidden link shows both, the eye left of the arrow. Windows `.lnk` shortcut files are plain files to the VFS and get no badge yet.
 - Both badges show in the details and icons views and in the folder tree (`NodeIcon`).
-- Double click or Enter enters folders. Opening a file does nothing for now.
 - Multiple selection with Ctrl and Shift.
+- Enter runs the default actions of the selection, a double click those of the item under the pointer: entering a folder, opening files with their default applications. See [Actions](#actions).
+- Right-clicking an item shows the selection's actions; an item outside the selection becomes the selection first, like in Explorer. Right-clicking empty space shows the location's actions.
 - Shows "Loading…" while the location resolves and has no items yet, and "This folder is empty." for empty folders.
 
 ### Error pages
@@ -114,6 +116,7 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 ### Status bar
 
 - Item count, selected item count, and "Loading…" while the location's children are being discovered.
+- While items are selected, a button next to the selected count runs the selection's default actions, ie. what Enter does, and shows what that is, eg. "Open with Notepad++" or "Enter". The chevron beside it opens the selection's action menu, a fixed place for its context menu.
 - No item count while an error page is shown.
 - View mode switch (details, icons) on the right.
 - Theme menu: a choice menu (see below) for following the system, light and dark. Stored in the user preferences.
@@ -123,6 +126,28 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
   - "Open session": opens another session, or a new temporary one, next to the open ones.
   - "Clear user preferences" resets every stored app and session setting to its default at once, eg. the theme back to auto. Window preferences are kept.
 - The session lists (`SessionMenu.SessionMenuViewModel`) are filled when the menu opens, as other processes may add sessions. The entries are hidden if the client hosts no sessions, eg. in the snapshot tool.
+
+### Actions
+
+What can be done with nodes comes from the `INodeActionResolver` in Core, see [FacetBrowserDesign.md](FacetBrowserDesign.md#actions). The widgets only show and run the actions.
+
+- `NodeActions.NodeActionsViewModel` keeps the actions of a set of nodes: one for the selection (`FolderContentViewModel.SelectionActions`), one for the location (`FacetBrowserWidgetViewModel.LocationActions`, shared by the address bar and the folder content). It resolves them in the background whenever the nodes change.
+- Menus list every action, the default ones semi-bold like Explorer's default verb, with details such as the applications as tool tip. Entries come from `NodeActionMenuItemTheme` in `App.axaml`.
+- Actions so far:
+
+| Action | For | Default | What it does |
+|---|---|---|---|
+| Enter | one folder, not the location | yes | Navigates there. |
+| Open in new windows | several folders | yes | Opens a new window per folder, after asking; see below. Not offered without session commands, eg. in the snapshot tool. |
+| Open with … / Open | files | yes | Opens them with their default applications, like Explorer. Names the application if it opens all of them, eg. "Open with Notepad++". |
+| Reveal in Explorer / file manager | files and folders, not the root | no | Opens their folders in the system's file manager with them selected. |
+
+- Default actions of a mixed selection all run: Enter on a folder and two files enters the folder and opens the files.
+- Actions that ask first (`NodeAction.ConfirmationQuestion`, eg. opening several windows) show a modal dialog (`NodeActionConfirmationWindow`, via `NodeActionRunner` and `INodeActionConfirmationPresenter`) before any action of the selection runs:
+  - It lists the nodes. Clicking one runs the action on it alone, eg. opens one window, fades it and leaves it out of the rest. Clicking it again runs it again.
+  - The accept button runs the action on the remaining nodes, then the other actions.
+  - "Skip" leaves this action out, but runs the others, eg. still opens the selected files.
+  - "Cancel all" and closing the dialog run nothing more.
 
 ### Choice menu
 
@@ -149,7 +174,7 @@ GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), key-
 
 ## Not done yet
 
-- Opening files, context menus, drag and drop, renaming and other file operations.
+- Drag and drop, renaming and other file operations; copying paths and a properties entry in the context menus.
 - Hiding columns from the UI, reordering columns, sorting per folder.
 - Overflowing breadcrumbs for deep paths are clipped instead of collapsed.
 - Reporting visible rows as `Seen` to the store.

@@ -41,7 +41,9 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | Folder tree | `Widgets.FolderTree.FolderTreeViewModel` | `Widgets.FolderTreeWidget` | Avalonia `TreeView`, node icon |
 | Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` with node icons (icons), error page |
 | Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid, node icon |
-| Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons, session menu |
+| Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons, session menu, node action menu (selection) |
+| Node action menus | `Widgets.NodeActions.NodeActionsViewModel`, `NodeActionMenuItemViewModel` | `MenuFlyout` with `NodeActionMenuItemTheme` (`App.axaml`), shown by the folder content, the status bar and the address bar | Avalonia `MenuFlyout`, Material icons |
+| Action confirmation | `Widgets.NodeActions.NodeActionConfirmationViewModel`, `NodeActionConfirmationItemViewModel`, `NodeActionRunner`, `INodeActionConfirmationPresenter` | `Widgets.NodeActionConfirmationWindow`, shown by `HostedWindow` | modal `Window`, node icon |
 
 ## Non-visual building blocks
 
@@ -70,6 +72,7 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | `MaterialIcon.node-icon-badge` (`.link`, `.hidden`) | Badges of `NodeIcon`: plain glyphs without tile or outline, links in the accent colour, hidden in the text colour. |
 | `DataGrid.widget-grid` | Set by `DataGridWidget`: Explorer-like density (22px rows, 26px header), no grid lines, no cell outline, chevron sort indicator. |
 | `TextBlock.cell`, `TextBlock.secondary` | Text cells of widget grids, and toned-down detail cells. |
+| `NodeActionMenuItemTheme` (resource), `TextBlock.default-action` | Entries of node action menus: icon, label, default actions semi-bold. Set as `ItemContainerTheme` on the `MenuFlyout`. |
 | Resources | `FolderIconGeometry`, `FileIconGeometry`, `FolderIconBrush`, `FileIconBrush`; dark theme overrides of the background and input fields. |
 
 ## Tests

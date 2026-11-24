@@ -5,6 +5,7 @@ using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Threading;
+using Cellini.GUILib.Widgets.NodeActions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -67,6 +68,13 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
 
     public IAsyncRelayCommand RefreshCommand { get; }
 
+    /// <summary>
+    /// The actions of the location, shown as menu next to the address; <c>null</c> to show none
+    /// </summary>
+    public NodeActionsViewModel? LocationActions { get; }
+
+    public bool HasLocationActions => LocationActions is not null;
+
     public IRelayCommand BeginEditCommand { get; }
 
     public IRelayCommand CancelEditCommand { get; }
@@ -74,8 +82,11 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand SubmitEditCommand { get; }
 
     /// <param name="sessionCommands">Opens history entries in new windows; <c>null</c> if the client hosts no windows</param>
-    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger, IWindowSessionCommands? sessionCommands = null)
+    /// <param name="locationActions">The actions of the location, owned by the caller; <c>null</c> to show none</param>
+    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger, IWindowSessionCommands? sessionCommands = null,
+        NodeActionsViewModel? locationActions = null)
     {
+        LocationActions = locationActions;
         _browser = browser;
         _sessionCommands = sessionCommands;
         _logger = logger;

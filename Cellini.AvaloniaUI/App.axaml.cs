@@ -6,6 +6,8 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Cellini.AvaloniaUI.Windowing;
+using Cellini.Core.Actions;
+using Cellini.Core.Desktop;
 using Cellini.Core.Development;
 using Cellini.Core.Logging;
 using Cellini.Core.Store;
@@ -98,7 +100,8 @@ public partial class App : Application
         var virtualFileSystem = new VirtualFileSystem(new FileSystem(), _loggerFactory.CreateLogger<VirtualFileSystem>());
         var rootProvider = developmentOptions.WrapRootProvider(new VFSNodeProvider(virtualFileSystem, _loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory);
         var store = new NodeStore(rootProvider, _loggerFactory.CreateLogger<NodeStore>());
-        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, store, _loggerFactory);
+        var actionResolver = NodeActionResolvers.CreateDefault(_loggerFactory, DesktopShells.CreateForCurrentPlatform(_loggerFactory));
+        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, store, actionResolver, _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
         desktop.Exit += (_, e) =>
         {

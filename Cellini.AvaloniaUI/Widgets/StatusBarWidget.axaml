@@ -3,6 +3,7 @@
              xmlns:vm="using:Cellini.GUILib.Widgets.StatusBar"
              xmlns:sessionMenu="using:Cellini.GUILib.Widgets.SessionMenu"
              xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
+             xmlns:converters="using:Cellini.AvaloniaUI.Converters"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.StatusBarWidget"
              x:DataType="vm:StatusBarViewModel">
@@ -72,6 +73,27 @@
             <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock Text="{Binding ItemCountText}" />
                 <TextBlock Text="{Binding SelectedCountText}" />
+                <!-- The selection's default action, ie. what Enter does, and a menu of all its actions, like its context menu -->
+                <StackPanel Orientation="Horizontal" Margin="-12,0,0,0" IsVisible="{Binding SelectionActions.HasNodes}">
+                    <Button Classes="soft"
+                            Command="{Binding SelectionActions.RunDefaultActionsCommand}"
+                            IsEnabled="{Binding SelectionActions.HasDefaultAction}"
+                            ToolTip.Tip="{Binding SelectionActions.DefaultActionDescription}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <materialIcons:MaterialIcon Kind="{Binding SelectionActions.DefaultActionIconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}"
+                                                        IsVisible="{Binding SelectionActions.HasDefaultAction}" />
+                            <TextBlock Text="{Binding SelectionActions.DefaultActionLabel}" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SelectionActionsButton" Classes="soft" Padding="2,3" ToolTip.Tip="All actions for the selection">
+                        <materialIcons:MaterialIcon Kind="ChevronUp" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="TopEdgeAlignedLeft"
+                                        ItemsSource="{Binding SelectionActions.MenuItems}"
+                                        ItemContainerTheme="{StaticResource NodeActionMenuItemTheme}" />
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <materialIcons:MaterialIcon Classes="spinner" Width="14" Height="14" IsVisible="{Binding IsLoading}" />
                     <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" Opacity="0.7" />

@@ -16,6 +16,8 @@ Implemented in `Cellini.Core` as a minimal slice:
 | Store | `Store.INodeStore`, `Store.NodeStore`, `Store.INodeProvider`, `Store.INodeRootProvider` | Path resolution with ancestor self-discovery, view state leases, children discovery and rediscovery on invalidation, detaching removed nodes, re-keying renamed nodes in place (`RenameChild`). |
 | VFS | `VFS.IVirtualFileSystem`, `VFS.VirtualFileSystem`, `VFS.VFSEntry`, `VFS.VFSChange`, `VFS.VFSPaths` | One VFS per app over `System.IO.Abstractions` (`IFileSystem`), so tests run against `MockFileSystem`. Concurrent reads of a folder are shared, listings are cached while the folder is watched, one watcher per folder shared by all subscribers. Changes are reported with kind and names. The Windows root lists the drives and polls for drives arriving and leaving. Native path conversion. |
 | VFS component | `VFS.VFSNodeProvider` | Root provider of structural nodes (drives, folders, files) on top of the VFS. Does no IO of its own. Re-keys renamed children, then rediscovers the whole folder on any change. |
+| Actions | `Actions.NodeAction`, `Actions.INodeActionResolver`, `Actions.NodeActionResolver`, `Actions.INodeActionProvider`, `Actions.BrowsingNodeActionProvider`, `Browsing.IFacetBrowserHost` | What can be done with nodes, collected from providers and cached. See [Actions](#actions). |
+| Desktop shell | `Desktop.IDesktopShell`, `Desktop.Windows.WindowsDesktopShell`, `Desktop.Linux.LinuxDesktopShell`, `Desktop.DesktopShellNodeActionProvider` | Opening files with their default applications and revealing them in the system's file manager, the way the platform's file manager does. |
 | Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. Goes back or forward several entries at once; the history can be captured and restored as `NavigationHistory`, eg. to copy it to a new window. Follows renames of the location and its ancestors, history included. |
 
 Not implemented yet:
@@ -106,6 +108,32 @@ Browsers are visitors. The store reacts to their view states; browsers only repo
 - Soft eviction fails if the node is in use, ie. tracked by any visitor.
 - Hard eviction always succeeds, eg. triggered by a folder delete. Visitors are notified that their nodes are void and relocate by path, eg. by walking up to the closest node that still exists.
 - Eviction by label is left to utility extensions, which find nodes by label and evict them soft or hard depending on their other labels. That is a per use case decision.
+
+## Actions
+
+What a user can do with nodes, eg. entering a folder, opening files or a Facet's own operations. Called actions, not verbs: Windows shell verbs are only one source of them.
+
+- A `NodeAction` has a stable id, a label, optional detail and icon name, an order, whether it is a default action, the nodes it applies to and how to run it.
+  It is bound to the nodes and the `NodeActionContext` (browser, browser host) it was resolved for.
+- Actions are resolved for a set of nodes at once, eg. a selection, as some depend on the whole set: files of one application open together, several folders open in new windows instead of being entered.
+- `INodeActionResolver` is the only thing clients talk to. `NodeActionResolver` is a composite of `INodeActionProvider`s, eg. browsing, the desktop shell and later Facet modules, so clients do not know where actions come from.
+  A web client would make it one request, eg. `POST /actions`.
+- Providers are registered explicitly (`NodeActionResolvers.CreateDefault`), as extension discovery is not decided yet. A failing provider is logged and left out.
+- The resolver caches the last results while the nodes keep their paths and attributes and the context is the same, at most 30 s, as it cannot see eg. a new default application chosen in the system.
+- Several actions of a set may be default actions, each for its part, eg. entering the folder and opening the files of a mixed selection. Enter runs all of them.
+- An action may ask before running on several nodes (`ConfirmationQuestion`). Asking is up to the client, which may run the action on single nodes too.
+
+### Desktop shell
+
+`IDesktopShell` opens files with their default applications and reveals files and folders in the system's file manager. One implementation per platform, picked by `DesktopShells.CreateForCurrentPlatform`.
+
+- Windows (`WindowsDesktopShell`) does what Explorer does on Enter: files of one folder and type go to the default verb of the shell's context menu together (`IShellFolder.GetUIObjectOf`, `IContextMenu` with `CMF_DEFAULTONLY`).
+  So applications registered for several files at once (`MultiSelectModel` `Player`, eg. media players) get them in one call, the others one call per file.
+  The default verb's handler, possibly a third-party shell extension, runs inside Cellini on its own STA thread per call. Reveal uses `SHOpenFolderAndSelectItems`, one Explorer window per folder.
+  Application names come from `AssocQueryString` (`ASSOCSTR_FRIENDLYAPPNAME`); files that run themselves, eg. `.exe`, have none.
+- Linux (`LinuxDesktopShell`) does what GIO based file managers do: files are grouped by their default application (`xdg-mime`), whose `.desktop` file decides whether it gets all files at once (`%F`, `%U`) or one start per file (`%f`, `%u`).
+  Files without a known application go to `xdg-open` one by one. Reveal calls `org.freedesktop.FileManager1.ShowItems` via `gdbus`, and opens the folders if no file manager answers. Not run on Linux yet.
+- Shells cache application names per file type for 30 s.
 
 ## Layering
 

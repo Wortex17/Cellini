@@ -36,7 +36,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="4">
+    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="4">
         <!-- Soft buttons, see App.axaml -->
         <!-- Right-clicking back or forward lists their history entries -->
         <Button x:Name="BackButton" Grid.Column="0" Classes="soft" ToolTip.Tip="Back (right-click for history)" Command="{Binding GoBackCommand}">
@@ -99,7 +99,20 @@
             </Panel>
         </Border>
 
-        <Button Grid.Column="4" Classes="soft" ToolTip.Tip="Refresh" Command="{Binding RefreshCommand}">
+        <!-- The location's actions, like right-clicking empty space in the folder content -->
+        <Button Grid.Column="4" Classes="soft" ToolTip.Tip="Actions for this location" IsVisible="{Binding HasLocationActions}">
+            <StackPanel Orientation="Horizontal" Spacing="1">
+                <materialIcons:MaterialIcon Kind="LightningBoltOutline" />
+                <materialIcons:MaterialIcon Kind="ChevronDown" Width="12" Height="12" />
+            </StackPanel>
+            <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight"
+                            ItemsSource="{Binding LocationActions.MenuItems, FallbackValue={x:Null}}"
+                            ItemContainerTheme="{StaticResource NodeActionMenuItemTheme}" />
+            </Button.Flyout>
+        </Button>
+
+        <Button Grid.Column="5" Classes="soft" ToolTip.Tip="Refresh" Command="{Binding RefreshCommand}">
             <materialIcons:MaterialIcon Kind="Refresh" />
         </Button>
     </Grid>

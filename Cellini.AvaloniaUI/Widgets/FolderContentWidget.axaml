@@ -14,7 +14,8 @@
     </UserControl.Styles>
 
     <Panel>
-        <Panel IsVisible="{Binding HasContent}">
+        <!-- Right-clicking an item shows the selection's actions, right-clicking empty space the location's -->
+        <Panel IsVisible="{Binding HasContent}" Background="Transparent" ContextRequested="HandleContentContextRequested">
             <!-- Details: one row per item with resizable, sortable columns, like Explorer; the grid also decides the order of the icons -->
             <Panel IsVisible="{Binding IsDetailsView}">
                 <widgets:FolderContentDataGrid x:Name="DetailsGrid"

@@ -3,6 +3,7 @@ using Cellini.Core.Browsing;
 using Cellini.Core.Nodes;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Threading;
+using Cellini.GUILib.Widgets.NodeActions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -91,24 +92,36 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     public bool HasContent => ErrorPage is null;
 
     /// <summary>
-    /// Number of selected items, reported by the view.
+    /// The selected items, reported by the view via <see cref="SetSelection"/>
     /// </summary>
-    public int SelectedCount
-    {
-        get => _selectedCount;
-        set => SetProperty(ref _selectedCount, value);
-    }
+    public IReadOnlyList<FolderItemViewModel> SelectedItems { get; private set; } = [];
+
+    public int SelectedCount => SelectedItems.Count;
 
     /// <summary>
-    /// Opens an item, like a double click in Explorer: enters folders, does nothing for files yet.
+    /// The actions of the selected items, eg. for their context menu; <see cref="NodeActionsViewModel.RunDefaultActionsCommand"/> is what Enter does
+    /// </summary>
+    public NodeActionsViewModel SelectionActions { get; }
+
+    /// <summary>
+    /// The actions of the location itself, eg. for a context menu on empty space
+    /// </summary>
+    public NodeActionsViewModel LocationActions { get; }
+
+    /// <summary>
+    /// Opens an item, like a double click in Explorer: runs its default actions, eg. enters a folder or opens a file with its default application.
     /// </summary>
     public IAsyncRelayCommand<FolderItemViewModel?> OpenItemCommand { get; }
 
     /// <param name="preferences">The user's GUI settings; the grid keeps its layout in a scope of them</param>
-    public FolderContentViewModel(IFacetBrowser browser, IUIDispatcher dispatcher, IUserPreferences preferences)
+    /// <param name="selectionActions">Follows the selection from now on; owned by the caller</param>
+    /// <param name="locationActions">Follows the location, kept by the caller; owned by the caller</param>
+    public FolderContentViewModel(IFacetBrowser browser, IUIDispatcher dispatcher, IUserPreferences preferences, NodeActionsViewModel selectionActions, NodeActionsViewModel locationActions)
     {
         _browser = browser;
         _dispatcher = dispatcher;
+        SelectionActions = selectionActions;
+        LocationActions = locationActions;
         _gridPreferences = UserPreferencesContext.Default.CreateScope(preferences, "folderContent.details");
         Grid = new FolderContentGridViewModel(_gridPreferences);
         OpenItemCommand = new AsyncRelayCommand<FolderItemViewModel?>(OpenItemAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
@@ -127,10 +140,22 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         _gridPreferences.Dispose();
     }
 
+    /// <summary>
+    /// Takes the selection of the view, eg. after a click or Ctrl+A
+    /// </summary>
+    public void SetSelection(IReadOnlyList<FolderItemViewModel> items)
+    {
+        if (items.SequenceEqual(SelectedItems))
+            return;
+        SelectedItems = items;
+        OnPropertyChanged(nameof(SelectedItems));
+        OnPropertyChanged(nameof(SelectedCount));
+        SelectionActions.SetNodes([.. items.Select(item => item.Node)]);
+    }
+
     private Task OpenItemAsync(FolderItemViewModel? item)
     {
-        // TODO Open files with their default application
-        return item is { IsContainer: true } ? _browser.NavigateAsync(item.Node.Path) : Task.CompletedTask;
+        return item is null ? Task.CompletedTask : SelectionActions.RunDefaultActionsAsync([item.Node]);
     }
 
     private void RaiseHintsChanged()
@@ -153,7 +178,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         {
             BindNode(_browser.LocationNode);
             ClearItems();
-            SelectedCount = 0;
+            SetSelection([]);
         }
         Refresh();
     }
@@ -221,5 +246,4 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     private FolderContentViewMode _viewMode;
     private bool _isLoading;
     private ErrorPageViewModel? _errorPage;
-    private int _selectedCount;
 }

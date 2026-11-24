@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cellini.AvaloniaUI;
 using Cellini.AvaloniaUI.Threading;
+using Cellini.Core.Actions;
 using Cellini.Core.Store;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
@@ -46,7 +47,8 @@ internal sealed class AvaloniaPerfClient : IPerfClient
         // Preferences stay in memory, so the user's own files are neither read nor changed
         _preferences = new UserPreferences();
         _appearance = new AppearanceSettings(_preferences);
-        Browser = new FacetBrowserWidgetViewModel(store, dispatcher, _preferences, _appearance, NullLoggerFactory.Instance);
+        // Browsing actions only, so no check opens files or Explorer windows
+        Browser = new FacetBrowserWidgetViewModel(store, dispatcher, _preferences, _appearance, NodeActionResolvers.CreateDefault(NullLoggerFactory.Instance, null), NullLoggerFactory.Instance);
         _window = new MainWindow
         {
             DataContext = Browser,

@@ -1,14 +1,17 @@
+using Cellini.AvaloniaUI.Widgets;
 using Cellini.Core.Browsing;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets;
+using Cellini.GUILib.Widgets.NodeActions;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.AvaloniaUI.Windowing;
 
 /// <summary>
 /// A <see cref="MainWindow"/> shown by the <see cref="SessionWindowHost"/>, with what belongs to it. Hands the window's session commands to the host.
+/// Asks before node actions as dialogs of the window.
 /// </summary>
-internal sealed class HostedWindow : IWindowSessionCommands, IDisposable
+internal sealed class HostedWindow : IWindowSessionCommands, INodeActionConfirmationPresenter, IDisposable
 {
     public Session Session => SessionWindows.Session;
 
@@ -42,6 +45,8 @@ internal sealed class HostedWindow : IWindowSessionCommands, IDisposable
     public void SwitchSession(SessionSelector selector) => _host.SwitchSession(this, selector);
 
     public void OpenSession(SessionSelector selector) => _host.OpenSession(this, selector);
+
+    public Task ShowAsync(NodeActionConfirmationViewModel confirmation) => NodeActionConfirmationWindow.ShowAsync(confirmation, Window);
 
     public void Dispose()
     {

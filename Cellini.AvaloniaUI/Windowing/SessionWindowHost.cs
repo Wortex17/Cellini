@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Cellini.AvaloniaUI.Threading;
+using Cellini.Core.Actions;
 using Cellini.Core.Browsing;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
@@ -25,8 +26,9 @@ namespace Cellini.AvaloniaUI.Windowing;
 public sealed class SessionWindowHost
 {
     public SessionWindowHost(IClassicDesktopStyleApplicationLifetime desktop, ISessionCatalog catalog, SessionSettings sessionSettings,
-        IUserPreferences appPreferences, AppearanceSettings appearance, INodeStore store, ILoggerFactory loggerFactory)
+        IUserPreferences appPreferences, AppearanceSettings appearance, INodeStore store, INodeActionResolver actionResolver, ILoggerFactory loggerFactory)
     {
+        _actionResolver = actionResolver;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<SessionWindowHost>();
         _sessionWindowsLogger = loggerFactory.CreateLogger<SessionWindows>();
@@ -184,7 +186,8 @@ public sealed class SessionWindowHost
         var session = sessionWindows.Session;
         // Created on the UI thread, so the browser raises its events there
         var hosted = new HostedWindow(this, sessionWindows, client,
-            commands => new FacetBrowserWidgetViewModel(_store, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _loggerFactory, _appPreferences, commands),
+            hostedWindow => new FacetBrowserWidgetViewModel(_store, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _actionResolver, _loggerFactory, _appPreferences,
+                hostedWindow, hostedWindow),
             _loggerFactory);
         var window = hosted.Window;
         window.Title = session.Name == SessionNames.Default ? "Cellini" : $"Cellini - {session.DisplayName}";
@@ -273,6 +276,7 @@ public sealed class SessionWindowHost
         _closingSessions.Clear();
     }
 
+    private readonly INodeActionResolver _actionResolver;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<SessionWindowHost> _logger;
     private readonly ILogger<SessionWindows> _sessionWindowsLogger;
