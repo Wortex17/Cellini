@@ -1,0 +1,155 @@
+# Facet browser design
+
+Status: draft from design discussion, 2026-11-24. Nothing of this is implemented yet.
+
+Describes how Cellini models browsable things, how browsers visit them and how Facets are discovered and addressed.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Node | A browsable thing: a folder, a file, an archive entry, an album, a track. Lives in the node store. |
+| Node store | Holds every live node, exactly one instance per node. Tracks visitors and drives discovery. |
+| Owner | The component that created a node. Only the owner changes the node's own data. |
+| Contributor | Any component that adds edges to a node, including the owner. |
+| Edge | A relation between nodes, tagged with its contributor. Kinds: child, facet link, link. |
+| Facet | A way to view a node, eg. "Archive" or "Music". Has a stable id and a unique short name for paths. |
+| Facet node | The target of a facet link. A parallel alternative to its source node, not a child of it. |
+| Junction | A facet node that has nothing of its own and only fans out to further facet nodes or links. |
+| Visitor | Anything that looks at nodes: an interactive browser, a remote controlled one, a CLI. |
+| View state | How a visitor currently uses a node: visited, expanded or seen. |
+| Label | Free-form tag on a node. Several per node. Only used to find nodes. |
+| VFS | The virtual file system layer that the core graph is built on. |
+| Paradigm | A presentation mode of a client, eg. file browser or music browser. Decides which edges to follow and how to show them. |
+
+## Nodes
+
+- Every node has a GUID per instance. It addresses a live node directly and is not stable: after eviction and re-discovery, or after a restart, the same thing gets a new GUID.
+- Every node has a canonical path. It is the only stable address, so bookmarks, history and relocation use paths (see [Paths](#paths)).
+- Nodes are owned by exactly one component. Edges on a node may come from any contributor and are tagged with it, so a contributor's edges can be replaced on re-discovery or removed when its module unloads.
+- Labels are free-form and per node. A node may have several. Labels do not affect lifetime.
+- Discovery state is kept per contributor (eg. not discovered, discovering, discovered, failed), plus an aggregate for UI such as a loading bar. A node may be done for one contributor and still discovering for another.
+- Node data and edge lists are replaced as immutable snapshots, as discovery runs in the background while visitors read. Nodes raise change events, which may arrive on any thread.
+
+### Renames
+
+- A rename re-keys the node in place, together with its subtree in the store. Instances survive, visitors stay where they are.
+- Visitors whose paths run through a re-keyed node are notified, so they can rewrite their paths.
+- Watchers do not always report a rename as such (eg. a move out of a watched directory looks like a delete), so remove and add must work as fallback.
+
+## Edges
+
+- **Child**: the parent relation within one owner's hierarchy. A node has at most one parent.
+- **Facet link**: a parallel edge from a source node to a facet node. The facet node is anchored to its source: visiting the facet node implies the source.
+  Facet nodes may have children, facet links and links of their own.
+- **Link**: a reference to an existing node elsewhere.
+
+Hierarchies may run in parallel. Example: `a.mp3` has the folder as its parent. It also has a facet link to a track node, whose parent is the album node. The folder has a facet link to that album node.
+
+Archives are facet nodes too. `a.zip` is a node, `[a.zip Archive]` is a facet node reached by a facet link, and `sub` is a child of the archive node. The archive node is lazy: it starts undiscovered and only opens the zip when children discovery runs.
+
+The graph never collapses facet nodes into their sources. Showing archive contents as children of the zip in a tree view is up to the client.
+
+## Visitors and view states
+
+Browsers are visitors. The store reacts to their view states; browsers only report them.
+
+| View state | Example | Discovery |
+|---|---|---|
+| Visited | The current location | Self and children |
+| Expanded | An open tree branch | Self and children |
+| Seen | A row in a list, a collapsed tree item, an ancestor of a tracked node | Hints, full discovery deferred |
+
+- Ancestors of any tracked node count as seen. This also covers dependencies across owners, eg. being inside an archive keeps the zip file node tracked, as it is an ancestor of the archive's nodes.
+- Tree views may expand many nodes at once. Every expanded node needs a listing and a watcher.
+
+## Discovery
+
+- Discovery components are registered by modules. The VFS component contributes children, the music component contributes album facet links and nodes, and so on.
+- The store runs discovery, not the browser. Two visitors expanding the same folder share one discovery run.
+- Components get the node and its current view state as input and choose their own depth from that. Eg. music may only consult a cache for a seen node, but list the folder for a visited one.
+- Discovery has two scopes:
+  - Self: the node exists, its attributes, its own facet links.
+  - Children: enumerating what is inside.
+- Ancestors of a tracked node are always self-discovered, even when their children are not. Resolving `vfs:///D:/Music/X/01.mp3` discovers `D:`, `Music` and `X` without listing them.
+- Seen nodes get hints by default: only data already at hand (name, extension, attributes, size), no IO. Full discovery follows later, eg. once the node is visited or expanded.
+- Local configuration files (similar to `desktop.ini`) are cheap to use, as they are children of the activated node and get listed anyway.
+- When the VFS reports a change, the affected contributors' results on that node are invalidated and re-run if the node is still tracked.
+- Scheduling: priority visited, then expanded, then seen. Runs are cancelled when no visitor needs them anymore. Concurrency is limited. Details are open.
+- Persistence and caching are not the store's or the browser's job. A component may use its own cache, eg. a music cache it consults for quick checks.
+
+## Eviction
+
+- Eviction works on node ids.
+- Soft eviction fails if the node is in use, ie. tracked by any visitor.
+- Hard eviction always succeeds, eg. triggered by a folder delete. Visitors are notified that their nodes are void and relocate by path, eg. by walking up to the closest node that still exists.
+- Eviction by label is left to utility extensions, which find nodes by label and evict them soft or hard depending on their other labels. That is a per use case decision.
+
+## Layering
+
+```
+IO abstractions        platform specifics (Windows, Linux)
+  VFS                  listing and metadata cache, shared listings, ref-counted watchers
+    VFS component      structural nodes wrapping the VFS (folders, files, links)
+      node store       nodes, edges, visitors, discovery
+```
+
+- Components that need file data, eg. music, use the VFS directly for now, not the VFS component's nodes. That avoids ordering dependencies between discovery components.
+- The VFS deduplicates work, so a listing needed by both the VFS component and the music component is read once.
+- An archive component could later implement the VFS for archive contents, so file-based components work inside archives unchanged.
+- Network resources are expected to live in the VFS as well.
+
+## Paths
+
+Every node has a canonical path, modelled on the `file` URI scheme (RFC 8089).
+
+- Scheme `vfs`. It denotes the core graph and is the only root for now.
+- Local paths have an empty authority. The authority is reserved for network locations later.
+- Windows drive letters are the first segment, as in `file` URIs.
+- A facet step is a segment starting with `:`, followed by the Facet's short name. Short names are unique, the Facet registry rejects duplicates.
+
+```
+vfs:///C:/dir/a.zip
+vfs:///C:/dir/a.zip/:archive/sub/inner.zip/:archive/x.txt
+vfs:///C:/dir/myalbum/:music/disc1/track1.mp3
+vfs:///home/me/myalbum/:music
+```
+
+### Escaping
+
+- Name segments percent-encode `%`, `?`, `#` and a leading `:`. A `:` elsewhere in a name stays as is, eg. `10:00:00.log`.
+- `/` cannot occur in file names. Other owners (eg. archive entries) must percent-encode it.
+- Relative references whose first segment is a facet step need a leading `./`, eg. `./:archive/sub`, as RFC 3986 forbids `:` in the first segment of a relative reference.
+- Native Windows paths pasted in (`C:\dir`) are recognised separately and do not support facet steps.
+
+### Parsing and resolving
+
+- Core parses all paths: scheme, authority, decoded segments, facet steps. Components need no parser of their own.
+- Owners answer two questions:
+  - Segment to node: which child or facet node of a parent a decoded segment denotes. Falls back to children discovery and matching by name. Owners may provide a fast path, eg. checking a single path or looking up a single archive entry.
+  - Node to segment: the canonical segment of a node. Core builds canonical paths by walking up the parents.
+- Paths are addresses, node ids are identities. Several paths may lead to the same node via links.
+
+## Paradigms
+
+- Paradigms are client side presentation modes. A file browser follows child edges. A music browser follows music facet nodes and links as far as possible, possibly without showing any files.
+- Collapsing facet node children into their sources, hiding facet nodes or showing them as tabs is the paradigm's choice.
+- Paradigms may use path shorthands, eg. `music://D:/dir/myalbum` for `vfs:///D:/dir/myalbum/:music`, but the canonical path is always the `vfs` form.
+
+## Concerns
+
+- **`..` across facet steps.** In `vfs:///folder/album/:music/disc1/track1.mp3`, `..` from `disc1` lands in the music facet node of the album folder, which is expected. Another `..` lands in the album folder, even though the facet node is not a child of it in fs terms but a parallel alternative. It is unclear whether going up should treat a facet step as a level at all. Kept as a level for now, to be revisited once paradigms use it.
+- **Term conflict.** `.claude/CLAUDE.md` describes a Facet as "also referred to as a paradigm". This design separates them: Facets live in Core, paradigms are client presentation modes. The project description needs updating.
+- **Tree view load.** Expanding many folders creates many listings and watchers. Linux inotify watches are limited (`fs.inotify.max_user_watches`), so watchers may need a cap.
+- **Discovery ordering.** Components building on other components' nodes need either fixed phases or reactive re-runs. Avoided for now by letting components use the VFS directly.
+- **Path casing.** Paths that differ only in casing must map to the same node on case-insensitive file systems.
+- **Facet chains and cycles.** Facet nodes may have facet links, and links may point back (file, archive, entry, link, file). Allowed by the model; visitors and path resolution must cope with cycles.
+
+## Open questions
+
+- Following a link: does the visitor stay in context (going up returns to where the link was), or end up at the link target's canonical path?
+- What browsing a junction shows: navigable children, or a choice of further facets.
+- Whether library-style facets spanning many folders are in scope, or only "this node, viewed differently".
+- Discovery scheduling policy in detail.
+- Extension discovery mechanism (DI, assembly scanning, plugin folder). Undecided, explicit registration until then.
+- Syntax for facet ids in paths beyond short names, eg. accepting the full id as an unambiguous fallback.
