@@ -3,6 +3,7 @@
              xmlns:vm="using:Cellini.GUILib.Widgets.FolderContent"
              xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
              xmlns:controls="using:Cellini.AvaloniaUI.Controls"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.FolderContentWidget"
              x:DataType="vm:FolderContentViewModel">
     <UserControl.Styles>
@@ -47,7 +48,10 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <TextBlock Text="Loading…" IsVisible="{Binding IsLoadingWithoutItems}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <materialIcons:MaterialIcon Classes="spinner" Width="20" Height="20" IsVisible="{Binding IsLoadingWithoutItems}" />
+                <TextBlock Text="Loading…" IsVisible="{Binding IsLoadingWithoutItems}" VerticalAlignment="Center" Opacity="0.6" />
+            </StackPanel>
             <TextBlock Text="This folder is empty." IsVisible="{Binding IsEmptyFolder}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
         </Panel>
 

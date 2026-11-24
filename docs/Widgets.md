@@ -17,6 +17,7 @@ Reusable as they are, or as base for specialised widgets. Prefer extending these
 | Choice menu | `Widgets.ChoiceMenu.ChoiceMenuViewModel`, `ChoiceMenuOptionViewModel` | `Widgets.ChoiceMenuButton` | Soft icon button showing the selected option's icon; opens a menu of all options, the selected one checked. |
 | Node icon | (properties, no view model) | `Controls.NodeIcon` | Folder or file glyph with plain badges side by side in the lower right corner: hidden (crossed-out eye outline), then link (arrow) in the corner. Fits any size. Badge size: `BadgeMaxRelativeSize` of the icon width (default 25%), within `BadgeMinSize`/`BadgeMaxSize` (7.5 to 24px) and at least `BadgeMinRelativeSize`; the absolute minimum wins on small icons. Sizes refer to the drawn glyph. |
 | Error page | `Widgets.FolderContent.ErrorPageViewModel` | `Widgets.ErrorPageWidget` | Web browser style error page (404, 403, …) with Retry and Go up. Currently tied to `IFacetBrowser`. |
+| Loading spinner | (a boolean, eg. `IsLoading`) | style class `spinner` on a `MaterialIcon`, in `App.axaml` | Rotating loading icon. Bind `IsVisible` of the icon itself: it only animates while visible. Shown by the folder content and the status bar while loading. |
 
 ### Data grid
 
@@ -77,6 +78,9 @@ show a widget with `Headless.Show`, drive it with `window.Click(control)` or `wi
 Tests that wait for the app, eg. a delayed save or a folder loading, use `Headless.Run(async () => ...)` and `Headless.WaitUntilAsync`.
 Nothing is drawn; use the `cellini-snapshot` skill to look at the GUI. View models are tested in `Cellini.GUILib.Tests`.
 Add a test when adding or fixing a widget's behaviour; keep them about behaviour, not the exact visual tree.
+
+Performance on mass data, eg. a folder of 50,000 files, is checked by the perf checks, not by these tests: see [PerfChecks.md](PerfChecks.md).
+Add a perf scenario when a widget or paradigm may get slow on large data.
 
 ## Avalonia quirks
 

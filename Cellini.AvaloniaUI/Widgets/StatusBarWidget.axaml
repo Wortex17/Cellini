@@ -72,7 +72,10 @@
             <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock Text="{Binding ItemCountText}" />
                 <TextBlock Text="{Binding SelectedCountText}" />
-                <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" Opacity="0.7" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon Classes="spinner" Width="14" Height="14" IsVisible="{Binding IsLoading}" />
+                    <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" Opacity="0.7" />
+                </StackPanel>
             </StackPanel>
         </DockPanel>
     </Border>

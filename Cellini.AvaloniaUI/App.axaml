@@ -139,5 +139,26 @@
         <Style Selector="RadioButton.segment:checked /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Opacity" Value="1" />
         </Style>
+
+        <!--
+        Loading spinner: <materialIcons:MaterialIcon Kind="Loading" Classes="spinner" IsVisible="{Binding IsLoading}" />.
+        Bind IsVisible of the icon itself: the animation only runs while it is visible, so hidden spinners cost no frames.
+        -->
+        <Style Selector="materialIcons|MaterialIcon.spinner">
+            <Setter Property="Kind" Value="Loading" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.spinner[IsVisible=True]">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
     </Application.Styles>
 </Application>

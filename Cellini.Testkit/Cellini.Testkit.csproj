@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared by tests and perf checks of every client: synthetic mass data and client independent scenarios. Never referenced by the app itself. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cellini.Core\Cellini.Core.csproj" />
+    <ProjectReference Include="..\Cellini.GUILib\Cellini.GUILib.csproj" />
+  </ItemGroup>
+
+</Project>

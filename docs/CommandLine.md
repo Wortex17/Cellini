@@ -3,7 +3,7 @@
 Options of the Cellini desktop app (`Cellini.AvaloniaUI`). Unknown options are ignored.
 
 ```
-Cellini.AvaloniaUI [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement] [--log-level LEVEL] [--Logging:KEY=VALUE]...
+Cellini.AvaloniaUI [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement] [--log-level LEVEL] [--Logging:KEY=VALUE]... [--dev-min-discovery-time DURATION]
 ```
 
 From the source folder, put the options after `--`:
@@ -108,6 +108,24 @@ Most useful is the level of a single category: a namespace or class name, which 
 | `--Logging:Console:FormatterOptions:SingleLine=false` | Each message with its category on a line of its own |
 
 Invalid levels are reported as a warning and skipped.
+
+## Development
+
+Options that help developing Cellini. They are available in every build and do nothing unless given.
+
+### `--dev-min-discovery-time DURATION[-DURATION]`
+
+Makes every discovery take at least this long, eg. listing a folder or finding a folder of a typed path, to see how Cellini behaves on a slow or busy disk.
+It does not add to the time a discovery takes anyway: a listing that takes longer stays as long as it is.
+With a range, each discovery picks a time within it, so some folders load faster than others.
+
+| Option | Every discovery takes at least |
+|---|---|
+| `--dev-min-discovery-time 1500ms` | 1.5 seconds |
+| `--dev-min-discovery-time 2s` | 2 seconds |
+| `--dev-min-discovery-time 500ms-3s` | between 0.5 and 3 seconds |
+
+Durations are milliseconds (`ms`, or a plain number) or seconds (`s`). Cellini logs a warning at the start while the option is given.
 
 ## Settings
 

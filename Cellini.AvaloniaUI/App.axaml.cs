@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Cellini.AvaloniaUI.Windowing;
+using Cellini.Core.Development;
 using Cellini.Core.Logging;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
@@ -88,7 +89,12 @@ public partial class App : Application
         var session = catalog.Open(sessionSelector, sessionSettings.LastSessionName);
         _logger.LogInformation("Starting with session {SessionName}, picked by {SessionSelector} from the {SelectorSource}",
             session.Name, sessionSelector.ToString(), launchOptions.Session is null ? "app preferences" : "command line");
-        var store = new NodeStore(new VFSNodeProvider(_loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory.CreateLogger<NodeStore>());
+        var developmentOptions = DevelopmentOptions.Parse(desktop.Args ?? [], out var developmentErrors);
+        StartupLog.LogOptionErrors(_logger, developmentErrors);
+        if (developmentOptions.MinimumDiscoveryTime is { } minimumDiscoveryTime)
+            _logger.LogWarning("Every discovery takes at least {MinimumDiscoveryTime}, as asked by {OptionName}", minimumDiscoveryTime.ToString(), DevelopmentOptions.MinimumDiscoveryTimeOption);
+        var rootProvider = developmentOptions.WrapRootProvider(new VFSNodeProvider(_loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory);
+        var store = new NodeStore(rootProvider, _loggerFactory.CreateLogger<NodeStore>());
         var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, store, _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
         desktop.Exit += (_, e) =>

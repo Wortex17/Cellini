@@ -5,6 +5,7 @@
     <File Path="global.json" />
     <File Path="nuget.config" />
   </Folder>
+  <Project Path="Cellini.AvaloniaPerfCheck/Cellini.AvaloniaPerfCheck.csproj" />
   <Project Path="Cellini.AvaloniaUI.Tests/Cellini.AvaloniaUI.Tests.csproj" />
   <Project Path="Cellini.AvaloniaUI/Cellini.AvaloniaUI.csproj" />
   <Project Path="Cellini.CLI/Cellini.CLI.csproj" />
@@ -12,4 +13,5 @@
   <Project Path="Cellini.Core/Cellini.Core.csproj" />
   <Project Path="Cellini.GUILib.Tests/Cellini.GUILib.Tests.csproj" />
   <Project Path="Cellini.GUILib/Cellini.GUILib.csproj" />
+  <Project Path="Cellini.Testkit/Cellini.Testkit.csproj" />
 </Solution>
