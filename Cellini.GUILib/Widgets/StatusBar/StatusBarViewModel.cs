@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
-using Cellini.GUILib.Widgets.ChoiceSwitch;
+using Cellini.GUILib.Widgets.ChoiceMenu;
 using Cellini.GUILib.Widgets.FolderContent;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,7 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cellini.GUILib.Widgets.StatusBar;
 
 /// <summary>
-/// Summary of the folder content (item and selection count, loading state), the view mode and theme switches, and the settings menu.
+/// Summary of the folder content (item and selection count, loading state), the view mode switch, the theme menu and the settings menu.
 /// </summary>
 public sealed class StatusBarViewModel : ObservableObject, IDisposable
 {
@@ -35,9 +35,9 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Cycles through auto, light and dark theme; follows the <see cref="AppearanceSettings"/>
+    /// Picks auto, light or dark theme; follows the <see cref="AppearanceSettings"/>
     /// </summary>
-    public ChoiceSwitchViewModel ThemeModeSwitch { get; }
+    public ChoiceMenuViewModel ThemeModeMenu { get; }
 
     /// <summary>
     /// Clears all <see cref="IUserPreferences"/>, ie. resets the theme and any other stored GUI setting to its default
@@ -49,14 +49,14 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         _content = content;
         _appearance = appearance;
         ClearPreferencesCommand = new RelayCommand(preferences.Clear);
-        ThemeModeSwitch = new ChoiceSwitchViewModel("Theme",
+        ThemeModeMenu = new ChoiceMenuViewModel("Theme",
             [
-                new ChoiceSwitchOptionViewModel(ThemeMode.Auto, "Auto (like the system)", "ThemeLightDark"),
-                new ChoiceSwitchOptionViewModel(ThemeMode.Light, "Light", "WeatherSunny"),
-                new ChoiceSwitchOptionViewModel(ThemeMode.Dark, "Dark", "WeatherNight"),
+                new ChoiceMenuOptionViewModel(ThemeMode.Auto, "Follow system", "ThemeLightDark"),
+                new ChoiceMenuOptionViewModel(ThemeMode.Light, "Light", "WhiteBalanceSunny"),
+                new ChoiceMenuOptionViewModel(ThemeMode.Dark, "Dark", "WeatherNight"),
             ],
             appearance.ThemeMode);
-        ThemeModeSwitch.SelectedOptionChanged += HandleThemeModeSwitchChanged;
+        ThemeModeMenu.SelectedOptionChanged += HandleThemeModeMenuChanged;
         content.PropertyChanged += HandleContentPropertyChanged;
         content.Items.CollectionChanged += HandleItemsChanged;
         appearance.PropertyChanged += HandleAppearancePropertyChanged;
@@ -67,7 +67,7 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         _content.PropertyChanged -= HandleContentPropertyChanged;
         _content.Items.CollectionChanged -= HandleItemsChanged;
         _appearance.PropertyChanged -= HandleAppearancePropertyChanged;
-        ThemeModeSwitch.SelectedOptionChanged -= HandleThemeModeSwitchChanged;
+        ThemeModeMenu.SelectedOptionChanged -= HandleThemeModeMenuChanged;
     }
 
     private static string FormatCount(int count) => count == 1 ? "1 item" : $"{count} items";
@@ -97,15 +97,15 @@ public sealed class StatusBarViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void HandleThemeModeSwitchChanged(object? sender, EventArgs e)
+    private void HandleThemeModeMenuChanged(object? sender, EventArgs e)
     {
-        _appearance.ThemeMode = (ThemeMode)ThemeModeSwitch.SelectedOption!.Value;
+        _appearance.ThemeMode = (ThemeMode)ThemeModeMenu.SelectedOption.Value;
     }
 
     private void HandleAppearancePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AppearanceSettings.ThemeMode))
-            ThemeModeSwitch.SelectValue(_appearance.ThemeMode);
+            ThemeModeMenu.SelectValue(_appearance.ThemeMode);
     }
 
     private readonly FolderContentViewModel _content;

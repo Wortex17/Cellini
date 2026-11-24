@@ -11,7 +11,7 @@
         <TreeView.Styles>
             <Style Selector="TreeViewItem" x:DataType="vm:FolderTreeItemViewModel">
                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="MinHeight" Value="24" />
             </Style>
         </TreeView.Styles>
         <TreeView.ItemTemplate>

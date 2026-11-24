@@ -6,8 +6,8 @@
              x:DataType="vm:FolderContentViewModel">
     <UserControl.Styles>
         <Style Selector="ListBox#DetailsList > ListBoxItem">
-            <Setter Property="Padding" Value="8,3" />
-            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="MinHeight" Value="22" />
         </Style>
         <Style Selector="ListBox#IconsList > ListBoxItem">
             <Setter Property="Padding" Value="4" />

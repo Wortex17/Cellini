@@ -5,10 +5,19 @@
              x:Class="Cellini.AvaloniaUI.Widgets.AddressBarWidget"
              x:DataType="vm:AddressBarViewModel">
     <UserControl.Styles>
+        <!-- Square buttons as high as the address field -->
+        <Style Selector="Button.soft">
+            <Setter Property="Padding" Value="6" />
+        </Style>
+        <Style Selector="Button.soft materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+        </Style>
         <Style Selector="Button.crumb">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Padding" Value="5,1" />
+            <Setter Property="MinHeight" Value="0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="TextBox.error">
@@ -16,7 +25,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="6,6,6,4">
+    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="4">
         <!-- Soft buttons, see App.axaml -->
         <Button Grid.Column="0" Classes="soft" ToolTip.Tip="Back" Command="{Binding GoBackCommand}">
             <materialIcons:MaterialIcon Kind="ArrowLeft" />
@@ -30,8 +39,8 @@
 
         <!-- Clicking empty space turns the breadcrumbs into an editable path -->
         <Border Grid.Column="3"
-                Margin="6,0"
-                MinHeight="32"
+                Margin="4,0"
+                MinHeight="28"
                 CornerRadius="4"
                 BorderThickness="1"
                 BorderBrush="{DynamicResource TextControlBorderBrush}"
@@ -64,6 +73,8 @@
                          Classes.error="{Binding HasInputError}"
                          ToolTip.Tip="{Binding InputError}"
                          BorderThickness="0"
+                         MinHeight="0"
+                         Padding="6,2"
                          VerticalContentAlignment="Center"
                          KeyDown="HandleAddressKeyDown"
                          LostFocus="HandleAddressLostFocus" />

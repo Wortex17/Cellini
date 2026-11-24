@@ -5,24 +5,41 @@
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="Cellini.AvaloniaUI.Widgets.StatusBarWidget"
              x:DataType="vm:StatusBarViewModel">
-    <Border Padding="10,2,4,2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource TextControlBorderBrush}">
+    <UserControl.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="RadioButton">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="4,0,0,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Padding="8,2,4,2"
+            BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource TextControlBorderBrush}">
         <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
-                <RadioButton GroupName="FolderContentViewMode" Content="Details" IsChecked="{Binding IsDetailsView}" />
-                <RadioButton GroupName="FolderContentViewMode" Content="Icons" IsChecked="{Binding IsIconsView}" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <RadioButton GroupName="FolderContentViewMode" Content="Details" IsChecked="{Binding IsDetailsView}" Margin="0,0,10,0" />
+                <RadioButton GroupName="FolderContentViewMode" Content="Icons" IsChecked="{Binding IsIconsView}" Margin="0,0,8,0" />
 
-                <widgets:ChoiceSwitchWidget DataContext="{Binding ThemeModeSwitch}" VerticalAlignment="Center" />
+                <widgets:ChoiceMenuButton DataContext="{Binding ThemeModeMenu}" />
 
-                <Button Classes="soft" ToolTip.Tip="Settings" Margin="-8,0,0,0">
-                    <materialIcons:MaterialIcon Kind="Cog" />
+                <Button Classes="soft" ToolTip.Tip="Settings">
+                    <materialIcons:MaterialIcon Kind="CogOutline" />
                     <Button.Flyout>
                         <MenuFlyout Placement="TopEdgeAlignedRight">
-                            <MenuItem Header="Clear user preferences" Command="{Binding ClearPreferencesCommand}" />
+                            <MenuItem Header="Clear user preferences"
+                                      ToolTip.Tip="Resets the theme and every other stored setting to its default"
+                                      Command="{Binding ClearPreferencesCommand}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=Restore}" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock Text="{Binding ItemCountText}" />
                 <TextBlock Text="{Binding SelectedCountText}" />
                 <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" Opacity="0.7" />
