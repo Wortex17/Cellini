@@ -90,12 +90,17 @@ public sealed class WindowPlacementTracker : IDisposable
 
     private void RestartSaveTimer()
     {
-        // Remember the normal bounds right away, as maximizing changes them before the timer fires
-        CaptureNormalBounds();
         _saveTimer.Stop();
         _saveTimer.Start();
     }
 
+    /// <summary>
+    /// Takes the window's bounds as its normal bounds, if it is shown normally.
+    /// </summary>
+    /// <remarks>
+    /// Only called once the window rested, or when it closes: while maximizing, the window reports its maximized size
+    /// before its <see cref="Window.WindowState"/> changes, so taking bounds on every change would store the maximized size as normal.
+    /// </remarks>
     private void CaptureNormalBounds()
     {
         if (_window.WindowState != WindowState.Normal || !_window.IsVisible)
