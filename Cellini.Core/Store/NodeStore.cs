@@ -1,0 +1,367 @@
+using Cellini.Core.Nodes;
+using Cellini.Core.Paths;
+
+namespace Cellini.Core.Store;
+
+public sealed class NodeStore : INodeStore
+{
+    public string Scheme { get; }
+
+    public Node RootNode { get; }
+
+    /// <param name="invalidationDelay">How long to wait after <see cref="InvalidateChildren"/> before rediscovering, so bursts of changes cause one discovery. Defaults to 150ms.</param>
+    public NodeStore(INodeRootProvider rootProvider, TimeSpan? invalidationDelay = null)
+    {
+        Scheme = rootProvider.Scheme;
+        _invalidationDelay = invalidationDelay ?? TimeSpan.FromMilliseconds(150);
+        RootNode = new Node(NodePath.CreateRoot(Scheme), null, rootProvider, rootProvider.DescribeRoot());
+        _nodesById.Add(RootNode.Id, RootNode);
+        _nodesByPath.Add(RootNode.Path, RootNode);
+    }
+
+    public Node? TryGetNode(Guid nodeId)
+    {
+        lock (_lock)
+            return _nodesById.GetValueOrDefault(nodeId);
+    }
+
+    public Node? TryGetNode(NodePath path)
+    {
+        lock (_lock)
+            return _nodesByPath.GetValueOrDefault(path);
+    }
+
+    public async Task<NodeResolveResult> ResolveAsync(NodePath path, CancellationToken cancellationToken = default)
+    {
+        if (path.Scheme != Scheme || path.Authority.Length > 0)
+            return NodeResolveResult.Failure(new NodeError(NodeErrorKind.InvalidPath, $"'{path}' does not belong to this store. Expected a path like '{RootNode.Path}...'."), null);
+
+        var node = RootNode;
+        foreach (var segment in path.Segments)
+        {
+            // TODO Resolve Facet steps once Facet providers exist
+            if (segment.IsFacetStep)
+                return NodeResolveResult.Failure(new NodeError(NodeErrorKind.NotFound, $"The Facet '{segment.Name}' is not available for '{node.Path}'."), node);
+            if (!node.Attributes.IsContainer)
+                return NodeResolveResult.Failure(new NodeError(NodeErrorKind.NotFound, $"'{node.Path}' has no children."), node);
+
+            Node? child;
+            lock (_lock)
+                child = node.IsDetached ? null : node.KnownChildrenBySegment.GetValueOrDefault(segment.Name);
+
+            if (child is null)
+            {
+                NodeDescriptor? descriptor;
+                try
+                {
+                    var parent = node;
+                    descriptor = await Task.Run(() => parent.Owner.DiscoverChildAsync(parent, segment.Name, cancellationToken).AsTask(), cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    return NodeResolveResult.Failure(NodeError.FromException(exception), node);
+                }
+
+                if (descriptor is null)
+                    return NodeResolveResult.Failure(new NodeError(NodeErrorKind.NotFound, $"'{segment.Name}' does not exist in '{node.Path}'."), node);
+
+                var changes = new NodeChangeCollector();
+                lock (_lock)
+                    child = GetOrAddChild(node, descriptor, changes);
+                changes.Raise();
+
+                if (child is null)
+                    return NodeResolveResult.Failure(new NodeError(NodeErrorKind.NotFound, $"'{node.Path}' was removed while resolving '{path}'."), node);
+            }
+            node = child;
+        }
+        return NodeResolveResult.Success(node);
+    }
+
+    public IDisposable AcquireViewState(object visitor, Node node, NodeViewState state)
+    {
+        lock (_lock)
+        {
+            if (node.IsDetached)
+                return _detachedLease;
+
+            node.ViewStates.Add((visitor, state));
+            var addsChildrenDemand = NeedsChildren(state) && node.Attributes.IsContainer;
+            if (addsChildrenDemand && ++node.ChildrenDemandCount == 1)
+            {
+                node.Owner.StartObservingNode(node, this);
+                // Children of unobserved nodes may be stale, so refresh on every first demand
+                RequestChildrenDiscovery(node, isDelayed: false);
+            }
+            return new ViewStateLease(this, node, visitor, state, addsChildrenDemand);
+        }
+    }
+
+    public void InvalidateChildren(Node node)
+    {
+        lock (_lock)
+        {
+            // Unobserved nodes get rediscovered on their next demand anyway
+            if (!node.IsDetached && node.ChildrenDemandCount > 0)
+                RequestChildrenDiscovery(node, isDelayed: true);
+        }
+    }
+
+    private static bool NeedsChildren(NodeViewState state) => state is NodeViewState.Visited or NodeViewState.Expanded;
+
+    private void ReleaseViewState(Node node, object visitor, NodeViewState state, bool removesChildrenDemand)
+    {
+        CancellationTokenSource? cancellationToCancel = null;
+        lock (_lock)
+        {
+            node.ViewStates.Remove((visitor, state));
+            if (removesChildrenDemand && --node.ChildrenDemandCount == 0 && !node.IsDetached)
+            {
+                node.Owner.StopObservingNode(node);
+                cancellationToCancel = node.ChildrenDiscoveryCancellation;
+            }
+        }
+        // Cancel outside the lock, as cancellation runs callbacks synchronously
+        try
+        {
+            cancellationToCancel?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The discovery finished meanwhile
+        }
+    }
+
+    /// <remarks>Must be called under the lock.</remarks>
+    private void RequestChildrenDiscovery(Node node, bool isDelayed)
+    {
+        if (node.IsDetached)
+            return;
+
+        // A discovery is pending or running; run once more afterwards to pick up the latest state
+        if (node.ChildrenDiscoveryCancellation is not null)
+        {
+            node.IsChildrenDiscoveryRequestedAgain = true;
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        node.ChildrenDiscoveryCancellation = cancellation;
+        _ = RunChildrenDiscoveryAsync(node, isDelayed, cancellation);
+    }
+
+    private async Task RunChildrenDiscoveryAsync(Node node, bool isDelayed, CancellationTokenSource cancellation)
+    {
+        var cancellationToken = cancellation.Token;
+        var changes = new NodeChangeCollector();
+        try
+        {
+            // Leave the caller's lock before doing anything
+            if (isDelayed)
+                await Task.Delay(_invalidationDelay, cancellationToken);
+            else
+                await Task.Yield();
+
+            lock (_lock)
+            {
+                node.IsDiscoveringChildren = true;
+                changes.Add(node, NodeChangeKinds.DiscoveryState);
+            }
+            changes.Raise();
+
+            var descriptors = await Task.Run(() => node.Owner.DiscoverChildrenAsync(node, cancellationToken).AsTask(), cancellationToken);
+            lock (_lock)
+            {
+                if (!cancellationToken.IsCancellationRequested && !node.IsDetached)
+                {
+                    MergeChildren(node, descriptors, changes);
+                    node.ChildrenState = NodeChildrenState.Discovered;
+                    node.ChildrenError = null;
+                    changes.Add(node, NodeChangeKinds.DiscoveryState);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Nobody needs the children anymore
+        }
+        catch (Exception exception)
+        {
+            lock (_lock)
+            {
+                if (!node.IsDetached)
+                {
+                    node.ChildrenState = NodeChildrenState.Failed;
+                    node.ChildrenError = NodeError.FromException(exception);
+                    node.Children = [];
+                    changes.Add(node, NodeChangeKinds.Children | NodeChangeKinds.DiscoveryState);
+                }
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                if (node.ChildrenDiscoveryCancellation == cancellation)
+                {
+                    node.ChildrenDiscoveryCancellation = null;
+                    if (node.IsDiscoveringChildren)
+                    {
+                        node.IsDiscoveringChildren = false;
+                        changes.Add(node, NodeChangeKinds.DiscoveryState);
+                    }
+
+                    var isRequestedAgain = node.IsChildrenDiscoveryRequestedAgain;
+                    node.IsChildrenDiscoveryRequestedAgain = false;
+                    if (isRequestedAgain && node.ChildrenDemandCount > 0)
+                        RequestChildrenDiscovery(node, isDelayed: true);
+                }
+            }
+            cancellation.Dispose();
+        }
+        changes.Raise();
+    }
+
+    /// <remarks>Must be called under the lock.</remarks>
+    private void MergeChildren(Node parent, IReadOnlyList<NodeDescriptor> descriptors, NodeChangeCollector changes)
+    {
+        var children = new List<Node>(descriptors.Count);
+        var listedSegments = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var descriptor in descriptors)
+        {
+            if (!listedSegments.Add(descriptor.Segment))
+                continue; // Duplicate reported by the provider
+            if (GetOrAddChild(parent, descriptor, changes) is { } child)
+                children.Add(child);
+        }
+
+        // Known but no longer listed, includes children that were only resolved but never listed before
+        foreach (var knownChild in parent.KnownChildrenBySegment.Values.ToList())
+        {
+            if (!listedSegments.Contains(knownChild.Path.LastSegment!.Value.Name))
+                Detach(knownChild, changes);
+        }
+
+        if (!children.SequenceEqual(parent.Children))
+        {
+            parent.Children = children;
+            changes.Add(parent, NodeChangeKinds.Children);
+        }
+    }
+
+    /// <remarks>Must be called under the lock.</remarks>
+    private Node? GetOrAddChild(Node parent, NodeDescriptor descriptor, NodeChangeCollector changes)
+    {
+        if (parent.IsDetached)
+            return null;
+
+        if (parent.KnownChildrenBySegment.TryGetValue(descriptor.Segment, out var existingChild))
+        {
+            if (existingChild.Attributes != descriptor.Attributes)
+            {
+                existingChild.Attributes = descriptor.Attributes;
+                changes.Add(existingChild, NodeChangeKinds.Attributes);
+            }
+            return existingChild;
+        }
+
+        // TODO Let other contributors add children once discovery components exist; for now the parent's owner owns all its children
+        var child = new Node(parent.Path.Append(descriptor.Segment), parent, parent.Owner, descriptor.Attributes);
+        parent.KnownChildrenBySegment.Add(descriptor.Segment, child);
+        _nodesById.Add(child.Id, child);
+        _nodesByPath[child.Path] = child;
+        return child;
+    }
+
+    /// <remarks>Must be called under the lock.</remarks>
+    private void Detach(Node node, NodeChangeCollector changes)
+    {
+        foreach (var knownChild in node.KnownChildrenBySegment.Values.ToList())
+            Detach(knownChild, changes);
+
+        node.IsDetached = true;
+        node.KnownChildrenBySegment.Clear();
+        node.Parent?.KnownChildrenBySegment.Remove(node.Path.LastSegment!.Value.Name);
+        _nodesById.Remove(node.Id);
+        _nodesByPath.Remove(node.Path);
+        if (node.ChildrenDemandCount > 0)
+            node.Owner.StopObservingNode(node);
+        if (node.ChildrenDiscoveryCancellation is { } cancellation)
+            changes.AddCancellation(cancellation);
+        changes.Add(node, NodeChangeKinds.Detached);
+    }
+
+    /// <summary>
+    /// Collects node changes and cancellations under the lock, to apply them afterwards outside of it.
+    /// </summary>
+    /// <remarks>
+    /// Cancelling runs continuations synchronously, which could re-enter the lock on the same thread in the middle of a mutation.
+    /// </remarks>
+    private sealed class NodeChangeCollector
+    {
+        public void Add(Node node, NodeChangeKinds kinds)
+        {
+            _kindsByNode[node] = _kindsByNode.GetValueOrDefault(node) | kinds;
+        }
+
+        public void AddCancellation(CancellationTokenSource cancellation)
+        {
+            _cancellations.Add(cancellation);
+        }
+
+        public void Raise()
+        {
+            var cancellations = _cancellations.ToList();
+            _cancellations.Clear();
+            foreach (var cancellation in cancellations)
+            {
+                try
+                {
+                    cancellation.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The discovery finished meanwhile
+                }
+            }
+
+            var changes = _kindsByNode.ToList();
+            _kindsByNode.Clear();
+            foreach (var (node, kinds) in changes)
+                node.RaiseChanged(kinds);
+        }
+
+        private readonly Dictionary<Node, NodeChangeKinds> _kindsByNode = [];
+        private readonly List<CancellationTokenSource> _cancellations = [];
+    }
+
+    private sealed class ViewStateLease(NodeStore store, Node node, object visitor, NodeViewState state, bool removesChildrenDemand) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _isDisposed, 1) == 0)
+                store.ReleaseViewState(node, visitor, state, removesChildrenDemand);
+        }
+
+        private int _isDisposed;
+    }
+
+    private sealed class DetachedLease : IDisposable
+    {
+        public void Dispose()
+        {
+            // Nothing was registered for a detached node
+        }
+    }
+
+    private readonly Lock _lock = new();
+    private readonly TimeSpan _invalidationDelay;
+    private readonly Dictionary<Guid, Node> _nodesById = [];
+    private readonly Dictionary<NodePath, Node> _nodesByPath = [];
+
+    private static readonly DetachedLease _detachedLease = new();
+}
