@@ -36,7 +36,7 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 |---|---|---|---|
 | Whole browser | `Widgets.FacetBrowserWidgetViewModel` | `Widgets.FacetBrowserWidget` | the panes below |
 | Address bar | `Widgets.AddressBar.AddressBarViewModel` | `Widgets.AddressBarWidget` | soft buttons |
-| Folder tree | `Widgets.FolderTree.FolderTreeViewModel` | `Widgets.FolderTreeWidget` | Avalonia `TreeView` |
+| Folder tree | `Widgets.FolderTree.FolderTreeViewModel` | `Widgets.FolderTreeWidget` | Avalonia `TreeView`, node icon |
 | Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` with node icons (icons), error page |
 | Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid, node icon |
 | Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons |

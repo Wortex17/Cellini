@@ -20,6 +20,11 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
 
     public bool IsHidden => Node?.Attributes.IsHidden ?? false;
 
+    /// <summary>
+    /// Whether the folder is a link to another location, eg. a symbolic link or a junction
+    /// </summary>
+    public bool IsLink => Node?.Attributes.IsLink ?? false;
+
     public double Opacity => IsHidden || IsPlaceholder ? 0.55 : 1.0;
 
     public ObservableCollection<FolderTreeItemViewModel> Children { get; } = [];
@@ -74,6 +79,7 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
             {
                 OnPropertyChanged(nameof(Name));
                 OnPropertyChanged(nameof(IsHidden));
+                OnPropertyChanged(nameof(IsLink));
                 OnPropertyChanged(nameof(Opacity));
             }
             if (e.Kinds.HasFlag(NodeChangeKinds.Children) || e.Kinds.HasFlag(NodeChangeKinds.DiscoveryState))

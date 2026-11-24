@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cellini.GUILib.Widgets.FolderTree"
+             xmlns:controls="using:Cellini.AvaloniaUI.Controls"
              x:Class="Cellini.AvaloniaUI.Widgets.FolderTreeWidget"
              x:DataType="vm:FolderTreeViewModel">
     <!-- No horizontal scrolling, as its overlay scroll bar covers the bottom row; long names are trimmed instead -->
@@ -17,10 +18,11 @@
         <TreeView.ItemTemplate>
             <TreeDataTemplate x:DataType="vm:FolderTreeItemViewModel" ItemsSource="{Binding Children}">
                 <DockPanel Opacity="{Binding Opacity}">
-                    <PathIcon DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,6,0"
-                              Data="{StaticResource FolderIconGeometry}"
-                              Foreground="{StaticResource FolderIconBrush}"
-                              IsVisible="{Binding !IsPlaceholder}" />
+                    <controls:NodeIcon DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,6,0"
+                                       IsContainer="True"
+                                       IsHidden="{Binding IsHidden}"
+                                       IsLink="{Binding IsLink}"
+                                       IsVisible="{Binding !IsPlaceholder}" />
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                 </DockPanel>
             </TreeDataTemplate>

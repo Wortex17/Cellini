@@ -74,7 +74,7 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 - Rows are about as dense as Explorer's in Windows 10: 22px rows, 26px header.
 - Hidden items are shown, but faded, and their icon has a crossed-out eye badge in the lower right corner.
 - Links (symbolic links, junctions) have an arrow badge in the lower right corner of their icon. A hidden link shows both, the eye left of the arrow. Windows `.lnk` shortcut files are plain files to the VFS and get no badge yet.
-- Both badges show in the details and the icons view (`NodeIcon`). The folder tree only fades hidden folders.
+- Both badges show in the details and icons views and in the folder tree (`NodeIcon`).
 - Double click or Enter enters folders. Opening a file does nothing for now.
 - Multiple selection with Ctrl and Shift.
 - Shows "Loading…" while the location resolves and has no items yet, and "This folder is empty." for empty folders.
