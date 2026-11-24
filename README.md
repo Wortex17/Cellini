@@ -10,3 +10,9 @@ This is also used as an AI sample project with a direct reference project alread
 ## Target Platforms
 
 Windows 10 and Arch Linux.
+
+## Documentation
+
+- [Command line](docs/CommandLine.md): options of the desktop app, eg. opening the window at a given size and position.
+- [Facet browser design](docs/FacetBrowserDesign.md) and [facet browser widget](docs/FacetBrowserWidget.md).
+- [Widget index](docs/Widgets.md) and [Avalonia quirks](docs/AvaloniaQuirks.md), for development.

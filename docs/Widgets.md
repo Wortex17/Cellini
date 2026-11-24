@@ -4,7 +4,7 @@ Quick index of the GUI building blocks: what exists, where it lives and what it 
 
 - View models live in `Cellini.GUILib` and reference no UI framework, so other clients (CLI, web) can reuse them.
 - Avalonia widgets live in `Cellini.AvaloniaUI`: generic controls in `Controls/`, app widgets in `Widgets/`, shared styles in `App.axaml`.
-- How the browser widget behaves is described in [FacetBrowserWidget.md](FacetBrowserWidget.md). The look follows FinPress, see `.claude/CLAUDE.md`.
+- How the browser widget behaves is described in [FacetBrowserWidget.md](FacetBrowserWidget.md). Avalonia quirks are collected in [AvaloniaQuirks.md](AvaloniaQuirks.md). The look follows FinPress, see `.claude/CLAUDE.md`.
 - To look at a widget, render it with the `cellini-snapshot` skill (`tools/Cellini.Snapshot` in the workspace repo); it can also hover, click and drag.
 
 ## Generic base widgets
@@ -48,6 +48,7 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | User preferences | `GUILib.Preferences.IUserPreferences`, `UserPreferences` | Key-value store of GUI settings, saved as JSON. See [FacetBrowserWidget.md](FacetBrowserWidget.md#user-preferences). |
 | Preference scopes | `GUILib.Preferences.UserPreferencesScope` | The keys of one owner under a prefix; `Clear` only clears those. |
 | Preference contexts | `GUILib.Preferences.UserPreferencesContext` | Stub: where layouts apply. Only `Default` for now; later eg. per paradigm or location. Creates scopes under `context.{Id}.{owner}.`. |
+| Window placement | `GUILib.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `AvaloniaUI.Windowing.WindowPlacementTracker` | Stores the last window's size, position, maximized state and screen; restores it on start, kept on the current screens; `--window` and `--ignore-last-window` on the command line. |
 | Appearance | `GUILib.Appearance.AppearanceSettings`, `ThemeMode` | App-wide theme mode, applied by `App.FollowAppearance`. |
 | UI dispatcher | `GUILib.Threading.IUIDispatcher`, `AvaloniaUI.Threading.AvaloniaUIDispatcher` | Marshals store events to the UI thread. |
 | Collection sync | `GUILib.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
@@ -65,12 +66,6 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | `TextBlock.cell`, `TextBlock.secondary` | Text cells of widget grids, and toned-down detail cells. |
 | Resources | `FolderIconGeometry`, `FileIconGeometry`, `FolderIconBrush`, `FileIconBrush`; dark theme overrides of the background and input fields. |
 
-## Avalonia quirks we ran into
+## Avalonia quirks
 
-- `DataGrid` (12.1.2): its view of the rows does not follow moves within an `ObservableCollection`, so `DataGridWidget` refreshes its `DataGridCollectionView` on `RowsSorted`.
-- `DataGrid`: header clicks only raise `Sorting` for columns with `CanUserSort` and a `CustomSortComparer`; `DataGridWidget` handles the event so the grid never sorts itself.
-- `DataGrid`: the column header template keeps a fixed slot for its own sort arrow even when hidden, so a chevron beside the title has no room. The chevron sits above the title instead.
-- `DataGrid`: the theme sets the cells' font size (larger than other controls) and minimum heights itself; style `DataGridCell` and `DataGridRow` directly. `DataGrid.widget-grid` sets the cells to `ControlContentThemeFontSize`, like the tree.
-- `x:Name` on a `Flyout` does not generate a field; reach it via its button's `Flyout` property.
-- Binding `IsVisible` on an element whose `DataContext` is set on the same element resolves against the new data context; wrap it in a `Panel` that holds the `IsVisible` binding.
-- Fluent's dark mode uses a pure black background; it is overridden via `FluentTheme.Palettes` (`RegionColor`) and the `TextControlBackground*` brushes.
+Known Avalonia surprises and how we handle them are collected in [AvaloniaQuirks.md](AvaloniaQuirks.md).

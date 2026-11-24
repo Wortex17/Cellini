@@ -25,6 +25,14 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 - Tree and content scroll independently. A splitter between them resizes the tree.
 - The window starts at the user's home directory.
 
+### Window placement
+
+- Whichever window was moved, resized, maximized or restored last stores its placement as `windows.last` in the user preferences: position, content size, maximized state and screen (name and bounds). It is saved once the window rests for half a second, and when it closes. Minimizing is not stored.
+- On start, the window opens at that placement. If its title bar would be mostly off all screens, eg. after a monitor was removed or a resolution changed, it is moved onto the screen it was stored for, or the primary screen, and shrunk to fit.
+- Command line options (`LaunchOptions`): `--window` opens at a given size and position, `--ignore-last-window` at the default. See [CommandLine.md](CommandLine.md).
+- Each `--window` describes one window, so the syntax already allows several, and more attributes per window later (eg. a location). Only the first is used for now.
+- Placements per window or per layout are not done yet.
+
 ## Panes
 
 | Pane | View model (`Cellini.GUILib.Widgets`) | Avalonia widget (`Cellini.AvaloniaUI.Widgets`) |
