@@ -26,6 +26,21 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Where**: `WindowPlacementTracker.CaptureNormalBounds`.
 - **Verified**: The whole flow, via Win32 from PowerShell with the preferences backed up: start normal, `ShowWindow(SW_MAXIMIZE)`, close, start again (maximized), `ShowWindow(SW_RESTORE)`; the window returns to the first start's bounds.
 
+### Shutting down from `Startup` crashes the app
+
+- **Symptom**: A second start with a session that is open already should quit with exit code 1, but crashes with `InvalidOperationException: Cannot perform requested operation because the Dispatcher shut down` (exit code `0xE0434352`).
+- **Cause**: `IClassicDesktopStyleApplicationLifetime.Shutdown` called from the lifetime's `Startup` event stops the dispatcher before the lifetime enters `Dispatcher.MainLoop`, which then throws.
+- **Fix**: Post the shutdown to the dispatcher from `Startup`, so it runs inside the main loop.
+- **Where**: `App.StartDesktop`.
+- **Verified**: On the real desktop, a second start of an open session exits with code 1 and shows no window.
+
+### A window without a placement does not open centered
+
+- **Symptom**: A new session's first window opens near the top left corner of the screen (26,26), not centered.
+- **Cause**: `MainWindow` keeps the default `WindowStartupLocation.Manual`, so without a position the platform picks one.
+- **Fix**: Windows with nothing stored always get an explicit placement, `WindowPlacementResolver.Default`, centered on the primary screen.
+- **Where**: `SessionWindowHost.ShowWindow`.
+
 ## DataGrid (`Avalonia.Controls.DataGrid` 12.1.2)
 
 ### The grid does not follow moves within its rows collection

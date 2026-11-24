@@ -99,6 +99,29 @@ public class WindowPlacementTests
         Assert.Equal(placement, last);
     }
 
+    [Fact]
+    public void Default_CentersOnPrimaryScreen()
+    {
+        var placement = WindowPlacementResolver.Default(TwoScreens, (1000, 600));
+
+        Assert.Equal(new ScreenArea((2560 - 1500) / 2, (1400 - 900) / 2, 1500, 900), placement.Bounds);
+        Assert.False(placement.IsMaximized);
+    }
+
+    [Fact]
+    public void Cascade_OffsetsByScaledStepsAndStaysOnTheWorkingArea()
+    {
+        var placement = new WindowPlacement(new ScreenArea(100, 100, 1500, 900), true, "Primary", TwoScreens[0].Bounds);
+
+        var cascaded = WindowPlacementResolver.Cascade(placement, 2, TwoScreens);
+        // 32 logical pixels at 150%, twice
+        Assert.Equal(new ScreenArea(196, 196, 1500, 900), cascaded.Bounds);
+        Assert.True(cascaded.IsMaximized);
+
+        var atCorner = WindowPlacementResolver.Cascade(placement with { Bounds = new ScreenArea(1100, 480, 1500, 900) }, 1, TwoScreens);
+        Assert.Equal(new ScreenArea(2560 - 1500, 1400 - 900, 1500, 900), atCorner.Bounds);
+    }
+
     private static WindowLaunchSpec ParseSpec(string text)
     {
         Assert.True(WindowLaunchSpec.TryParse(text, out var spec, out _));

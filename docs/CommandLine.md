@@ -3,7 +3,7 @@
 Options of the Cellini desktop app (`Cellini.AvaloniaUI`). Unknown options are ignored.
 
 ```
-Cellini.AvaloniaUI [--window SPEC]... [--ignore-last-window]
+Cellini.AvaloniaUI [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement]
 ```
 
 From the source folder, put the options after `--`:
@@ -12,14 +12,35 @@ From the source folder, put the options after `--`:
 dotnet run --project Cellini.AvaloniaUI -- --window 1200x800+100+50
 ```
 
+## Sessions
+
+Every window belongs to a session. When Cellini closes, the session keeps its open windows, and the next start with that session opens them again, where they were and at the folder they showed.
+Closing windows one by one only keeps the last one, like in a web browser. Several sessions can be open at once; the settings menu (cog in the status bar) switches the window's session or opens another one.
+
+### `--session NAME|:last|:temp`
+
+Opens the given session.
+
+| Value | Opens |
+|---|---|
+| `NAME` | The session of that name. It is created if it does not exist, and starts with one window. |
+| `:last` | The session used last, ie. of the window that had the focus last. `default` if there is none. |
+| `:temp` | A new temporary session. It is deleted once its windows closed, so nothing it changes is kept, except app settings like the theme. |
+
+Without `--session`, Cellini opens the session used last.
+Session names may contain letters, digits, spaces and most punctuation, but not `\ / : * ? " < > |`, must not start with `:` or `~`, and must not end with a dot or space.
+
+A session's windows can only be open in one Cellini process. Starting Cellini again with a session that is open already quits right away.
+
 ## Window size and position
 
-Cellini remembers where its window was: the last window you moved, resized, maximized or restored is stored, and the next start opens there.
+Cellini remembers where each window was. A new window opens where the window was that you moved or resized last.
 If that place is no longer reachable, eg. because a monitor was unplugged, the window is moved back onto a screen.
 
 ### `--window SPEC`
 
-Opens the window at the given size and position, instead of where it was last.
+Opens a window at the given size and position, instead of the session's windows.
+The session forgets the windows it had and keeps the new ones instead. To try something without changing a session, add `--session :temp`.
 
 ```
 --window [WIDTHxHEIGHT][+X+Y][;screen=SCREEN][;state=normal|maximized]
@@ -46,14 +67,19 @@ Examples:
 | `--window "+0+0;screen=2;state=maximized"` | maximized on the second screen |
 | `--window +-1920+0` | at the default size, on a screen left of the main one |
 
-You can give `--window` several times, once per window. Cellini only opens one window for now and uses the first.
+You can give `--window` several times, once per window.
 
-### `--ignore-last-window`
+### `--ignore-window-placement`
 
-Opens the window at the default size, centered, instead of where it was last.
-Use it if the window opens somewhere you cannot reach or use it. Once you move or resize the window, its new place is stored as usual.
+Opens the session's windows at the default size, centered and cascaded, instead of where they were.
+Use it if a window opens somewhere you cannot reach or use it. The windows keep their folders. Once you move or resize a window, its new place is stored as usual.
 
 ## Settings
 
-Window placement and other settings are kept in `%APPDATA%\Cellini\preferences.json` on Windows and `~/.config/Cellini/preferences.json` on Linux.
-"Clear user preferences" in the settings menu (cog in the status bar) resets them.
+Settings are kept in `%APPDATA%\Cellini` on Windows and `~/.config/Cellini` on Linux:
+
+- `preferences.json`: app settings, eg. the theme.
+- `sessions/<name>/session.json`: settings of a session, eg. column widths.
+- `sessions/<name>/windows/`: one file per window of the session, eg. its size and position.
+
+"Clear user preferences" in the settings menu (cog in the status bar) resets the app settings and those of the window's session.

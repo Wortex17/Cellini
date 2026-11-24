@@ -1,9 +1,31 @@
 # Sessions design
 
-Status: draft from design discussion, 2026-11-24. Not implemented.
+Status: draft from design discussion, 2026-11-24. Implemented for the desktop app, see [Implementation status](#implementation-status).
 
 Describes users, sessions and clients (windows, terminals), where their preferences are kept and how windows are restored.
 The node model is described separately in [FacetBrowserDesign.md](FacetBrowserDesign.md).
+
+## Implementation status
+
+Implemented in `Cellini.GUILib` and `Cellini.AvaloniaUI` as described below, see [Placement in the code](#placement-in-the-code).
+
+Verified on the real desktop (Windows 10, Win32 and UI Automation from PowerShell, with the settings folder backed up and restored):
+
+- Two `--window` windows closed one by one: the session keeps only the last. A restart restores it at its placement; maximize, close and restart opens it maximized, and restoring returns to its normal bounds.
+- After the process is killed with two windows open, both are restored.
+- A second start with an open session exits with code 1 and shows no window.
+- `:temp` is deleted when its window closes; a killed temporary session is deleted at the next start.
+- `--ignore-window-placement` opens the stored windows centered and cascaded.
+- "New window" opens a cascaded copy; "Switch session" closes the session, keeps both its windows and opens the other session's stored windows; "Open session" with a new temporary session opens it next to the open one, and closing its window deletes it.
+
+Not verified: shutdown by the OS (log off), Linux, and moving the old keys out of `preferences.json`, which already ran on the user's machine before.
+
+Not implemented yet:
+
+- Terminals: `Session` has terminal client files, but the CLI does not use them, as it is not implemented.
+- Creating a named session from the GUI. The GUI switches to existing sessions or a new temporary one; named sessions are created with `--session NAME`.
+- Handing a second launch over to the running process; it quits instead.
+- The open questions below.
 
 ## Goals
 
@@ -98,7 +120,7 @@ On the first start with sessions, session keys found in `preferences.json` move 
 2. With `--window`: drop the session's stored windows and open one window per `--window` instead. They are the session's windows from then on, so the next start restores them, not the ones dropped.
 3. Otherwise restore the session's windows from `windows/*.json`. If there are none, open one window at the [fallback placement](#window-placement).
 
-`--window` thus replaces a session's layout. To try something without touching a session, combine it with `:temp`, eg. `--session :temp --window 1200x800`. Dev commands and agent tools (eg. the snapshot tool) always use `:temp`, so they never change the user's sessions.
+`--window` thus replaces a session's layout. To try something without touching a session, combine it with `:temp`, eg. `--session :temp --window 1200x800`. Dev commands always use `:temp`, so they never change the user's sessions. The snapshot tool keeps its preferences in memory and opens no session at all.
 
 `--ignore-last-window` becomes `--ignore-window-placement`: the session's windows are restored as usual, with their locations and other preferences, but their stored placements are ignored. They open at the default placement, cascaded. It repairs windows that open off screen without dropping them.
 
@@ -141,13 +163,18 @@ The placement is then fitted to the current screens, as today.
 
 ## Placement in the code
 
-| Part | Project | Notes |
+| Part | Where | Notes |
 |---|---|---|
-| `HostUser`, `CelliniUser` | `Cellini.GUILib` | Paths only. |
-| Sessions: selector, catalog of sessions, `Session` with its clients and locks | `Cellini.GUILib` | Shared by the Avalonia client and the CLI. |
-| Preferences file with lock and merge on save | `Cellini.GUILib` | The current `UserPreferences`, opened once per file. Maybe renamed, eg. to `PreferencesFile`. |
-| What a window stores, restoring and placing windows | `Cellini.AvaloniaUI` | Uses the GUILib session to open its window preferences. |
-| What a terminal stores | `Cellini.CLI` | |
+| Host user and Cellini user | `Cellini.GUILib`: `Users.HostUser`, `Users.CelliniUser` | Paths only. |
+| Sessions | `Cellini.GUILib`: `Sessions.Session`, `ISessionCatalog`, `SessionCatalog`, `SessionSelector`, `SessionNames`, `SessionClientKind` | Shared by the Avalonia client and, later, the CLI. One `Session` instance per session and process. |
+| Which windows a session keeps | `Cellini.GUILib`: `Sessions.SessionWindows` | Holds the windows lock; forgets, keeps and deletes as described in [Lifecycle](#lifecycle). |
+| App preferences about sessions | `Cellini.GUILib`: `Sessions.SessionSettings` | `sessions.startWith`, `sessions.last`. |
+| Moving the old keys | `Cellini.GUILib`: `Sessions.LegacyPreferencesMigration` | Run at every start, only acts if old keys are found. |
+| Preferences file with lock and merge on save | `Cellini.GUILib`: `Preferences.UserPreferences` | Opened once per file and level. |
+| Window placement and location | `Cellini.GUILib`: `Windowing.WindowPlacementStore`, `WindowPlacementResolver`, `Widgets.BrowserLocationTracker` | `window.placement` and `browser.location` in the window preferences, `windows.last` in the session's. |
+| Session menu | `Cellini.GUILib`: `Sessions.IWindowSessionCommands`, `Widgets.SessionMenu.SessionMenuViewModel` | The commands are implemented by the client, one instance per window. |
+| Showing the windows of the open sessions | `Cellini.AvaloniaUI`: `Windowing.SessionWindowHost`, `HostedWindow` | Restoring, new windows, switching and opening sessions, shutdown. |
+| What a terminal stores | `Cellini.CLI` | Not done. |
 
 `Cellini.Core` knows nothing about sessions. If the store should one day group visitors by session, eg. for discovery priorities, it gets an opaque id, not the session model.
 

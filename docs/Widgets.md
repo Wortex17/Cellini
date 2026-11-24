@@ -39,16 +39,20 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | Folder tree | `Widgets.FolderTree.FolderTreeViewModel` | `Widgets.FolderTreeWidget` | Avalonia `TreeView`, node icon |
 | Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` with node icons (icons), error page |
 | Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid, node icon |
-| Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons |
+| Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons, session menu |
 
 ## Non-visual building blocks
 
 | Part | Where | Purpose |
 |---|---|---|
-| User preferences | `GUILib.Preferences.IUserPreferences`, `UserPreferences` | Key-value store of GUI settings, saved as JSON. See [FacetBrowserWidget.md](FacetBrowserWidget.md#user-preferences). |
+| User preferences | `GUILib.Preferences.IUserPreferences`, `UserPreferences` | Key-value store of GUI settings, saved as JSON, one file per level (app, session, window). Saves lock the file and merge. See [FacetBrowserWidget.md](FacetBrowserWidget.md#user-preferences). |
 | Preference scopes | `GUILib.Preferences.UserPreferencesScope` | The keys of one owner under a prefix; `Clear` only clears those. |
 | Preference contexts | `GUILib.Preferences.UserPreferencesContext` | Stub: where layouts apply. Only `Default` for now; later eg. per paradigm or location. Creates scopes under `context.{Id}.{owner}.`. |
-| Window placement | `GUILib.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `AvaloniaUI.Windowing.WindowPlacementTracker` | Stores the last window's size, position, maximized state and screen; restores it on start, kept on the current screens; `--window` and `--ignore-last-window` on the command line. |
+| Users and sessions | `GUILib.Users` (`HostUser`, `CelliniUser`), `GUILib.Sessions` (`Session`, `ISessionCatalog`, `SessionCatalog`, `SessionSelector`, `SessionNames`, `SessionSettings`, `SessionWindows`, `IWindowSessionCommands`, `LegacyPreferencesMigration`) | Sessions with their window and terminal files, locks, `:last` and `:temp`, which windows a session keeps. See [SessionsDesign.md](SessionsDesign.md). |
+| Session windows | `AvaloniaUI.Windowing.SessionWindowHost`, `HostedWindow` | Shows the windows of the open sessions: restores, opens, switches and closes them. |
+| Session menu | `GUILib.Widgets.SessionMenu.SessionMenuViewModel`, `SessionMenuItemViewModel` | New window and session lists of the settings menu; shown by `StatusBarWidget`. |
+| Window placement | `GUILib.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `AvaloniaUI.Windowing.WindowPlacementTracker` | Stores each window's size, position, maximized state and screen, and the session's last placement; restores them, kept on the current screens; default and cascaded placements; `--session`, `--window` and `--ignore-window-placement` on the command line. |
+| Browser location | `GUILib.Widgets.BrowserLocationTracker` | Stores a browser's location in the window preferences, so a restored window opens there. |
 | Appearance | `GUILib.Appearance.AppearanceSettings`, `ThemeMode` | App-wide theme mode, applied by `App.FollowAppearance`. |
 | UI dispatcher | `GUILib.Threading.IUIDispatcher`, `AvaloniaUI.Threading.AvaloniaUIDispatcher` | Marshals store events to the UI thread. |
 | Collection sync | `GUILib.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |

@@ -26,5 +26,5 @@ public static class LegacyPreferencesMigration
         }
     }
 
-    private static bool IsSessionKey(string key) => key == WindowPlacementStore.LastPlacementKey ||key.StartsWith("context.", StringComparison.Ordinal);
+    private static bool IsSessionKey(string key) => key == WindowPlacementStore.LastPlacementKey || key.StartsWith("context.", StringComparison.Ordinal);
 }

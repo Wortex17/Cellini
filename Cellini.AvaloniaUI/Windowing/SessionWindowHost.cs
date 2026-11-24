@@ -162,7 +162,7 @@ public sealed class SessionWindowHost
     /// <summary>
     /// Creates, places and shows a window for <paramref name="client"/>
     /// </summary>
-    /// <param name="placeWindow">Where the window opens; returns <c>null</c> to center it at its default size</param>
+    /// <param name="placeWindow">Where the window opens; returns <c>null</c> for the default placement, ie. centered on the primary screen at the default size</param>
     /// <param name="location">Where the window browses to; <c>null</c> for its stored location, or the home folder</param>
     private void ShowWindow(SessionWindows sessionWindows, SessionWindow client, Func<Window, IReadOnlyList<ScreenInfo>, WindowPlacement?> placeWindow, NodePath? location)
     {
@@ -174,8 +174,8 @@ public sealed class SessionWindowHost
         window.Title = session.Name == SessionNames.Default ? "Cellini" : $"Cellini - {session.DisplayName}";
 
         var screens = WindowPlacementTracker.DescribeScreens(window);
-        if (placeWindow(window, screens) is { } placement)
-            hosted.PlacementTracker.Apply(placement, screens);
+        var placement = placeWindow(window, screens) ?? WindowPlacementResolver.Default(screens, (window.Width, window.Height));
+        hosted.PlacementTracker.Apply(placement, screens);
 
         window.Activated += (_, _) => _sessionSettings.MarkAsLast(session);
         window.Closed += (_, _) => HandleWindowClosed(hosted);

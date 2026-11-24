@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Cellini.AvaloniaUI.Windowing;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
@@ -68,8 +69,8 @@ public partial class App : Application
         {
             Trace.TraceError(startError);
             Console.Error.WriteLine(startError);
-            // Before the lifetime started, so it stops right after starting
-            desktop.Startup += (_, _) => desktop.Shutdown(1);
+            // Shutting down from Startup stops the dispatcher before its main loop runs, which then throws; see docs/AvaloniaQuirks.md
+            desktop.Startup += (_, _) => Dispatcher.UIThread.Post(() => desktop.Shutdown(1));
         }
     }
 

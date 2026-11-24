@@ -23,15 +23,17 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 ```
 
 - Tree and content scroll independently. A splitter between them resizes the tree.
-- The window starts at the user's home directory.
+- Every window belongs to a session; which windows a session keeps and restores is described in [SessionsDesign.md](SessionsDesign.md).
+- A window opens at its stored location (`BrowserLocationTracker`, `browser.location` in the window preferences). A new window with nothing stored starts at the user's home directory; a window opened from another one at that window's location.
+- The title shows the session, unless it is `default`, eg. "Cellini - music".
 
 ### Window placement
 
-- Whichever window was moved, resized, maximized or restored last stores its placement as `windows.last` in the user preferences: position, content size, maximized state and screen (name and bounds). It is saved once the window rests for half a second, and when it closes. Minimizing is not stored.
-- On start, the window opens at that placement. If its title bar would be mostly off all screens, eg. after a monitor was removed or a resolution changed, it is moved onto the screen it was stored for, or the primary screen, and shrunk to fit.
-- Command line options (`LaunchOptions`): `--window` opens at a given size and position, `--ignore-last-window` at the default. See [CommandLine.md](CommandLine.md).
-- Each `--window` describes one window, so the syntax already allows several, and more attributes per window later (eg. a location). Only the first is used for now.
-- Placements per window or per layout are not done yet.
+- Every window stores its own placement as `window.placement` in its window preferences: position, content size, maximized state and screen (name and bounds). It is saved once the window rests for half a second, and when it closes. Minimizing is not stored.
+- The window moved or resized last also stores its placement as `windows.last` in the session preferences, the fallback for new windows with nothing else to go by.
+- A window opens at, in this order: its own stored placement, the placement of the window it was opened from (cascaded by 32 logical pixels), the session's last placement, or centered at the default size.
+- If its title bar would be mostly off all screens, eg. after a monitor was removed or a resolution changed, it is moved onto the screen it was stored for, or the primary screen, and shrunk to fit.
+- Command line options (`LaunchOptions`): `--session` picks the session, `--window` replaces the session's windows with windows at a given size and position, `--ignore-window-placement` restores the session's windows at the default placement, cascaded. See [CommandLine.md](CommandLine.md).
 
 ## Panes
 
@@ -112,7 +114,12 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 - No item count while an error page is shown.
 - View mode switch (details, icons) on the right.
 - Theme menu: a choice menu (see below) for following the system, light and dark. Stored in the user preferences.
-- Settings cog, opening a menu. "Clear user preferences" resets every stored setting to its default at once, eg. the theme back to auto.
+- Settings cog, opening a menu:
+  - "New window" (Ctrl+N): a copy of the window in the same session, cascaded from it.
+  - "Switch session": closes the window's session, keeping its windows, and opens another one, or a new temporary session. The window's own session is checked.
+  - "Open session": opens another session, or a new temporary one, next to the open ones.
+  - "Clear user preferences" resets every stored app and session setting to its default at once, eg. the theme back to auto. Window preferences are kept.
+- The session lists (`SessionMenu.SessionMenuViewModel`) are filled when the menu opens, as other processes may add sessions. The entries are hidden if the client hosts no sessions, eg. in the snapshot tool.
 
 ### Choice menu
 
@@ -125,9 +132,11 @@ A compact pick of one out of a few options, used for the theme. View model `Choi
 
 ## User preferences
 
-GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), a key-value store shared by all widgets of the app.
+GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), key-value stores at three levels: app, session and window. Every setting lives at exactly one level, see [SessionsDesign.md](SessionsDesign.md#preference-levels).
 
-- `UserPreferences` keeps them in memory and saves them as JSON on every change: `%APPDATA%\Cellini\preferences.json` on Windows, `~/.config/Cellini/preferences.json` on Linux.
+- `UserPreferences` keeps them in memory and saves them as JSON on every change, one file per level: the app preferences in `%APPDATA%\Cellini\preferences.json` on Windows and `~/.config/Cellini/preferences.json` on Linux, the others in the session's folder next to it.
+- A file may be shared by several processes. Every save locks it, reads it again and only applies the keys this instance changed; values other processes saved meanwhile are taken over and raise `Changed`.
+- The widgets of the browser get the session preferences, so column layouts are shared by all windows of a session. The theme is an app preference.
 - Keys are dotted and grouped by owner, eg. `appearance.themeMode`. Values are JSON; enums are stored by name. Defaults are not stored.
 - Layouts that may differ by where the user is, eg. column widths, live in a context: `UserPreferencesContext` creates a `UserPreferencesScope` under `context.{context}.{owner}.`, eg. `context.default.folderContent.details.columns.name.width`. Only the `default` context exists so far.
 - An unreadable file starts with defaults instead of failing.
