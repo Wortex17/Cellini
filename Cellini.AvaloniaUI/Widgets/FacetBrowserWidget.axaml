@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.GUILib.Widgets"
+             xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
+             x:Class="Cellini.AvaloniaUI.Widgets.FacetBrowserWidget"
+             x:DataType="vm:FacetBrowserWidgetViewModel">
+    <DockPanel>
+        <widgets:AddressBarWidget DockPanel.Dock="Top" DataContext="{Binding AddressBar}" />
+        <widgets:StatusBarWidget DockPanel.Dock="Bottom" DataContext="{Binding StatusBar}" />
+        <!-- Each pane scrolls on its own -->
+        <Grid ColumnDefinitions="260,4,*">
+            <widgets:FolderTreeWidget Grid.Column="0" DataContext="{Binding FolderTree}" />
+            <!-- A thin line like Explorer's; the transparent splitter around it keeps a wider grab area -->
+            <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource TextControlBorderBrush}" IsHitTestVisible="False" />
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+            <widgets:FolderContentWidget Grid.Column="2" DataContext="{Binding FolderContent}" />
+        </Grid>
+    </DockPanel>
+</UserControl>

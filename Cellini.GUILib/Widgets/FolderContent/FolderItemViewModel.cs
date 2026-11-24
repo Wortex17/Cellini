@@ -1,0 +1,56 @@
+using System.Globalization;
+using Cellini.Core.Nodes;
+using Cellini.GUILib.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace Cellini.GUILib.Widgets.FolderContent;
+
+/// <summary>
+/// One entry of the <see cref="FolderContentViewModel"/>. Follows changes of its node.
+/// </summary>
+public sealed class FolderItemViewModel : ObservableObject, IDisposable
+{
+    public Node Node { get; }
+
+    public string Name => Node.Attributes.DisplayName;
+
+    public bool IsContainer => Node.Attributes.IsContainer;
+
+    public bool IsHidden => Node.Attributes.IsHidden;
+
+    /// <returns>Hidden items are shown, but faded</returns>
+    public double Opacity => IsHidden ? 0.55 : 1.0;
+
+    public string ModifiedText => Node.Attributes.ModifiedTime?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "";
+
+    public string TypeText => Node.Attributes.TypeDescription ?? "";
+
+    public string SizeText => Node.Attributes.Size is { } size ? FormatSize(size) : "";
+
+    public FolderItemViewModel(Node node, IUIDispatcher dispatcher)
+    {
+        Node = node;
+        _dispatcher = dispatcher;
+        node.Changed += HandleNodeChanged;
+    }
+
+    public void Dispose()
+    {
+        Node.Changed -= HandleNodeChanged;
+    }
+
+    /// <returns>The size in Explorer style, rounded up to whole KB, eg. <c>1 KB</c> for a 10 byte file.</returns>
+    public static string FormatSize(long size)
+    {
+        var kilobytes = (size + 1023) / 1024;
+        return string.Create(CultureInfo.CurrentCulture, $"{kilobytes:N0} KB");
+    }
+
+    private void HandleNodeChanged(object? sender, NodeChangedEventArgs e)
+    {
+        if (e.Kinds.HasFlag(NodeChangeKinds.Attributes))
+            _dispatcher.RunOrPost(() => OnPropertyChanged(string.Empty));
+    }
+
+    private readonly IUIDispatcher _dispatcher;
+}

@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.GUILib.Widgets.StatusBar"
+             x:Class="Cellini.AvaloniaUI.Widgets.StatusBarWidget"
+             x:DataType="vm:StatusBarViewModel">
+    <Border Padding="10,2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource TextControlBorderBrush}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+                <RadioButton GroupName="FolderContentViewMode" Content="Details" IsChecked="{Binding IsDetailsView}" />
+                <RadioButton GroupName="FolderContentViewMode" Content="Icons" IsChecked="{Binding IsIconsView}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ItemCountText}" />
+                <TextBlock Text="{Binding SelectedCountText}" />
+                <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" Opacity="0.7" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

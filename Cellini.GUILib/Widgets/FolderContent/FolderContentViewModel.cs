@@ -1,0 +1,213 @@
+using System.Collections.ObjectModel;
+using Cellini.Core.Browsing;
+using Cellini.Core.Nodes;
+using Cellini.GUILib.Collections;
+using Cellini.GUILib.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Cellini.GUILib.Widgets.FolderContent;
+
+/// <summary>
+/// The content of the browser's location: its children as details list or icon grid, or an error page.
+/// </summary>
+public sealed class FolderContentViewModel : ObservableObject, IDisposable
+{
+    public ObservableCollection<FolderItemViewModel> Items { get; } = [];
+
+    public FolderContentViewMode ViewMode
+    {
+        get => _viewMode;
+        set
+        {
+            if (!SetProperty(ref _viewMode, value))
+                return;
+            OnPropertyChanged(nameof(IsDetailsView));
+            OnPropertyChanged(nameof(IsIconsView));
+        }
+    }
+
+    public bool IsDetailsView
+    {
+        get => ViewMode == FolderContentViewMode.Details;
+        set
+        {
+            if (value)
+                ViewMode = FolderContentViewMode.Details;
+        }
+    }
+
+    public bool IsIconsView
+    {
+        get => ViewMode == FolderContentViewMode.Icons;
+        set
+        {
+            if (value)
+                ViewMode = FolderContentViewMode.Icons;
+        }
+    }
+
+    /// <returns>Whether the location is being resolved or its children are being discovered</returns>
+    public bool IsLoading
+    {
+        get => _isLoading;
+        private set
+        {
+            if (SetProperty(ref _isLoading, value))
+                RaiseHintsChanged();
+        }
+    }
+
+    /// <returns>Whether to show a loading hint instead of the (empty) content</returns>
+    public bool IsLoadingWithoutItems => IsLoading && Items.Count == 0 && ErrorPage is null;
+
+    /// <returns>Whether to show an "empty folder" hint</returns>
+    public bool IsEmptyFolder => !IsLoading && Items.Count == 0 && ErrorPage is null && _node is not null;
+
+    /// <returns>The page to show instead of the content, <c>null</c> if the content can be shown</returns>
+    public ErrorPageViewModel? ErrorPage
+    {
+        get => _errorPage;
+        private set
+        {
+            if (!SetProperty(ref _errorPage, value))
+                return;
+            OnPropertyChanged(nameof(HasErrorPage));
+            OnPropertyChanged(nameof(HasContent));
+            RaiseHintsChanged();
+        }
+    }
+
+    public bool HasErrorPage => ErrorPage is not null;
+
+    public bool HasContent => ErrorPage is null;
+
+    /// <summary>
+    /// Number of selected items, reported by the view.
+    /// </summary>
+    public int SelectedCount
+    {
+        get => _selectedCount;
+        set => SetProperty(ref _selectedCount, value);
+    }
+
+    /// <summary>
+    /// Opens an item, like a double click in Explorer: enters folders, does nothing for files yet.
+    /// </summary>
+    public IAsyncRelayCommand<FolderItemViewModel?> OpenItemCommand { get; }
+
+    public FolderContentViewModel(IFacetBrowser browser, IUIDispatcher dispatcher)
+    {
+        _browser = browser;
+        _dispatcher = dispatcher;
+        OpenItemCommand = new AsyncRelayCommand<FolderItemViewModel?>(OpenItemAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        Items.CollectionChanged += (_, _) => RaiseHintsChanged();
+
+        browser.LocationChanged += HandleLocationChanged;
+        Rebind();
+    }
+
+    public void Dispose()
+    {
+        _browser.LocationChanged -= HandleLocationChanged;
+        BindNode(null);
+        ClearItems();
+    }
+
+    private Task OpenItemAsync(FolderItemViewModel? item)
+    {
+        // TODO Open files with their default application
+        return item is { IsContainer: true } ? _browser.NavigateAsync(item.Node.Path) : Task.CompletedTask;
+    }
+
+    private void RaiseHintsChanged()
+    {
+        OnPropertyChanged(nameof(IsLoadingWithoutItems));
+        OnPropertyChanged(nameof(IsEmptyFolder));
+    }
+
+    private void HandleLocationChanged(object? sender, EventArgs e) => _dispatcher.RunOrPost(Rebind);
+
+    private void HandleNodeChanged(object? sender, NodeChangedEventArgs e)
+    {
+        if (e.Kinds.HasFlag(NodeChangeKinds.Children) || e.Kinds.HasFlag(NodeChangeKinds.DiscoveryState) || e.Kinds.HasFlag(NodeChangeKinds.Attributes))
+            _dispatcher.RunOrPost(Refresh);
+    }
+
+    private void Rebind()
+    {
+        if (_browser.LocationNode != _node)
+        {
+            BindNode(_browser.LocationNode);
+            ClearItems();
+            SelectedCount = 0;
+        }
+        Refresh();
+    }
+
+    private void BindNode(Node? node)
+    {
+        if (_node is not null)
+            _node.Changed -= HandleNodeChanged;
+        _node = node;
+        if (_node is not null)
+            _node.Changed += HandleNodeChanged;
+    }
+
+    private void Refresh()
+    {
+        var node = _node;
+        IsLoading = _browser.IsResolvingLocation
+            || node is { IsDiscoveringChildren: true }
+            || node is { ChildrenState: NodeChildrenState.NotDiscovered, Attributes.IsContainer: true };
+
+        if (_browser.LocationError is { } locationError)
+            ErrorPage = ErrorPageViewModel.ForError(locationError, _browser.LocationPath, _browser);
+        else if (node is { ChildrenState: NodeChildrenState.Failed, ChildrenError: { } childrenError })
+            ErrorPage = ErrorPageViewModel.ForError(childrenError, node.Path, _browser);
+        else if (node is { Attributes.IsContainer: false })
+            ErrorPage = ErrorPageViewModel.ForFile(node.Path, _browser);
+        else if (ErrorPage is not null)
+            ErrorPage = null;
+
+        if (node is null || ErrorPage is not null)
+        {
+            ClearItems();
+            return;
+        }
+
+        var desiredItems = NodeOrdering.OrderForDisplay(node.Children).Select(GetOrCreateItem).ToList();
+        foreach (var removedItem in Items.SyncTo(desiredItems))
+        {
+            _itemsByNodeId.Remove(removedItem.Node.Id);
+            removedItem.Dispose();
+        }
+    }
+
+    private FolderItemViewModel GetOrCreateItem(Node node)
+    {
+        if (!_itemsByNodeId.TryGetValue(node.Id, out var item))
+        {
+            item = new FolderItemViewModel(node, _dispatcher);
+            _itemsByNodeId.Add(node.Id, item);
+        }
+        return item;
+    }
+
+    private void ClearItems()
+    {
+        foreach (var item in Items)
+            item.Dispose();
+        Items.Clear();
+        _itemsByNodeId.Clear();
+    }
+
+    private readonly IFacetBrowser _browser;
+    private readonly IUIDispatcher _dispatcher;
+    private readonly Dictionary<Guid, FolderItemViewModel> _itemsByNodeId = [];
+    private Node? _node;
+    private FolderContentViewMode _viewMode;
+    private bool _isLoading;
+    private ErrorPageViewModel? _errorPage;
+    private int _selectedCount;
+}

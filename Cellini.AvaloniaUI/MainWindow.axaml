@@ -1,7 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Cellini.GUILib.Widgets"
+        xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
         x:Class="Cellini.AvaloniaUI.MainWindow"
+        x:DataType="vm:FacetBrowserWidgetViewModel"
         Title="Cellini"
-        Width="1024"
-        Height="640">
+        Width="1100"
+        Height="680">
+    <widgets:FacetBrowserWidget />
 </Window>

@@ -1,0 +1,102 @@
+# Facet browser widget
+
+Status: first version, file browser paradigm only.
+
+The facet browser widget is an Explorer-like client for one `IFacetBrowser` (see [FacetBrowserDesign.md](FacetBrowserDesign.md) for the model behind it).
+It is made of independent pane widgets, so panes can be reused or recombined later, eg. a tree without a content pane.
+
+## Layout
+
+```
++--------------------------------------------------------------+
+| <- -> ^  [ This PC > Local Disk (C:) > Users > me ]       ⟳  |  Address bar
++----------------+---------------------------------------------+
+| Folder tree    | Folder content                              |
+|  > C:          |  Name           Date modified  Type    Size  |
+|    > Users     |  Documents      ...            File folder   |
+|      > me      |  notes.txt      ...            TXT File 1 KB |
+|  > D:          |                                             |
++----------------+---------------------------------------------+
+| 12 items   3 items selected   Loading…   (o) Details ( ) Icons |  Status bar
++--------------------------------------------------------------+
+```
+
+- Tree and content scroll independently. A splitter between them resizes the tree.
+- The window starts at the user's home directory.
+
+## Panes
+
+| Pane | View model (`Cellini.GUILib.Widgets`) | Avalonia widget (`Cellini.AvaloniaUI.Widgets`) |
+|---|---|---|
+| Whole browser | `FacetBrowserWidgetViewModel` | `FacetBrowserWidget` |
+| Address bar | `AddressBar.AddressBarViewModel` | `AddressBarWidget` |
+| Folder tree | `FolderTree.FolderTreeViewModel` | `FolderTreeWidget` |
+| Folder content | `FolderContent.FolderContentViewModel` | `FolderContentWidget` |
+| Error page | `FolderContent.ErrorPageViewModel` | `ErrorPageWidget` |
+| Status bar | `StatusBar.StatusBarViewModel` | `StatusBarWidget` |
+
+- View models live in `Cellini.GUILib` and reference no UI framework. Panes only share the `IFacetBrowser` (and the store), not each other, except the status bar, which summarises the folder content.
+- Store events may arrive on any thread. View models marshal them via `IUIDispatcher`; the Avalonia client implements it with `Dispatcher.UIThread`.
+- `FacetBrowserWidgetViewModel` must be created on the UI thread, so the browser raises its events there.
+
+### Address bar
+
+- Back, forward and up buttons, plus a refresh button at the end. Up counts as a navigation, ie. it can be undone with back.
+- The address shows as breadcrumbs. Each crumb navigates to that ancestor. Crumbs use the display name of known nodes, eg. `Local Disk (C:)` instead of `C:`.
+- Clicking empty space in the bar turns it into a text field with the canonical `vfs://` path.
+  - Enter navigates. Accepted are `vfs://` paths and absolute native paths (`C:\Users`, `/home/me`).
+  - Escape or leaving the field cancels.
+  - Invalid input keeps the field open and marks it, with the reason as tool tip.
+
+### Folder tree
+
+- Mirrors the navigation pane of Explorer: shows folders only.
+- The store root (`vfs:///`) is not shown. Its children are the top level, ie. the drive letters on Windows and the folders of `/` on Linux. The root is always expanded.
+- Folders load their children lazily on expansion. Until then they show a placeholder child, so they are expandable.
+- Expanding a folder reports it as `Expanded` to the store, which lists and watches it. Collapsing releases that again.
+- The tree highlights the browser's location, expanding the ancestors as needed. A location at the root, a file or an error highlights nothing.
+- A single click on a folder navigates there.
+- No horizontal scrolling. Long names are trimmed and show in full as tool tip.
+
+### Folder content
+
+- Details view: name, date modified, type and size columns. Icons view: wrapping grid of large icons. Switched from the status bar.
+- Containers first, then by name, ignoring case.
+- Hidden items are shown, but faded.
+- Double click enters folders. Double clicking a file does nothing for now.
+- Multiple selection with Ctrl and Shift.
+- Shows "Loading…" while the location resolves and has no items yet, and "This folder is empty." for empty folders.
+
+### Error pages
+
+Errors are handled like a web browser does, not like Explorer:
+
+- No dialogs, and the browser never moves somewhere else on its own. The location stays at the requested path and the content pane shows a page in its place.
+- The address bar keeps showing the requested path, so it can be corrected.
+- Every page offers "Retry" and "Go up".
+
+| Page | When |
+|---|---|
+| 404 Not found | The path does not resolve, eg. a typo, or the location was deleted while visiting it. |
+| 403 Access denied | The folder exists, but listing it is not permitted. |
+| 400 Invalid address | The path does not belong to the store, eg. another scheme, or a Facet step that is not available. |
+| 503 Unavailable | The location is temporarily not available, eg. a drive without medium. |
+| 500 Something went wrong | Any other failure. |
+| This is a file | The location is a file; showing file contents is not supported yet. |
+
+The status codes are borrowed from HTTP for recognisability; they are derived from `NodeErrorKind`.
+
+### Status bar
+
+- Item count, selected item count, and "Loading…" while the location's children are being discovered.
+- No item count while an error page is shown.
+- View mode switch (details, icons) on the right.
+
+## Not done yet
+
+- Opening files, context menus, drag and drop, renaming and other file operations.
+- Sorting by column, column resizing.
+- Overflowing breadcrumbs for deep paths are clipped instead of collapsed.
+- Reporting visible rows as `Seen` to the store.
+- System icons; generic folder and file glyphs are used.
+- Other paradigms, eg. a music browser.

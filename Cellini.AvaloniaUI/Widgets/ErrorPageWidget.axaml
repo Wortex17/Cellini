@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.GUILib.Widgets.FolderContent"
+             x:Class="Cellini.AvaloniaUI.Widgets.ErrorPageWidget"
+             x:DataType="vm:ErrorPageViewModel">
+    <ScrollViewer>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" Margin="24" Spacing="10">
+            <TextBlock Text="{Binding StatusCode}"
+                       IsVisible="{Binding StatusCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       FontSize="64"
+                       FontWeight="Light"
+                       Opacity="0.35" />
+            <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+            <SelectableTextBlock Text="{Binding Address}" TextWrapping="Wrap" Opacity="0.7" />
+            <SelectableTextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" FontSize="12" Opacity="0.55" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                <Button Content="Retry" Command="{Binding RetryCommand}" />
+                <Button Content="Go up" Command="{Binding GoUpCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

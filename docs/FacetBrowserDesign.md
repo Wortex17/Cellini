@@ -1,8 +1,30 @@
 # Facet browser design
 
-Status: draft from design discussion, 2026-11-24. Nothing of this is implemented yet.
+Status: draft from design discussion, 2026-11-24. Partly implemented, see [Implementation status](#implementation-status).
 
 Describes how Cellini models browsable things, how browsers visit them and how Facets are discovered and addressed.
+The Explorer-like GUI on top of it is described separately in [FacetBrowserWidget.md](FacetBrowserWidget.md).
+
+## Implementation status
+
+Implemented in `Cellini.Core` as a minimal slice:
+
+| Part | Types | Scope |
+|---|---|---|
+| Paths | `Paths.NodePath`, `Paths.NodePathSegment` | Parsing and formatting of canonical paths, including `/:` Facet steps and escaping. |
+| Nodes | `Nodes.Node`, `Nodes.NodeAttributes`, `Nodes.NodeDescriptor` | One instance per path, GUID per instance, child edges only. |
+| Store | `Store.INodeStore`, `Store.NodeStore`, `Store.INodeProvider`, `Store.INodeRootProvider` | Path resolution with ancestor self-discovery, view state leases, children discovery and rediscovery on invalidation, detaching removed nodes. |
+| VFS | `VFS.VFSNodeProvider`, `VFS.VFSPaths` | Root provider over `System.IO`: drives on Windows, `/` on Linux, watchers for observed folders. Native path conversion. |
+| Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. |
+
+Not implemented yet:
+
+- Facet links and facet nodes, links, labels, eviction.
+- Discovery components from other modules. Children are always owned by their parent's owner.
+- Discovery state per contributor, scheduling priorities and concurrency limits.
+- Rename as re-key in place; renames currently use the remove and add fallback.
+- The split of the VFS into IO abstraction, VFS (cache, shared watchers) and structural provider. `VFSNodeProvider` talks to `System.IO` directly.
+- UNC paths and the authority part.
 
 ## Terms
 

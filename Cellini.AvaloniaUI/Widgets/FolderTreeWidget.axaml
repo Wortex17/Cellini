@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.GUILib.Widgets.FolderTree"
+             x:Class="Cellini.AvaloniaUI.Widgets.FolderTreeWidget"
+             x:DataType="vm:FolderTreeViewModel">
+    <!-- No horizontal scrolling, as its overlay scroll bar covers the bottom row; long names are trimmed instead -->
+    <TreeView ItemsSource="{Binding RootItems}"
+              SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+              SelectionMode="Single"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <TreeView.Styles>
+            <Style Selector="TreeViewItem" x:DataType="vm:FolderTreeItemViewModel">
+                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                <Setter Property="MinHeight" Value="28" />
+            </Style>
+        </TreeView.Styles>
+        <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="vm:FolderTreeItemViewModel" ItemsSource="{Binding Children}">
+                <DockPanel Opacity="{Binding Opacity}">
+                    <PathIcon DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,6,0"
+                              Data="{StaticResource FolderIconGeometry}"
+                              Foreground="{StaticResource FolderIconBrush}"
+                              IsVisible="{Binding !IsPlaceholder}" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                </DockPanel>
+            </TreeDataTemplate>
+        </TreeView.ItemTemplate>
+    </TreeView>
+</UserControl>
