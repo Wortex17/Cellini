@@ -5,55 +5,22 @@
              x:Class="Cellini.AvaloniaUI.Widgets.FolderContentWidget"
              x:DataType="vm:FolderContentViewModel">
     <UserControl.Styles>
-        <Style Selector="ListBox#DetailsList > ListBoxItem">
-            <Setter Property="Padding" Value="8,2" />
-            <Setter Property="MinHeight" Value="22" />
-        </Style>
         <Style Selector="ListBox#IconsList > ListBoxItem">
             <Setter Property="Padding" Value="4" />
             <Setter Property="Margin" Value="2" />
-        </Style>
-        <Style Selector="TextBlock.columnHeader">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Opacity" Value="0.75" />
         </Style>
     </UserControl.Styles>
 
     <Panel>
         <Panel IsVisible="{Binding HasContent}">
-            <!-- Details: one row per item with columns, like Explorer -->
-            <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsDetailsView}">
-                <Border Grid.Row="0" Padding="8,4" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource TextControlBorderBrush}">
-                    <Grid ColumnDefinitions="*,150,140,90">
-                        <TextBlock Grid.Column="0" Classes="columnHeader" Text="Name" Margin="24,0,0,0" />
-                        <TextBlock Grid.Column="1" Classes="columnHeader" Text="Date modified" />
-                        <TextBlock Grid.Column="2" Classes="columnHeader" Text="Type" />
-                        <TextBlock Grid.Column="3" Classes="columnHeader" Text="Size" HorizontalAlignment="Right" />
-                    </Grid>
-                </Border>
-                <ListBox Grid.Row="1"
-                         x:Name="DetailsList"
-                         ItemsSource="{Binding Items}"
-                         SelectionMode="Multiple"
-                         Background="Transparent"
-                         DoubleTapped="HandleItemDoubleTapped"
-                         SelectionChanged="HandleSelectionChanged">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FolderItemViewModel">
-                            <Grid ColumnDefinitions="*,150,140,90" Opacity="{Binding Opacity}">
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                                    <PathIcon Width="16" Height="16" Data="{StaticResource FolderIconGeometry}" Foreground="{StaticResource FolderIconBrush}" IsVisible="{Binding IsContainer}" />
-                                    <PathIcon Width="16" Height="16" Data="{StaticResource FileIconGeometry}" Foreground="{StaticResource FileIconBrush}" IsVisible="{Binding !IsContainer}" />
-                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="1" Text="{Binding ModifiedText}" VerticalAlignment="Center" Opacity="0.75" />
-                                <TextBlock Grid.Column="2" Text="{Binding TypeText}" VerticalAlignment="Center" Opacity="0.75" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="3" Text="{Binding SizeText}" VerticalAlignment="Center" Opacity="0.75" HorizontalAlignment="Right" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
+            <!-- Details: one row per item with resizable, sortable columns, like Explorer; the grid also decides the order of the icons -->
+            <Panel IsVisible="{Binding IsDetailsView}">
+                <widgets:FolderContentDataGrid x:Name="DetailsGrid"
+                                               DataContext="{Binding Grid}"
+                                               Background="Transparent"
+                                               DoubleTapped="HandleItemDoubleTapped"
+                                               SelectionChanged="HandleSelectionChanged" />
+            </Panel>
 
             <!-- Icons: a wrapping grid of large icons -->
             <ListBox x:Name="IconsList"

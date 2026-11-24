@@ -4,6 +4,7 @@ Status: first version, file browser paradigm only.
 
 The facet browser widget is an Explorer-like client for one `IFacetBrowser` (see [FacetBrowserDesign.md](FacetBrowserDesign.md) for the model behind it).
 It is made of independent pane widgets, so panes can be reused or recombined later, eg. a tree without a content pane.
+All widgets, including the generic ones the panes are built on, are listed in [Widgets.md](Widgets.md).
 
 ## Layout
 
@@ -63,10 +64,16 @@ It is made of independent pane widgets, so panes can be reused or recombined lat
 
 ### Folder content
 
-- Details view: name, date modified, type and size columns. Icons view: wrapping grid of large icons. Switched from the status bar.
-- Containers first, then by name, ignoring case.
+- Details view: a data grid (`FolderContentGridViewModel`, `FolderContentDataGrid`) with name, date modified, type and size columns. Icons view: wrapping grid of large icons. Switched from the status bar.
+- The details grid decides the order of the items in both views. Clicking a column header sorts by it, ascending first, then toggling.
+  - Ascending puts folders first; descending reverses everything, folders included, like Explorer.
+  - Ties are broken by name. Names compare naturally (`file2` before `file10`), by path segment, so drives stay in letter order.
+  - The sorted column shows a chevron above its title.
+- Columns have a default width the user can change by dragging their edge, down to a minimum width set by the app. Content too wide is cut off with an ellipsis. If the columns are wider than the pane, the whole grid scrolls horizontally.
+- Column widths, shown or hidden columns and the sort order are kept in the user preferences, in the default context (not per folder). There is no UI to hide columns yet.
+- Rows are about as dense as Explorer's in Windows 10: 22px rows, 26px header.
 - Hidden items are shown, but faded.
-- Double click enters folders. Double clicking a file does nothing for now.
+- Double click or Enter enters folders. Opening a file does nothing for now.
 - Multiple selection with Ctrl and Shift.
 - Shows "Loading…" while the location resolves and has no items yet, and "This folder is empty." for empty folders.
 
@@ -112,6 +119,7 @@ GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), a ke
 
 - `UserPreferences` keeps them in memory and saves them as JSON on every change: `%APPDATA%\Cellini\preferences.json` on Windows, `~/.config/Cellini/preferences.json` on Linux.
 - Keys are dotted and grouped by owner, eg. `appearance.themeMode`. Values are JSON; enums are stored by name. Defaults are not stored.
+- Layouts that may differ by where the user is, eg. column widths, live in a context: `UserPreferencesContext` creates a `UserPreferencesScope` under `context.{context}.{owner}.`, eg. `context.default.folderContent.details.columns.name.width`. Only the `default` context exists so far.
 - An unreadable file starts with defaults instead of failing.
 - Owners follow `Changed`, which also fires with a `null` key when everything is cleared, and fall back to their defaults.
 - `Appearance.AppearanceSettings` wraps the app-wide look (theme mode). The client applies it; the Avalonia `App` maps it to `RequestedThemeVariant`.
@@ -120,7 +128,7 @@ GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), a ke
 ## Not done yet
 
 - Opening files, context menus, drag and drop, renaming and other file operations.
-- Sorting by column, column resizing; the details view still overlaps long names into the next column. A DataGrid is planned.
+- Hiding columns from the UI, reordering columns, sorting per folder.
 - Overflowing breadcrumbs for deep paths are clipped instead of collapsed.
 - Reporting visible rows as `Seen` to the store.
 - System icons; generic folder and file glyphs are used.

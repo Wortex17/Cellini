@@ -14,12 +14,21 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
 
     public string Name => Node.Attributes.DisplayName;
 
+    /// <summary>
+    /// The node's path segment, used for sorting by name, so drives keep their letter order (<c>C:</c> before <c>D:</c>) whatever their labels
+    /// </summary>
+    public string SortName => Node.Path.LastSegment?.Name ?? Name;
+
     public bool IsContainer => Node.Attributes.IsContainer;
 
     public bool IsHidden => Node.Attributes.IsHidden;
 
     /// <returns>Hidden items are shown, but faded</returns>
     public double Opacity => IsHidden ? 0.55 : 1.0;
+
+    public DateTimeOffset? ModifiedTime => Node.Attributes.ModifiedTime;
+
+    public long? Size => Node.Attributes.Size;
 
     public string ModifiedText => Node.Attributes.ModifiedTime?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "";
 

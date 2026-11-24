@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using Cellini.Core.Browsing;
 using Cellini.Core.Nodes;
-using Cellini.GUILib.Collections;
+using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,7 +13,15 @@ namespace Cellini.GUILib.Widgets.FolderContent;
 /// </summary>
 public sealed class FolderContentViewModel : ObservableObject, IDisposable
 {
-    public ObservableCollection<FolderItemViewModel> Items { get; } = [];
+    /// <summary>
+    /// The details view, which also decides the order of the items in every view
+    /// </summary>
+    public FolderContentGridViewModel Grid { get; }
+
+    /// <summary>
+    /// The children of the location, in the order of <see cref="Grid"/>
+    /// </summary>
+    public ObservableCollection<FolderItemViewModel> Items => Grid.Rows;
 
     public FolderContentViewMode ViewMode
     {
@@ -96,10 +104,13 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     /// </summary>
     public IAsyncRelayCommand<FolderItemViewModel?> OpenItemCommand { get; }
 
-    public FolderContentViewModel(IFacetBrowser browser, IUIDispatcher dispatcher)
+    /// <param name="preferences">The user's GUI settings; the grid keeps its layout in a scope of them</param>
+    public FolderContentViewModel(IFacetBrowser browser, IUIDispatcher dispatcher, IUserPreferences preferences)
     {
         _browser = browser;
         _dispatcher = dispatcher;
+        _gridPreferences = UserPreferencesContext.Default.CreateScope(preferences, "folderContent.details");
+        Grid = new FolderContentGridViewModel(_gridPreferences);
         OpenItemCommand = new AsyncRelayCommand<FolderItemViewModel?>(OpenItemAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         Items.CollectionChanged += (_, _) => RaiseHintsChanged();
 
@@ -112,6 +123,8 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         _browser.LocationChanged -= HandleLocationChanged;
         BindNode(null);
         ClearItems();
+        Grid.Dispose();
+        _gridPreferences.Dispose();
     }
 
     private Task OpenItemAsync(FolderItemViewModel? item)
@@ -176,8 +189,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var desiredItems = NodeOrdering.OrderForDisplay(node.Children).Select(GetOrCreateItem).ToList();
-        foreach (var removedItem in Items.SyncTo(desiredItems))
+        foreach (var removedItem in Grid.SetRows(node.Children.Select(GetOrCreateItem)))
         {
             _itemsByNodeId.Remove(removedItem.Node.Id);
             removedItem.Dispose();
@@ -196,14 +208,14 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
 
     private void ClearItems()
     {
-        foreach (var item in Items)
+        foreach (var item in Grid.SetRows([]))
             item.Dispose();
-        Items.Clear();
         _itemsByNodeId.Clear();
     }
 
     private readonly IFacetBrowser _browser;
     private readonly IUIDispatcher _dispatcher;
+    private readonly UserPreferencesScope _gridPreferences;
     private readonly Dictionary<Guid, FolderItemViewModel> _itemsByNodeId = [];
     private Node? _node;
     private FolderContentViewMode _viewMode;

@@ -27,6 +27,7 @@
                 <ColorPaletteResources x:Key="Dark" RegionColor="#19191C" />
             </FluentTheme.Palettes>
         </FluentTheme>
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
         <materialIcons:MaterialIconStyles />
 
         <!--
@@ -50,6 +51,47 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
             <Setter Property="Opacity" Value="0.3" />
+        </Style>
+
+        <!--
+        Grids of DataGridViewModels (DataGridWidget): about as dense as Explorer's details view in Windows 10,
+        no grid lines, whole rows selected without an outline around the current cell.
+        Sorting is shown by the widget's own chevron in the header content, so the grid's sort arrow is hidden.
+        -->
+        <Style Selector="DataGrid.widget-grid">
+            <Setter Property="RowHeight" Value="22" />
+            <Setter Property="ColumnHeaderHeight" Value="26" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridRow">
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <!-- The grid's theme gives cells a larger font than other controls; use the same size as eg. the folder tree -->
+        <Style Selector="DataGrid.widget-grid DataGridCell">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridCell /template/ Rectangle#CurrencyVisual">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridCell /template/ Grid#FocusVisual">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid TextBlock.cell">
+            <Setter Property="Margin" Value="8,0" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid TextBlock.secondary">
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridColumnHeader">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <!-- Stretched, so the sort chevron can sit at the top edge above the title -->
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridColumnHeader /template/ Path#SortIcon">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
 
         <!-- Segmented switch: radio buttons drawn as adjacent icon buttons inside a Border.segmented, the checked one highlighted -->

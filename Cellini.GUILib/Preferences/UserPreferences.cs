@@ -34,6 +34,12 @@ public sealed class UserPreferences : IUserPreferences
         _values = LoadValues(filePath);
     }
 
+    public IReadOnlyList<string> GetKeys()
+    {
+        lock (_lock)
+            return _values.Select(property => property.Key).ToList();
+    }
+
     public bool TryGetValue<T>(string key, [MaybeNullWhen(false)] out T value)
     {
         JsonNode? node;

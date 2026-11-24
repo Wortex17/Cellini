@@ -35,7 +35,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
         Browser = new FacetBrowser(store);
         AddressBar = new AddressBarViewModel(Browser, store, dispatcher);
         FolderTree = new FolderTreeViewModel(store, Browser, dispatcher);
-        FolderContent = new FolderContentViewModel(Browser, dispatcher);
+        FolderContent = new FolderContentViewModel(Browser, dispatcher, preferences);
         StatusBar = new StatusBarViewModel(FolderContent, appearance, preferences);
     }
 

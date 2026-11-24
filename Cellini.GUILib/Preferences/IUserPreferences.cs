@@ -18,6 +18,9 @@ public interface IUserPreferences
     /// </summary>
     event EventHandler<UserPreferencesChangedEventArgs>? Changed;
 
+    /// <returns>The keys that are set, in no particular order</returns>
+    IReadOnlyList<string> GetKeys();
+
     /// <returns><c>false</c> if the key is not set, or its value cannot be read as <typeparamref name="T"/></returns>
     bool TryGetValue<T>(string key, [MaybeNullWhen(false)] out T value);
 
