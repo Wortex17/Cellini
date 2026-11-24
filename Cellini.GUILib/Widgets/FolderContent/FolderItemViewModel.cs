@@ -62,7 +62,8 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
 
     private void HandleNodeChanged(object? sender, NodeChangedEventArgs e)
     {
-        if (e.Kinds.HasFlag(NodeChangeKinds.Attributes))
+        // A renamed node changes its path first, and its attributes once its folder is rediscovered
+        if (e.Kinds.HasFlag(NodeChangeKinds.Attributes) || e.Kinds.HasFlag(NodeChangeKinds.Path))
             _dispatcher.RunOrPost(() => OnPropertyChanged(string.Empty));
     }
 

@@ -44,10 +44,13 @@ public sealed class VFSNodeProvider : INodeRootProvider
 
     public void StartObservingNode(Node node, INodeStore store)
     {
-        // Any change rediscovers the whole folder; the store debounces bursts and keeps unchanged node instances
-        // TODO Re-key renamed nodes in place instead, now that the VFS reports what changed
         var subscription = _fileSystem.Watch(node.Path, change =>
         {
+            // Re-key renamed children in place, so their instances and the visitors on them survive
+            if (change is { Kind: VFSChangeKind.Renamed, OldName: { } oldName, Name: { } newName })
+                store.RenameChild(node, oldName, newName);
+            // Any change rediscovers the whole folder, which also updates the renamed child's attributes;
+            // the store debounces bursts and keeps unchanged node instances
             _logger.LogTrace("Rediscovering {NodePath} after {ChangeKind} {EntryName}", node.Path, change.Kind, change.Name);
             store.InvalidateChildren(node);
         });

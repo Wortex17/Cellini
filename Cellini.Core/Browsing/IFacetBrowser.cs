@@ -15,6 +15,7 @@ namespace Cellini.Core.Browsing;
 public interface IFacetBrowser : IDisposable
 {
     /// <returns>The current location, <c>null</c> before the first navigation</returns>
+    /// <remarks>Follows renames of the location and its ancestors, as do history entries below the renamed node.</remarks>
     NodePath? LocationPath { get; }
 
     /// <returns>The node at <see cref="LocationPath"/>, <c>null</c> while resolving or if it could not be resolved</returns>

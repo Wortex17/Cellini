@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.Nodes;
 using Cellini.Core.Store;
@@ -43,6 +44,54 @@ public class VFSNodeProviderTests
         }
 
         Assert.True(Assert.Single(fileSystem.Watchers).IsDisposed);
+    }
+
+    [Fact]
+    public async Task VisitedFolder_RekeysRenamedChildrenInPlace()
+    {
+        var fileSystem = new TestFileSystem();
+        fileSystem.Mock.AddFile(TestFileSystem.NativePath("a/old.txt"), new MockFileData(""));
+        using var vfs = new VirtualFileSystem(fileSystem, NullLogger<VirtualFileSystem>.Instance);
+        var store = new NodeStore(new VFSNodeProvider(vfs, NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance, TimeSpan.FromMilliseconds(1));
+        var folder = (await store.ResolveAsync(FolderPath("a"))).Node!;
+        using var lease = store.AcquireViewState(this, folder, NodeViewState.Visited);
+        await WaitUntil(() => folder.ChildrenState == NodeChildrenState.Discovered);
+        var file = Assert.Single(folder.Children);
+
+        fileSystem.Mock.File.Move(TestFileSystem.NativePath("a/old.txt"), TestFileSystem.NativePath("a/new.md"));
+        fileSystem.GetLiveWatcher(TestFileSystem.NativePath("a")).RaiseRenamed("old.txt", "new.md");
+        await WaitUntil(() => file.Attributes.DisplayName == "new.md");
+
+        Assert.Same(file, Assert.Single(folder.Children));
+        Assert.Equal(FolderPath("a/new.md"), file.Path);
+        Assert.Equal("MD File", file.Attributes.TypeDescription);
+    }
+
+    [Fact]
+    public async Task VisitedFolder_RekeysRenamesOnTheRealFileSystem()
+    {
+        var nativeFolderPath = Directory.CreateTempSubdirectory("cellini-vfs-").FullName;
+        try
+        {
+            await File.WriteAllTextAsync(Path.Join(nativeFolderPath, "old.txt"), "");
+            Assert.True(VFSPaths.TryFromNativePath(nativeFolderPath, out var folderPath));
+            using var vfs = new VirtualFileSystem(new FileSystem(), NullLogger<VirtualFileSystem>.Instance);
+            var store = new NodeStore(new VFSNodeProvider(vfs, NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance, TimeSpan.FromMilliseconds(1));
+            var folder = (await store.ResolveAsync(folderPath)).Node!;
+            using var lease = store.AcquireViewState(this, folder, NodeViewState.Visited);
+            await WaitUntil(() => folder.ChildrenState == NodeChildrenState.Discovered);
+            var file = Assert.Single(folder.Children);
+
+            File.Move(Path.Join(nativeFolderPath, "old.txt"), Path.Join(nativeFolderPath, "new.txt"));
+            await WaitUntil(() => file.Attributes.DisplayName == "new.txt");
+
+            Assert.Same(file, Assert.Single(folder.Children));
+            Assert.False(file.IsDetached);
+        }
+        finally
+        {
+            Directory.Delete(nativeFolderPath, recursive: true);
+        }
     }
 
     [Fact]

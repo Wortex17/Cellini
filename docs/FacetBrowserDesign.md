@@ -13,17 +13,16 @@ Implemented in `Cellini.Core` as a minimal slice:
 |---|---|---|
 | Paths | `Paths.NodePath`, `Paths.NodePathSegment` | Parsing and formatting of canonical paths, including `/:` Facet steps and escaping. |
 | Nodes | `Nodes.Node`, `Nodes.NodeAttributes`, `Nodes.NodeDescriptor` | One instance per path, GUID per instance, child edges only. |
-| Store | `Store.INodeStore`, `Store.NodeStore`, `Store.INodeProvider`, `Store.INodeRootProvider` | Path resolution with ancestor self-discovery, view state leases, children discovery and rediscovery on invalidation, detaching removed nodes. |
+| Store | `Store.INodeStore`, `Store.NodeStore`, `Store.INodeProvider`, `Store.INodeRootProvider` | Path resolution with ancestor self-discovery, view state leases, children discovery and rediscovery on invalidation, detaching removed nodes, re-keying renamed nodes in place (`RenameChild`). |
 | VFS | `VFS.IVirtualFileSystem`, `VFS.VirtualFileSystem`, `VFS.VFSEntry`, `VFS.VFSChange`, `VFS.VFSPaths` | One VFS per app over `System.IO.Abstractions` (`IFileSystem`), so tests run against `MockFileSystem`. Concurrent reads of a folder are shared, listings are cached while the folder is watched, one watcher per folder shared by all subscribers. Changes are reported with kind and names. The Windows root lists the drives and polls for drives arriving and leaving. Native path conversion. |
-| VFS component | `VFS.VFSNodeProvider` | Root provider of structural nodes (drives, folders, files) on top of the VFS. Does no IO of its own. Rediscovers a whole folder on any change. |
-| Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. |
+| VFS component | `VFS.VFSNodeProvider` | Root provider of structural nodes (drives, folders, files) on top of the VFS. Does no IO of its own. Re-keys renamed children, then rediscovers the whole folder on any change. |
+| Browser | `Browsing.IFacetBrowser`, `Browsing.FacetBrowser` | Location as path, back and forward history, up, refresh, location errors instead of exceptions. Follows renames of the location and its ancestors, history included. |
 
 Not implemented yet:
 
 - Facet links and facet nodes, links, labels, eviction.
 - Discovery components from other modules. Children are always owned by their parent's owner.
 - Discovery state per contributor, scheduling priorities and concurrency limits.
-- Rename as re-key in place; renames currently use the remove and add fallback, although the VFS reports renames with old and new name.
 - UNC paths and the authority part.
 
 ## Terms
@@ -56,7 +55,8 @@ Not implemented yet:
 ### Renames
 
 - A rename re-keys the node in place, together with its subtree in the store. Instances survive, visitors stay where they are.
-- Visitors whose paths run through a re-keyed node are notified, so they can rewrite their paths.
+- Owners report renames via `INodeStore.RenameChild`, eg. the VFS component when a watcher reports one. Observed nodes in the subtree are observed again under their new paths.
+- Every re-keyed node raises `NodeChangeKinds.Path`, so visitors whose paths run through it can rewrite them. Attributes, eg. a type that follows the extension, update with the rediscovery that follows.
 - Watchers do not always report a rename as such (eg. a move out of a watched directory looks like a delete), so remove and add must work as fallback.
 
 ## Edges

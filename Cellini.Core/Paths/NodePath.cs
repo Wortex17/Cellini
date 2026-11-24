@@ -77,6 +77,17 @@ public sealed class NodePath : IEquatable<NodePath>
         return true;
     }
 
+    /// <summary>
+    /// Replaces the <paramref name="oldAncestor"/> part of this path with <paramref name="newAncestor"/>, eg. to follow a renamed folder.
+    /// </summary>
+    /// <returns>The rebased path, or this path unchanged if <paramref name="oldAncestor"/> is neither this path nor one of its ancestors.</returns>
+    public NodePath Rebase(NodePath oldAncestor, NodePath newAncestor)
+    {
+        if (!oldAncestor.IsAncestorOrSelfOf(this))
+            return this;
+        return new NodePath(newAncestor.Scheme, newAncestor.Authority, newAncestor.Segments.AddRange(Segments[oldAncestor.Segments.Length..]));
+    }
+
     /// <exception cref="FormatException">When <paramref name="text"/> is not a valid path. The message names the problem.</exception>
     public static NodePath Parse(string text)
     {

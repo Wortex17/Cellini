@@ -77,6 +77,34 @@ public sealed class NodeStore : INodeStore
         }
     }
 
+    public bool RenameChild(Node parent, string oldSegment, string newSegment)
+    {
+        if (oldSegment == newSegment)
+            return false;
+
+        var changes = new NodeChangeCollector();
+        lock (_lock)
+        {
+            if (parent.IsDetached || !parent.KnownChildrenBySegment.TryGetValue(oldSegment, out var child))
+            {
+                _logger.LogTrace("Not re-keying '{OldSegment}' in {NodePath}, as it is not known", oldSegment, parent.Path);
+                return false;
+            }
+
+            // The renamed child replaces what was there, eg. a file renamed onto an existing one
+            if (parent.KnownChildrenBySegment.TryGetValue(newSegment, out var replacedChild))
+                Detach(replacedChild, changes);
+
+            var oldPath = child.Path;
+            parent.KnownChildrenBySegment.Remove(oldSegment);
+            parent.KnownChildrenBySegment.Add(newSegment, child);
+            Rekey(child, parent.Path.Append(newSegment), changes);
+            _logger.LogDebug("Re-keyed {OldNodePath} to {NodePath}", oldPath, child.Path);
+        }
+        changes.Raise();
+        return true;
+    }
+
     private async Task<NodeResolveResult> ResolveInternalAsync(NodePath path, CancellationToken cancellationToken)
     {
         if (path.Scheme != Scheme || path.Authority.Length > 0)
@@ -299,6 +327,31 @@ public sealed class NodeStore : INodeStore
         _nodesById.Add(child.Id, child);
         _nodesByPath[child.Path] = child;
         return child;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="node"/> and its known subtree to <paramref name="newPath"/>.
+    /// </summary>
+    /// <remarks>Must be called under the lock.</remarks>
+    private void Rekey(Node node, NodePath newPath, NodeChangeCollector changes)
+    {
+        if (_nodesByPath.GetValueOrDefault(node.Path) == node)
+            _nodesByPath.Remove(node.Path);
+        node.Path = newPath;
+        _nodesByPath[newPath] = node;
+        changes.Add(node, NodeChangeKinds.Path);
+
+        if (node.ChildrenDemandCount > 0)
+        {
+            // Owners may observe by path, eg. a file system watcher on the old folder
+            node.Owner.StopObservingNode(node);
+            node.Owner.StartObservingNode(node, this);
+            // A running discovery may still list the old path
+            RequestChildrenDiscovery(node, isDelayed: true);
+        }
+
+        foreach (var (segment, child) in node.KnownChildrenBySegment)
+            Rekey(child, newPath.Append(segment), changes);
     }
 
     /// <remarks>Must be called under the lock.</remarks>

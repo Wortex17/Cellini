@@ -144,19 +144,55 @@ public sealed class FacetBrowser : IFacetBrowser
 
     private void HandleLocationNodeChanged(object? sender, NodeChangedEventArgs e)
     {
-        if (!e.Kinds.HasFlag(NodeChangeKinds.Detached))
-            return;
-
-        // The location was deleted or moved; resolve its path again, which shows a 404 unless something new is there
-        var detachedNode = (Node)sender!;
-        Post(() =>
+        var node = (Node)sender!;
+        if (e.Kinds.HasFlag(NodeChangeKinds.Detached))
         {
-            if (LocationNode == detachedNode && LocationPath is { } path)
+            // The location was deleted or moved; resolve its path again, which shows a 404 unless something new is there
+            Post(() =>
             {
-                _logger.LogDebug("The location {NodePath} was detached, resolving it again", path);
-                _ = ShowAsync(path);
-            }
-        });
+                if (LocationNode == node && LocationPath is { } path)
+                {
+                    _logger.LogDebug("The location {NodePath} was detached, resolving it again", path);
+                    _ = ShowAsync(path);
+                }
+            });
+        }
+        else if (e.Kinds.HasFlag(NodeChangeKinds.Path))
+        {
+            Post(() =>
+            {
+                if (LocationNode == node && LocationPath is { } oldPath && oldPath != node.Path)
+                    FollowRenamedLocation(oldPath, node.Path);
+            });
+        }
+    }
+
+    /// <summary>
+    /// Moves the location and the history entries below the renamed node to their new paths.
+    /// </summary>
+    private void FollowRenamedLocation(NodePath oldPath, NodePath newPath)
+    {
+        // A rename keeps the depth, so the renamed node is where the paths first differ: the location itself or one of its ancestors
+        var renamedDepth = 0;
+        while (renamedDepth < oldPath.Segments.Length && renamedDepth < newPath.Segments.Length && oldPath.Segments[renamedDepth] == newPath.Segments[renamedDepth])
+            renamedDepth++;
+        var oldRenamedPath = oldPath.Truncate(Math.Min(renamedDepth + 1, oldPath.Segments.Length));
+        var newRenamedPath = newPath.Truncate(Math.Min(renamedDepth + 1, newPath.Segments.Length));
+
+        _logger.LogDebug("The location {OldNodePath} was renamed to {NodePath}", oldPath, newPath);
+        LocationPath = newPath;
+        RebaseHistory(_backHistory, oldRenamedPath, newRenamedPath);
+        RebaseHistory(_forwardHistory, oldRenamedPath, newRenamedPath);
+        LocationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static void RebaseHistory(Stack<NodePath> history, NodePath oldAncestor, NodePath newAncestor)
+    {
+        // Enumerating a stack starts at the top, so push the reversed entries back in their old order
+        var entries = history.Reverse().Select(path => path.Rebase(oldAncestor, newAncestor)).ToList();
+        history.Clear();
+        foreach (var entry in entries)
+            history.Push(entry);
     }
 
     private void Post(Action action)

@@ -137,7 +137,71 @@ public class NodeStoreTests
         Assert.Equal(NodeErrorKind.AccessDenied, node.ChildrenError!.Kind);
     }
 
-    private static async Task WaitUntil(Func<bool> condition)
+    [Fact]
+    public async Task RenameChild_RekeysSubtreeInPlace()
+    {
+        var provider = new InMemoryNodeProvider("a/", "a/b/", "a/b/c.txt");
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
+        var file = (await store.ResolveAsync(NodePath.Parse("mem:///a/b/c.txt"))).Node!;
+        var folder = file.Parent!;
+        var changeKinds = new List<NodeChangeKinds>();
+        file.Changed += (_, e) => changeKinds.Add(e.Kinds);
+
+        var isRenamed = store.RenameChild(folder.Parent!, "b", "x");
+
+        Assert.True(isRenamed);
+        Assert.Equal(NodePath.Parse("mem:///a/x"), folder.Path);
+        Assert.Equal(NodePath.Parse("mem:///a/x/c.txt"), file.Path);
+        Assert.Same(file, store.TryGetNode(NodePath.Parse("mem:///a/x/c.txt")));
+        Assert.Null(store.TryGetNode(NodePath.Parse("mem:///a/b/c.txt")));
+        Assert.False(file.IsDetached);
+        Assert.Equal([NodeChangeKinds.Path], changeKinds);
+    }
+
+    [Fact]
+    public async Task RenameChild_KeepsObservedNodesObservedAndDiscovered()
+    {
+        var provider = new InMemoryNodeProvider("a/", "a/b/", "a/b/c.txt");
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance, TimeSpan.FromMilliseconds(1));
+        var folder = (await store.ResolveAsync(NodePath.Parse("mem:///a/b"))).Node!;
+        using var lease = store.AcquireViewState(this, folder, NodeViewState.Visited);
+        await WaitUntil(() => folder.ChildrenState == NodeChildrenState.Discovered && !folder.IsDiscoveringChildren);
+        var file = Assert.Single(folder.Children);
+
+        provider.Entries.ExceptWith(["a/b/", "a/b/c.txt"]);
+        provider.Entries.UnionWith(["a/x/", "a/x/c.txt"]);
+        store.RenameChild(folder.Parent!, "b", "x");
+        await WaitUntil(() => provider.ChildrenDiscoveryCount >= 2 && !folder.IsDiscoveringChildren);
+
+        Assert.Contains(folder, provider.ObservedNodes);
+        Assert.Equal(NodeChildrenState.Discovered, folder.ChildrenState);
+        Assert.Same(file, Assert.Single(folder.Children));
+    }
+
+    [Fact]
+    public async Task RenameChild_DetachesReplacedChild()
+    {
+        var provider = new InMemoryNodeProvider("a/", "a/old.txt", "a/new.txt");
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
+        var renamed = (await store.ResolveAsync(NodePath.Parse("mem:///a/old.txt"))).Node!;
+        var replaced = (await store.ResolveAsync(NodePath.Parse("mem:///a/new.txt"))).Node!;
+
+        store.RenameChild(renamed.Parent!, "old.txt", "new.txt");
+
+        Assert.True(replaced.IsDetached);
+        Assert.Same(renamed, store.TryGetNode(NodePath.Parse("mem:///a/new.txt")));
+    }
+
+    [Fact]
+    public async Task RenameChild_IgnoresUnknownChildren()
+    {
+        var store = new NodeStore(new InMemoryNodeProvider("a/"), NullLogger<NodeStore>.Instance);
+        var folder = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
+
+        Assert.False(store.RenameChild(folder, "unknown.txt", "x.txt"));
+    }
+
+    internal static async Task WaitUntil(Func<bool> condition)
     {
         var timeout = DateTime.UtcNow.AddSeconds(5);
         while (!condition())

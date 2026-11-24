@@ -44,4 +44,17 @@ public interface INodeStore
     /// Rediscovers them shortly if a visitor needs them, otherwise on the next visit.
     /// </summary>
     void InvalidateChildren(Node node);
+
+    /// <summary>
+    /// Re-keys the known child of <paramref name="parent"/> at <paramref name="oldSegment"/> to <paramref name="newSegment"/>, together with its known subtree.
+    /// Called by owners that learn about renames, eg. from a file system watcher.
+    /// </summary>
+    /// <remarks>
+    /// Node instances, view states and observation survive, so visitors stay where they are.
+    /// Every re-keyed node raises <see cref="NodeChangeKinds.Path"/>.
+    /// A known child at <paramref name="newSegment"/> is detached first, as the renamed one replaces it.
+    /// Updates no attributes; invalidate the children of <paramref name="parent"/> afterwards to pick up the renamed child's new data.
+    /// </remarks>
+    /// <returns>Whether a known child was re-keyed. <c>false</c> if no child at <paramref name="oldSegment"/> is known, eg. as the parent was never listed.</returns>
+    bool RenameChild(Node parent, string oldSegment, string newSegment);
 }

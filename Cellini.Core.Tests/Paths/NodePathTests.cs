@@ -79,6 +79,16 @@ public class NodePathTests
     }
 
     [Fact]
+    public void Rebase_ReplacesAncestorOnly()
+    {
+        var path = NodePath.Parse("vfs:///C:/dir/sub/a.txt");
+
+        Assert.Equal(NodePath.Parse("vfs:///C:/renamed/sub/a.txt"), path.Rebase(NodePath.Parse("vfs:///C:/dir"), NodePath.Parse("vfs:///C:/renamed")));
+        Assert.Equal(NodePath.Parse("vfs:///C:/b.txt"), path.Rebase(path, NodePath.Parse("vfs:///C:/b.txt")));
+        Assert.Same(path, path.Rebase(NodePath.Parse("vfs:///C:/other"), NodePath.Parse("vfs:///C:/renamed")));
+    }
+
+    [Fact]
     public void Equality_IgnoresSchemeCase()
     {
         Assert.Equal(NodePath.Parse("VFS:///a"), NodePath.Parse("vfs:///a"));

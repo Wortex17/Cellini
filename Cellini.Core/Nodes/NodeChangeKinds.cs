@@ -10,4 +10,6 @@ public enum NodeChangeKinds
     DiscoveryState = 1 << 2,
     /// <summary>The node was removed from the store, see <see cref="Node.IsDetached"/>.</summary>
     Detached = 1 << 3,
+    /// <summary><see cref="Node.Path"/> changed, as the node or one of its ancestors was renamed.</summary>
+    Path = 1 << 4,
 }

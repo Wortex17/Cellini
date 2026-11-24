@@ -19,8 +19,14 @@ public sealed class Node
     /// <remarks>Not stable: the same thing gets a new id after eviction or restart. Use <see cref="Path"/> to persist locations.</remarks>
     public Guid Id { get; } = Guid.NewGuid();
 
-    /// <returns>The canonical path, the stable address of this node</returns>
-    public NodePath Path { get; }
+    /// <summary>
+    /// The canonical path, the stable address of this node.
+    /// </summary>
+    /// <remarks>
+    /// Changes when the node or one of its ancestors is renamed, see <see cref="INodeStore.RenameChild"/>.
+    /// The instance stays the same then; <see cref="Changed"/> reports <see cref="NodeChangeKinds.Path"/>.
+    /// </remarks>
+    public NodePath Path { get; internal set; }
 
     /// <returns>The parent node, <c>null</c> for the store root</returns>
     public Node? Parent { get; }
