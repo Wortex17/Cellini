@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cellini.GUILib.Widgets.FolderContent"
              xmlns:widgets="using:Cellini.AvaloniaUI.Widgets"
+             xmlns:controls="using:Cellini.AvaloniaUI.Controls"
              x:Class="Cellini.AvaloniaUI.Widgets.FolderContentWidget"
              x:DataType="vm:FolderContentViewModel">
     <UserControl.Styles>
@@ -39,8 +40,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:FolderItemViewModel">
                         <StackPanel Width="96" Spacing="4" Opacity="{Binding Opacity}">
-                            <PathIcon Width="48" Height="48" Data="{StaticResource FolderIconGeometry}" Foreground="{StaticResource FolderIconBrush}" IsVisible="{Binding IsContainer}" />
-                            <PathIcon Width="48" Height="48" Data="{StaticResource FileIconGeometry}" Foreground="{StaticResource FileIconBrush}" IsVisible="{Binding !IsContainer}" />
+                            <controls:NodeIcon Width="48" Height="48" IsContainer="{Binding IsContainer}" IsHidden="{Binding IsHidden}" IsLink="{Binding IsLink}" />
                             <TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" />
                         </StackPanel>
                     </DataTemplate>

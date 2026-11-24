@@ -23,6 +23,11 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
 
     public bool IsHidden => Node.Attributes.IsHidden;
 
+    /// <summary>
+    /// Whether the item is a link to another location, eg. a symbolic link or a junction
+    /// </summary>
+    public bool IsLink => Node.Attributes.IsLink;
+
     /// <returns>Hidden items are shown, but faded</returns>
     public double Opacity => IsHidden ? 0.55 : 1.0;
 

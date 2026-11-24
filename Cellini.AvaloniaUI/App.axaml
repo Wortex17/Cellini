@@ -94,6 +94,14 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
+        <!-- Badges of NodeIcon: plain glyphs without tile or outline; links in the accent colour, hidden items in the text colour -->
+        <Style Selector="materialIcons|MaterialIcon.node-icon-badge.link">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundAccentBrush}" />
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.node-icon-badge.hidden">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+
         <!-- Segmented switch: radio buttons drawn as adjacent icon buttons inside a Border.segmented, the checked one highlighted -->
         <Style Selector="Border.segmented">
             <Setter Property="BorderThickness" Value="1" />

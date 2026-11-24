@@ -15,6 +15,7 @@ Reusable as they are, or as base for specialised widgets. Prefer extending these
 |---|---|---|---|
 | Data grid | `Widgets.DataGrids.DataGridViewModel<TRow>` (abstract), `DataGridColumnViewModel<TRow>` | `Controls.DataGridWidget` (subclass of Avalonia's `DataGrid`) | Rows in columns; resizing, showing and hiding columns, sorting by header click (`IsSortingByHeaderEnabled`). Keeps widths, visibility and sort order in user preferences, resets when they are cleared. |
 | Choice menu | `Widgets.ChoiceMenu.ChoiceMenuViewModel`, `ChoiceMenuOptionViewModel` | `Widgets.ChoiceMenuButton` | Soft icon button showing the selected option's icon; opens a menu of all options, the selected one checked. |
+| Node icon | (properties, no view model) | `Controls.NodeIcon` | Folder or file glyph with plain badges side by side in the lower right corner: hidden (crossed-out eye outline), then link (arrow) in the corner. Fits any size. Badge size: `BadgeMaxRelativeSize` of the icon width (default 25%), within `BadgeMinSize`/`BadgeMaxSize` (7.5 to 24px) and at least `BadgeMinRelativeSize`; the absolute minimum wins on small icons. Sizes refer to the drawn glyph. |
 | Error page | `Widgets.FolderContent.ErrorPageViewModel` | `Widgets.ErrorPageWidget` | Web browser style error page (404, 403, …) with Retry and Go up. Currently tied to `IFacetBrowser`. |
 
 ### Data grid
@@ -36,8 +37,8 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | Whole browser | `Widgets.FacetBrowserWidgetViewModel` | `Widgets.FacetBrowserWidget` | the panes below |
 | Address bar | `Widgets.AddressBar.AddressBarViewModel` | `Widgets.AddressBarWidget` | soft buttons |
 | Folder tree | `Widgets.FolderTree.FolderTreeViewModel` | `Widgets.FolderTreeWidget` | Avalonia `TreeView` |
-| Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` (icons), error page |
-| Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid |
+| Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` with node icons (icons), error page |
+| Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid, node icon |
 | Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons |
 
 ## Non-visual building blocks
@@ -59,6 +60,7 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 |---|---|
 | `Button.soft` | Chrome-less icon buttons (FinPress density: `Padding="8,3"`, 14px icons). Disabled ones only fade their icon, no hover. |
 | `Border.segmented` with `RadioButton.segment` | Segmented switch, all options side by side. Currently unused. |
+| `MaterialIcon.node-icon-badge` (`.link`, `.hidden`) | Badges of `NodeIcon`: plain glyphs without tile or outline, links in the accent colour, hidden in the text colour. |
 | `DataGrid.widget-grid` | Set by `DataGridWidget`: Explorer-like density (22px rows, 26px header), no grid lines, no cell outline, chevron sort indicator. |
 | `TextBlock.cell`, `TextBlock.secondary` | Text cells of widget grids, and toned-down detail cells. |
 | Resources | `FolderIconGeometry`, `FileIconGeometry`, `FolderIconBrush`, `FileIconBrush`; dark theme overrides of the background and input fields. |

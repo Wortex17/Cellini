@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
-using Avalonia.Data.Converters;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Cellini.AvaloniaUI.Controls;
 using Cellini.GUILib.Widgets.DataGrids;
 using Cellini.GUILib.Widgets.FolderContent;
@@ -12,7 +10,7 @@ namespace Cellini.AvaloniaUI.Widgets;
 
 /// <summary>
 /// The details view of a folder, ie. a <see cref="DataGridWidget"/> of a <see cref="FolderContentGridViewModel"/>.
-/// Adds the folder or file icon to the name column, tones down the other columns and fades hidden items.
+/// Adds the node icon (folder or file, with hidden and link badges) to the name column, tones down the other columns and fades hidden items.
 /// </summary>
 public sealed class FolderContentDataGrid : DataGridWidget
 {
@@ -38,23 +36,12 @@ public sealed class FolderContentDataGrid : DataGridWidget
 
     private Control CreateNameCellContent(DataGridColumnViewModel column)
     {
-        var folderIcon = CreateIcon("FolderIconGeometry", "FolderIconBrush");
-        folderIcon.Bind(IsVisibleProperty, new Binding(nameof(FolderItemViewModel.IsContainer)));
-        var fileIcon = CreateIcon("FileIconGeometry", "FileIconBrush");
-        fileIcon.Bind(IsVisibleProperty, new Binding(nameof(FolderItemViewModel.IsContainer)) { Converter = BoolConverters.Not });
-
-        var icons = new Panel { Width = 16, Height = 16, Margin = new Thickness(8, 0, 0, 0), Children = { folderIcon, fileIcon } };
-        DockPanel.SetDock(icons, Dock.Left);
+        var icon = new NodeIcon { Width = 16, Height = 16, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        icon.Bind(NodeIcon.IsContainerProperty, new Binding(nameof(FolderItemViewModel.IsContainer)));
+        icon.Bind(NodeIcon.IsHiddenProperty, new Binding(nameof(FolderItemViewModel.IsHidden)));
+        icon.Bind(NodeIcon.IsLinkProperty, new Binding(nameof(FolderItemViewModel.IsLink)));
+        DockPanel.SetDock(icon, Dock.Left);
         var text = base.CreateCellContent(column);
-        return new DockPanel { Children = { icons, text } };
+        return new DockPanel { Children = { icon, text } };
     }
-
-    private PathIcon CreateIcon(string geometryKey, string brushKey) => new()
-    {
-        Width = 16,
-        Height = 16,
-        VerticalAlignment = VerticalAlignment.Center,
-        Data = this.FindResource(geometryKey) as Geometry,
-        Foreground = this.FindResource(brushKey) as IBrush,
-    };
 }
