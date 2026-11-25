@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runtime: client independent composition of the Core objects, shared by every client, the perf checks and tests. References no UI framework. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Cellini.Core\Cellini.Core.csproj" />
+  </ItemGroup>
+
+</Project>

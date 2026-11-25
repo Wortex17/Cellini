@@ -73,6 +73,23 @@ public class NodeStoreTests
     }
 
     [Fact]
+    public async Task Dispose_StopsObservingAndIgnoresLaterLeases()
+    {
+        var provider = new InMemoryNodeProvider("a/", "b/");
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
+        var first = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
+        var second = (await store.ResolveAsync(NodePath.Parse("mem:///b"))).Node!;
+        var lease = store.AcquireViewState(this, first, NodeViewState.Visited);
+
+        store.Dispose();
+        var laterLease = store.AcquireViewState(this, second, NodeViewState.Visited);
+
+        Assert.Empty(provider.ObservedNodes);
+        lease.Dispose();
+        laterLease.Dispose();
+    }
+
+    [Fact]
     public async Task InvalidateChildren_KeepsInstancesAndDetachesRemoved()
     {
         var provider = new InMemoryNodeProvider("a/", "a/keep.txt", "a/gone.txt");

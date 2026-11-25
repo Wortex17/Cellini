@@ -1,22 +1,18 @@
 using System.ComponentModel;
-using System.IO.Abstractions;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Cellini.AvaloniaUI.Windowing;
-using Cellini.Core.Actions;
-using Cellini.Core.Desktop;
 using Cellini.Core.Development;
 using Cellini.Core.Logging;
-using Cellini.Core.Store;
-using Cellini.Core.VFS;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Users;
 using Cellini.GUILib.Windowing;
+using Cellini.RT;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -96,18 +92,15 @@ public partial class App : Application
         StartupLog.LogOptionErrors(_logger, developmentErrors);
         if (developmentOptions.MinimumDiscoveryTime is { } minimumDiscoveryTime)
             _logger.LogWarning("Every discovery takes at least {MinimumDiscoveryTime}, as asked by {OptionName}", minimumDiscoveryTime.ToString(), DevelopmentOptions.MinimumDiscoveryTimeOption);
-        // One VFS for the whole app, so every component shares its listings and watchers
-        var virtualFileSystem = new VirtualFileSystem(new FileSystem(), _loggerFactory.CreateLogger<VirtualFileSystem>());
-        var rootProvider = developmentOptions.WrapRootProvider(new VFSNodeProvider(virtualFileSystem, _loggerFactory.CreateLogger<VFSNodeProvider>()), _loggerFactory);
-        var store = new NodeStore(rootProvider, _loggerFactory.CreateLogger<NodeStore>());
-        var actionResolver = NodeActionResolvers.CreateDefault(_loggerFactory, DesktopShells.CreateForCurrentPlatform(_loggerFactory));
-        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, store, actionResolver, _loggerFactory);
+        // One for the whole app, so every window shares the VFS, the store and their watchers
+        var coreServices = new CoreServices(new CoreServicesOptions { Development = developmentOptions }, _loggerFactory);
+        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, coreServices.Store, coreServices.ActionResolver, _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
         desktop.Exit += (_, e) =>
         {
             _logger.LogInformation("The desktop lifetime exits with code {ExitCode}", e.ApplicationExitCode);
             appearance.Dispose();
-            virtualFileSystem.Dispose();
+            coreServices.Dispose();
         };
         if (!host.TryOpenStartSession(session, launchOptions, out var startError))
         {

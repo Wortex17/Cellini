@@ -47,7 +47,7 @@ Timings only compare on the same machine, so each machine has its own baseline r
 
 | Project | Purpose |
 |---|---|
-| `Cellini.Testkit` | Client independent: the synthetic tree (`Synthetic.SyntheticNodeProvider`, `SyntheticFolder`), the scenarios (`Perf.PerfScenarios`), the runner and the records. References `Cellini.Core` and `Cellini.GUILib` only. |
+| `Cellini.Testkit` | Client independent: the synthetic tree (`Synthetic.SyntheticNodeProvider`, `SyntheticFolder`), the scenarios (`Perf.PerfScenarios`), the runner and the records. The runner creates a `Cellini.RT.CoreServices` per scenario run over the synthetic tree, without a desktop shell, and hands it to the client. References `Cellini.Core`, `Cellini.GUILib` and `Cellini.RT` only. |
 | `Cellini.AvaloniaPerfCheck` | Runs the scenarios on Avalonia: implements `IPerfClient` with a `MainWindow` per scenario run, preferences in memory. |
 
 A later client, eg. the web GUI, gets its own perf check project implementing `IPerfClient` and reuses the scenarios.

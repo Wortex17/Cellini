@@ -10,8 +10,9 @@ namespace Cellini.Core.VFS;
 /// </summary>
 /// <remarks>
 /// Does no IO of its own. Listings and watchers are shared with other users of the same <see cref="IVirtualFileSystem"/>.
+/// Disposing ends the remaining watch subscriptions, but not the VFS, which belongs to whoever created it.
 /// </remarks>
-public sealed class VFSNodeProvider : INodeRootProvider
+public sealed class VFSNodeProvider : INodeRootProvider, IDisposable
 {
     public VFSNodeProvider(IVirtualFileSystem fileSystem, ILogger<VFSNodeProvider> logger)
     {
@@ -44,6 +45,14 @@ public sealed class VFSNodeProvider : INodeRootProvider
 
     public void StartObservingNode(Node node, INodeStore store)
     {
+        lock (_lock)
+        {
+            if (_isDisposed)
+            {
+                _logger.LogTrace("Not watching {NodePath}, as the provider is disposed", node.Path);
+                return;
+            }
+        }
         var subscription = _fileSystem.Watch(node.Path, change =>
         {
             // Re-key renamed children in place, so their instances and the visitors on them survive
@@ -57,6 +66,11 @@ public sealed class VFSNodeProvider : INodeRootProvider
 
         lock (_lock)
         {
+            if (_isDisposed)
+            {
+                subscription.Dispose();
+                return;
+            }
             if (_subscriptionsByNode.Remove(node, out var previousSubscription))
                 previousSubscription.Dispose();
             _subscriptionsByNode.Add(node, subscription);
@@ -70,6 +84,22 @@ public sealed class VFSNodeProvider : INodeRootProvider
             if (_subscriptionsByNode.Remove(node, out var subscription))
                 subscription.Dispose();
         }
+    }
+
+    public void Dispose()
+    {
+        List<IDisposable> subscriptions;
+        lock (_lock)
+        {
+            if (_isDisposed)
+                return;
+            _isDisposed = true;
+            subscriptions = [.. _subscriptionsByNode.Values];
+            _subscriptionsByNode.Clear();
+        }
+        foreach (var subscription in subscriptions)
+            subscription.Dispose();
+        _logger.LogDebug("Disposed the VFS node provider, ending {SubscriptionCount} watch subscriptions", subscriptions.Count);
     }
 
     private static NodeDescriptor Describe(VFSEntry entry)
@@ -119,4 +149,5 @@ public sealed class VFSNodeProvider : INodeRootProvider
     private readonly ILogger<VFSNodeProvider> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<Node, IDisposable> _subscriptionsByNode = [];
+    private bool _isDisposed;
 }

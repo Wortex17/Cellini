@@ -4,7 +4,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Store;
 
-public sealed class NodeStore : INodeStore
+/// <remarks>
+/// Owned by whoever creates it, which disposes it before the providers.
+/// Disposing stops observing every node and cancels running discovery; leases taken afterwards do nothing.
+/// </remarks>
+public sealed class NodeStore : INodeStore, IDisposable
 {
     public string Scheme { get; }
 
@@ -48,7 +52,7 @@ public sealed class NodeStore : INodeStore
     {
         lock (_lock)
         {
-            if (node.IsDetached)
+            if (node.IsDetached || _isDisposed)
                 return _detachedLease;
 
             node.ViewStates.Add((visitor, state));
@@ -70,7 +74,7 @@ public sealed class NodeStore : INodeStore
         lock (_lock)
         {
             // Unobserved nodes get rediscovered on their next demand anyway
-            if (!node.IsDetached && node.ChildrenDemandCount > 0)
+            if (!node.IsDetached && !_isDisposed && node.ChildrenDemandCount > 0)
             {
                 _logger.LogTrace("Invalidated the children of {NodePath}", node.Path);
                 RequestChildrenDiscovery(node, isDelayed: true);
@@ -86,7 +90,7 @@ public sealed class NodeStore : INodeStore
         var changes = new NodeChangeCollector();
         lock (_lock)
         {
-            if (parent.IsDetached || !parent.KnownChildrenBySegment.TryGetValue(oldSegment, out var child))
+            if (parent.IsDetached || _isDisposed || !parent.KnownChildrenBySegment.TryGetValue(oldSegment, out var child))
             {
                 _logger.LogTrace("Not re-keying '{OldSegment}' in {NodePath}, as it is not known", oldSegment, parent.Path);
                 return false;
@@ -104,6 +108,46 @@ public sealed class NodeStore : INodeStore
         }
         changes.Raise();
         return true;
+    }
+
+    /// <summary>
+    /// Stops observing every observed node and cancels running discoveries. Nodes stay readable, but nothing is discovered or observed anymore.
+    /// </summary>
+    /// <remarks>Dispose before the providers, so they are told to stop observing while they still can.</remarks>
+    public void Dispose()
+    {
+        var cancellations = new List<CancellationTokenSource>();
+        var observedNodeCount = 0;
+        lock (_lock)
+        {
+            if (_isDisposed)
+                return;
+            _isDisposed = true;
+            foreach (var node in _nodesById.Values)
+            {
+                if (node.ChildrenDemandCount > 0)
+                {
+                    node.Owner.StopObservingNode(node);
+                    observedNodeCount++;
+                }
+                if (node.ChildrenDiscoveryCancellation is { } cancellation)
+                    cancellations.Add(cancellation);
+            }
+        }
+        // Cancel outside the lock, as cancellation runs callbacks synchronously
+        foreach (var cancellation in cancellations)
+        {
+            try
+            {
+                cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The discovery finished meanwhile
+            }
+        }
+        _logger.LogDebug("Disposed the node store for {Scheme}: stopped observing {ObservedNodeCount} nodes, cancelled {DiscoveryCount} discoveries",
+            Scheme, observedNodeCount, cancellations.Count);
     }
 
     private async Task<NodeResolveResult> ResolveInternalAsync(NodePath path, CancellationToken cancellationToken)
@@ -163,7 +207,8 @@ public sealed class NodeStore : INodeStore
         lock (_lock)
         {
             node.ViewStates.Remove((visitor, state));
-            if (removesChildrenDemand && --node.ChildrenDemandCount == 0 && !node.IsDetached)
+            // A disposed store stopped observing already
+            if (removesChildrenDemand && --node.ChildrenDemandCount == 0 && !node.IsDetached && !_isDisposed)
             {
                 _logger.LogTrace("Stopped observing {NodePath}", node.Path);
                 node.Owner.StopObservingNode(node);
@@ -184,7 +229,7 @@ public sealed class NodeStore : INodeStore
     /// <remarks>Must be called under the lock.</remarks>
     private void RequestChildrenDiscovery(Node node, bool isDelayed)
     {
-        if (node.IsDetached)
+        if (node.IsDetached || _isDisposed)
             return;
 
         // A discovery is pending or running; run once more afterwards to pick up the latest state
@@ -222,7 +267,7 @@ public sealed class NodeStore : INodeStore
             var descriptors = await Task.Run(() => node.Owner.DiscoverChildrenAsync(node, cancellationToken).AsTask(), cancellationToken);
             lock (_lock)
             {
-                if (!cancellationToken.IsCancellationRequested && !node.IsDetached)
+                if (!cancellationToken.IsCancellationRequested && !node.IsDetached && !_isDisposed)
                 {
                     MergeChildren(node, descriptors, changes);
                     _logger.LogDebug("Discovered {ChildCount} children of {NodePath}", node.Children.Count, node.Path);
@@ -440,6 +485,7 @@ public sealed class NodeStore : INodeStore
     private readonly TimeSpan _invalidationDelay;
     private readonly Dictionary<Guid, Node> _nodesById = [];
     private readonly Dictionary<NodePath, Node> _nodesByPath = [];
+    private bool _isDisposed;
 
     private static readonly DetachedLease _detachedLease = new();
 }

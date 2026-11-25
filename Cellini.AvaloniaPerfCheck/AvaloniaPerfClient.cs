@@ -5,12 +5,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cellini.AvaloniaUI;
 using Cellini.AvaloniaUI.Threading;
-using Cellini.Core.Actions;
-using Cellini.Core.Store;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets;
+using Cellini.RT;
 using Cellini.Testkit.Perf;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -26,9 +25,9 @@ internal sealed class AvaloniaPerfClientFactory(bool isHeadless) : IPerfClientFa
 
     public IUIDispatcher Dispatcher { get; } = new AvaloniaUIDispatcher();
 
-    public async Task<IPerfClient> CreateAsync(INodeStore store)
+    public async Task<IPerfClient> CreateAsync(CoreServices coreServices)
     {
-        var client = new AvaloniaPerfClient(store, Dispatcher, isHeadless);
+        var client = new AvaloniaPerfClient(coreServices, Dispatcher, isHeadless);
         await client.ShowAsync();
         return client;
     }
@@ -41,14 +40,13 @@ internal sealed class AvaloniaPerfClient : IPerfClient
 {
     public FacetBrowserWidgetViewModel Browser { get; }
 
-    public AvaloniaPerfClient(INodeStore store, IUIDispatcher dispatcher, bool isHeadless)
+    public AvaloniaPerfClient(CoreServices coreServices, IUIDispatcher dispatcher, bool isHeadless)
     {
         _isHeadless = isHeadless;
         // Preferences stay in memory, so the user's own files are neither read nor changed
         _preferences = new UserPreferences();
         _appearance = new AppearanceSettings(_preferences);
-        // Browsing actions only, so no check opens files or Explorer windows
-        Browser = new FacetBrowserWidgetViewModel(store, dispatcher, _preferences, _appearance, NodeActionResolvers.CreateDefault(NullLoggerFactory.Instance, null), NullLoggerFactory.Instance);
+        Browser = new FacetBrowserWidgetViewModel(coreServices.Store, dispatcher, _preferences, _appearance, coreServices.ActionResolver, NullLoggerFactory.Instance);
         _window = new MainWindow
         {
             DataContext = Browser,

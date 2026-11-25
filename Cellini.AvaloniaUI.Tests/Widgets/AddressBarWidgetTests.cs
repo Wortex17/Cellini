@@ -1,14 +1,13 @@
-using System.IO.Abstractions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Cellini.AvaloniaUI.Threading;
 using Cellini.AvaloniaUI.Widgets;
 using Cellini.Core.Browsing;
 using Cellini.Core.Paths;
-using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets.AddressBar;
+using Cellini.RT;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.AvaloniaUI.Tests.Widgets;
@@ -30,7 +29,8 @@ public sealed class AddressBarWidgetTests : IDisposable
     [Fact]
     public Task BackHistoryMenu_ClickGoesBackAndMiddleClickOpensNewWindow() => Headless.Run(async () =>
     {
-        var store = new NodeStore(new VFSNodeProvider(new VirtualFileSystem(new FileSystem(), NullLogger<VirtualFileSystem>.Instance), NullLogger<VFSNodeProvider>.Instance), NullLogger<NodeStore>.Instance);
+        using var coreServices = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
+        var store = coreServices.Store;
         using var browser = new FacetBrowser(store, NullLogger<FacetBrowser>.Instance);
         var commands = new RecordingCommands();
         using var viewModel = new AddressBarViewModel(browser, store, new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);

@@ -1,4 +1,3 @@
-using System.IO.Abstractions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -8,11 +7,11 @@ using Cellini.AvaloniaUI.Widgets;
 using Cellini.Core.Actions;
 using Cellini.Core.Browsing;
 using Cellini.Core.Desktop;
-using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Widgets.FolderContent;
 using Cellini.GUILib.Widgets.NodeActions;
+using Cellini.RT;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.AvaloniaUI.Tests.Widgets;
@@ -27,9 +26,9 @@ public sealed class FolderContentWidgetTests : IDisposable
         _folder = Directory.CreateTempSubdirectory("cellini-tests-");
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "alpha"));
         File.WriteAllText(Path.Combine(_folder.FullName, "beta.txt"), "");
-        _browser = new FacetBrowser(new NodeStore(new VFSNodeProvider(new VirtualFileSystem(new FileSystem(), NullLogger<VirtualFileSystem>.Instance), NullLogger<VFSNodeProvider>.Instance),
-            NullLogger<NodeStore>.Instance), NullLogger<FacetBrowser>.Instance);
-        var resolver = NodeActionResolvers.CreateDefault(NullLoggerFactory.Instance, _shell);
+        _coreServices = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => _shell }, NullLoggerFactory.Instance);
+        _browser = new FacetBrowser(_coreServices.Store, NullLogger<FacetBrowser>.Instance);
+        var resolver = _coreServices.ActionResolver;
         var context = new NodeActionContext(_browser, null);
         var runner = new NodeActionRunner(null, NullLogger<NodeActionRunner>.Instance);
         _selectionActions = new NodeActionsViewModel(resolver, context, runner, new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
@@ -42,6 +41,7 @@ public sealed class FolderContentWidgetTests : IDisposable
         _selectionActions.Dispose();
         _locationActions.Dispose();
         _browser.Dispose();
+        _coreServices.Dispose();
         _folder.Delete(recursive: true);
     }
 
@@ -167,6 +167,7 @@ public sealed class FolderContentWidgetTests : IDisposable
 
     private readonly DirectoryInfo _folder;
     private readonly RecordingDesktopShell _shell = new();
+    private readonly CoreServices _coreServices;
     private readonly FacetBrowser _browser;
     private readonly NodeActionsViewModel _selectionActions;
     private readonly NodeActionsViewModel _locationActions;

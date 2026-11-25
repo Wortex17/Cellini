@@ -17,6 +17,9 @@ public sealed record DevelopmentOptions(MinimumDiscoveryTime? MinimumDiscoveryTi
 
     public const string MinimumDiscoveryTimeOption = "--dev-min-discovery-time";
 
+    /// <returns>Options that change nothing</returns>
+    public static DevelopmentOptions None { get; } = new(MinimumDiscoveryTime: null);
+
     /// <summary>
     /// Reads the options from <paramref name="args"/>. Arguments it does not know are skipped, as they belong to the client.
     /// </summary>

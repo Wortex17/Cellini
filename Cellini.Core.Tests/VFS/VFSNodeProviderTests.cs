@@ -47,6 +47,23 @@ public class VFSNodeProviderTests
     }
 
     [Fact]
+    public async Task Dispose_EndsWatchesOfObservedFolders()
+    {
+        var fileSystem = new TestFileSystem();
+        fileSystem.Mock.AddFile(TestFileSystem.NativePath("a/keep.txt"), new MockFileData(""));
+        using var vfs = new VirtualFileSystem(fileSystem, NullLogger<VirtualFileSystem>.Instance);
+        var provider = new VFSNodeProvider(vfs, NullLogger<VFSNodeProvider>.Instance);
+        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
+        var node = (await store.ResolveAsync(FolderPath("a"))).Node!;
+        using var lease = store.AcquireViewState(this, node, NodeViewState.Visited);
+        await WaitUntil(() => node.ChildrenState == NodeChildrenState.Discovered);
+
+        provider.Dispose();
+
+        Assert.True(Assert.Single(fileSystem.Watchers).IsDisposed);
+    }
+
+    [Fact]
     public async Task VisitedFolder_RekeysRenamedChildrenInPlace()
     {
         var fileSystem = new TestFileSystem();

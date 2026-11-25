@@ -129,7 +129,7 @@ What a user can do with nodes, eg. entering a folder, opening files or a Facet's
 - Actions are resolved for a set of nodes at once, eg. a selection, as some depend on the whole set: files of one application open together, several folders open in new windows instead of being entered.
 - `INodeActionResolver` is the only thing clients talk to. `NodeActionResolver` is a composite of `INodeActionProvider`s, eg. browsing, the desktop shell and later Facet modules, so clients do not know where actions come from.
   A web client would make it one request, eg. `POST /actions`.
-- Providers are registered explicitly (`NodeActionResolvers.CreateDefault`), as extension discovery is not decided yet. A failing provider is logged and left out.
+- Providers are registered explicitly (`NodeActionResolvers.CreateDefault`, called by `CoreServices`), as extension discovery is not decided yet. A failing provider is logged and left out.
 - The resolver caches the last results while the nodes keep their paths and attributes and the context is the same, at most 30 s, as it cannot see eg. a new default application chosen in the system.
 - Several actions of a set may be default actions, each for its part, eg. entering the folder and opening the files of a mixed selection. Enter runs all of them.
 - An action may ask before running on several nodes (`ConfirmationQuestion`). Asking is up to the client, which may run the action on single nodes too.
@@ -156,7 +156,7 @@ IO abstractions        System.IO.Abstractions (IFileSystem), platform specifics 
       node store       nodes, edges, visitors, discovery
 ```
 
-- The app creates one `VirtualFileSystem` and hands it to every component that needs file data.
+- The app creates one `CoreServices`, and with it one `VirtualFileSystem`, and hands the VFS to every component that needs file data.
 - The VFS keeps state only for folders that are being read or watched. Listings of unwatched folders are read anew on every call, as nothing would tell the VFS that they changed.
 - Components that need file data, eg. music, use the VFS directly for now, not the VFS component's nodes. That avoids ordering dependencies between discovery components.
 - The VFS deduplicates work, so a listing needed by both the VFS component and the music component is read once.

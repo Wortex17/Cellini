@@ -1,6 +1,7 @@
 using Cellini.Core.Store;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets;
+using Cellini.RT;
 
 namespace Cellini.Testkit.Perf;
 
@@ -65,9 +66,10 @@ public interface IPerfClientFactory
     IUIDispatcher Dispatcher { get; }
 
     /// <summary>
-    /// Creates and shows a client browsing <paramref name="store"/>
+    /// Creates and shows a client browsing the store of <paramref name="coreServices"/>, with its actions
     /// </summary>
-    Task<IPerfClient> CreateAsync(INodeStore store);
+    /// <remarks>The services are owned by the caller and outlive the client.</remarks>
+    Task<IPerfClient> CreateAsync(CoreServices coreServices);
 }
 
 /// <summary>
