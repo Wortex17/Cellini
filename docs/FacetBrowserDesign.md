@@ -24,6 +24,7 @@ Implemented in `Cellini.Core` as a minimal slice:
 Not implemented yet:
 
 - Facet links and facet nodes, links, labels, eviction.
+- Deriving seen nodes. `NodeViewState` only holds what visitors report, visited and expanded.
 - Discovery components from other modules. Children are always owned by their parent's owner.
 - Discovery state per contributor, scheduling priorities and concurrency limits.
 - UNC paths and the authority part.
@@ -41,7 +42,7 @@ Not implemented yet:
 | Facet node | The target of a facet link. A parallel alternative to its source node, not a child of it. |
 | Junction | A facet node that has nothing of its own and only fans out to further facet nodes or links. |
 | Visitor | Anything that looks at nodes: an interactive browser, a remote controlled one, a CLI. |
-| View state | How a visitor currently uses a node: visited, expanded or seen. |
+| View state | How a node is used: visited or expanded, reported by visitors, or seen, derived by the store from those. |
 | Label | Free-form tag on a node. Several per node. Only used to find nodes. |
 | VFS | The virtual file system layer that the core graph is built on. |
 | Paradigm | A presentation mode of a client, eg. file browser or music browser. Decides which edges to follow and how to show them. |
@@ -77,14 +78,22 @@ The graph never collapses facet nodes into their sources. Showing archive conten
 
 ## Visitors and view states
 
-Browsers are visitors. The store reacts to their view states; browsers only report them.
+Browsers are visitors. They report only the nodes they use: the location they visit and the nodes they expand. The store reacts to that and derives everything else.
 
-| View state | Example | Discovery |
-|---|---|---|
-| Visited | The current location | Self and children |
-| Expanded | An open tree branch | Self and children |
-| Seen | A row in a list, a collapsed tree item, an ancestor of a tracked node | Hints, full discovery deferred |
+| View state | Example | Set by | Discovery |
+|---|---|---|---|
+| Visited | The current location | Visitor | Self and children |
+| Expanded | An open tree branch | Visitor | Self and children |
+| Seen | The children and link targets of visited and expanded nodes, and their ancestors | Store | Hints, full discovery deferred |
 
+```
+root (seen) → … → parent (seen) → location (visited or expanded)
+                                    ├─ child (seen)
+                                    └─ facet link or link target (seen)
+```
+
+- Seen is never reported by visitors. There is no feedback loop from the GUI: which rows a client shows or scrolls to does not reach the store.
+  Clients that need costly data for what is on screen, eg. icons or thumbnails, ask for it when they show it.
 - Ancestors of any tracked node count as seen. This also covers dependencies across owners, eg. being inside an archive keeps the zip file node tracked, as it is an ancestor of the archive's nodes.
 - Tree views may expand many nodes at once. Every expanded node needs a listing and a watcher.
 

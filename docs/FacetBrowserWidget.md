@@ -178,6 +178,5 @@ GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), key-
 - Drag and drop, renaming and other file operations; copying paths and a properties entry in the context menus.
 - Hiding columns from the UI, reordering columns, sorting per folder.
 - Overflowing breadcrumbs for deep paths are clipped instead of collapsed.
-- Reporting visible rows as `Seen` to the store.
 - System icons; generic folder and file glyphs are used.
 - Other paradigms, eg. a music browser.

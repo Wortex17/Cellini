@@ -52,7 +52,8 @@ public sealed class NodeStore : INodeStore
                 return _detachedLease;
 
             node.ViewStates.Add((visitor, state));
-            var addsChildrenDemand = NeedsChildren(state) && node.Attributes.IsContainer;
+            // Every view state a visitor reports needs the children
+            var addsChildrenDemand = node.Attributes.IsContainer;
             if (addsChildrenDemand && ++node.ChildrenDemandCount == 1)
             {
                 _logger.LogTrace("Started observing {NodePath}", node.Path);
@@ -155,8 +156,6 @@ public sealed class NodeStore : INodeStore
         }
         return NodeResolveResult.Success(node);
     }
-
-    private static bool NeedsChildren(NodeViewState state) => state is NodeViewState.Visited or NodeViewState.Expanded;
 
     private void ReleaseViewState(Node node, object visitor, NodeViewState state, bool removesChildrenDemand)
     {

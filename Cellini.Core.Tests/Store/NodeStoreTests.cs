@@ -73,20 +73,6 @@ public class NodeStoreTests
     }
 
     [Fact]
-    public async Task SeenLease_DoesNotDiscoverChildren()
-    {
-        var provider = new InMemoryNodeProvider("a/");
-        var store = new NodeStore(provider, NullLogger<NodeStore>.Instance);
-        var node = (await store.ResolveAsync(NodePath.Parse("mem:///a"))).Node!;
-
-        using var lease = store.AcquireViewState(this, node, NodeViewState.Seen);
-        await Task.Delay(50);
-
-        Assert.Equal(NodeChildrenState.NotDiscovered, node.ChildrenState);
-        Assert.Empty(provider.ObservedNodes);
-    }
-
-    [Fact]
     public async Task InvalidateChildren_KeepsInstancesAndDetachesRemoved()
     {
         var provider = new InMemoryNodeProvider("a/", "a/keep.txt", "a/gone.txt");
