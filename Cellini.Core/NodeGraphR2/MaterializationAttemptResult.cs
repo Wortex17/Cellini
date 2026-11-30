@@ -1,0 +1,35 @@
+namespace Cellini.Core.NodeGraphR2;
+
+/// <summary>
+/// What a facet provider answers to a materialization attempt. Immutable.
+/// </summary>
+/// <remarks>
+/// Not finding a Facet is no error, see <see cref="None"/>.
+/// A provider that claims its Facet but fails to provide it decides how to report it:
+/// with data and an error, so the fnode is created and carries the error,
+/// or with an error only, so no fnode is created and the error goes into the result of the materialization.
+/// See design/NodeGraph.md, "Materialization errors".
+/// </remarks>
+public sealed record MaterializationAttemptResult
+{
+    /// <returns>No Facet here. Creates nothing, and is no error.</returns>
+    public static MaterializationAttemptResult None { get; } = new(null, null);
+
+    /// <returns>The data of the new fnode, or <c>null</c> if none is created.</returns>
+    public IFacetNodeData? Data { get; }
+
+    /// <returns>Why the Facet could not be fully provided, or <c>null</c>.</returns>
+    public NodeError? Error { get; }
+
+    private MaterializationAttemptResult(IFacetNodeData? data, NodeError? error)
+    {
+        Data = data;
+        Error = error;
+    }
+
+    /// <param name="error">Why the data is incomplete, eg. unreadable tags. The fnode is created and carries it.</param>
+    public static MaterializationAttemptResult Success(IFacetNodeData data, NodeError? error = null) => new(data, error);
+
+    /// <returns>The Facet is claimed but cannot be provided, eg. the file cannot be read. No fnode is created.</returns>
+    public static MaterializationAttemptResult Failure(NodeError error) => new(null, error);
+}

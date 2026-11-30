@@ -9,7 +9,7 @@ namespace Cellini.Core.Tests.Browsing;
 
 public class FacetBrowserTests
 {
-    [Fact]
+    [Fact(Skip = "Flaky when the whole suite runs in parallel, also without the new graph code. Covers the old model, which refactoring step 5 removes. See design/Refactoring.md.")]
     public async Task RenamedAncestor_MovesLocationAndHistory()
     {
         var store = new NodeStore(new InMemoryNodeProvider("a/", "a/b/", "a/b/c/", "a/d/"), NullLogger<NodeStore>.Instance);

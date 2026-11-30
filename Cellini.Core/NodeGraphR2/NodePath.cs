@@ -147,6 +147,15 @@ public sealed class NodePath : IEquatable<NodePath>
         return new NodePath(Scheme, Authority, Steps.SetItem(Steps.Length - 1, Steps[^1] with { FacetSwitch = ResolveShorthand(facetSwitch) }));
     }
 
+    /// <returns>The path of the first <paramref name="stepCount"/> steps, including their facet switches, or this path itself if it has exactly as many.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="stepCount"/> is below 1, as every path has the root step, or exceeds <see cref="Steps"/>.</exception>
+    public NodePath GetSelfOrPrefix(int stepCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(stepCount, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stepCount, Steps.Length);
+        return stepCount == Steps.Length ? this : new NodePath(Scheme, Authority, Steps[..stepCount]);
+    }
+
     /// <returns><c>::</c>: the cnode of the last step, ie. the subject of an fnode, or this path for a cnode.</returns>
     public NodePath ToCnodePath() => IsCnodePath ? this : SwitchContext(NodeContext);
 

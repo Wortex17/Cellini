@@ -1,0 +1,32 @@
+using System.Collections.Immutable;
+
+namespace Cellini.Core.NodeGraphR2;
+
+public sealed class FNode : Node, IFNode
+{
+    public string Facet { get; }
+
+    public ICNode Subject { get; }
+
+    public IFacetNodeData Data => _data;
+
+    public NodeError? Error => _error;
+
+    public IReadOnlyList<ICNode> Children => _children;
+
+    /// <exception cref="ArgumentException">When <paramref name="path"/> addresses no fnode.</exception>
+    internal FNode(NodePath path, CNode subject, IFacetNodeData data, NodeError? error) : base(path)
+    {
+        Facet = path.Facet ?? throw new ArgumentException($"'{path}' addresses a cnode, not an fnode.", nameof(path));
+        Subject = subject;
+        _data = data;
+        _error = error;
+    }
+
+    internal void AddChild(CNode child) => _children = _children.Add(child);
+
+    private volatile IFacetNodeData _data;
+    private volatile NodeError? _error;
+    // Single writer, ie. the update loop. Replaced as a whole, so readers on other threads see either the old or the new list
+    private ImmutableArray<ICNode> _children = [];
+}
