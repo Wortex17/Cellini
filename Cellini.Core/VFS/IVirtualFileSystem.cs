@@ -11,8 +11,10 @@ namespace Cellini.Core.VFS;
 /// Folders are addressed by <c>vfs://</c> paths without Facet steps, see <see cref="VFSPaths"/>.
 /// The root lists the drives on Windows and is <c>/</c> on Linux.
 /// All members are thread safe.
+/// The members of <see cref="IVFSReader"/>, addressed by <see cref="VFSPath"/>, read without any cache and track every operation, see <see cref="GetOngoingOperations"/>.
+/// The members addressed by <c>vfs://</c> node paths are the old API, kept until the node store is replaced. See design/Refactoring.md.
 /// </remarks>
-public interface IVirtualFileSystem
+public interface IVirtualFileSystem : IVFSReader
 {
     /// <summary>
     /// Lists the entries of the folder at <paramref name="folderPath"/>.
@@ -47,4 +49,20 @@ public interface IVirtualFileSystem
     /// </remarks>
     /// <exception cref="ArgumentException">When <paramref name="folderPath"/> is no <c>vfs://</c> path or has Facet steps.</exception>
     IDisposable Watch(NodePath folderPath, Action<VFSChange> handleChange);
+
+    /// <summary>
+    /// Creates a reader whose operations carry <paramref name="reason"/>. A pure wrapper around the VFS, without a cache.
+    /// </summary>
+    VFSReader CreateReader(VFSReason reason);
+
+    /// <summary>
+    /// Creates a reader whose operations carry <paramref name="reason"/>, and that remembers its listings, entries and header reads until it is disposed.
+    /// </summary>
+    /// <remarks>
+    /// Meant to be short-lived and passed around, eg. to every provider of one discovery pass, so they share their reads.
+    /// </remarks>
+    CachingVFSReader CreateCachingReader(VFSReason reason);
+
+    /// <returns>A snapshot of the reads going on right now, eg. listings, header reads and open streams.</returns>
+    IReadOnlyList<VFSOperation> GetOngoingOperations();
 }
