@@ -24,6 +24,12 @@ public interface INode
     /// <returns>Whether the node was discarded or deleted, and so is no longer part of the graph.</returns>
     bool IsDetached { get; }
 
+    /// <returns>Whether the children of the node, canonical for a cnode or private for an fnode, have been listed.</returns>
+    ChildrenListingState ChildrenState { get; }
+
+    /// <returns>Why the last listing of the children failed, or <c>null</c>.</returns>
+    NodeError? ChildrenError { get; }
+
     /// <summary>
     /// Raised from the graph's update loop when the node changed. Clients marshal it to their own thread, eg. the UI thread.
     /// </summary>

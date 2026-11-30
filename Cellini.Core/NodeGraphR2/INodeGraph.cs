@@ -46,15 +46,18 @@ public interface INodeGraph
     Task<bool> CanMaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Pins <paramref name="path"/>, so the node there is retained, now or once it exists. Creates nothing.
+    /// Pins <paramref name="path"/>, so the node there is retained, now or once it exists. Creates nothing itself.
     /// </summary>
     /// <remarks>
     /// Takes effect in the update loop, before any update queued after this call.
-    /// Disposing the handle removes the pin and runs the cleanup for the area of the pin.
+    /// With an <paramref name="expansion"/>, the graph lists the children of the node once it exists, materializes them with the Facets of the query and keeps them while the pin lasts.
+    /// The listing runs again whenever the merged query of the path changes. Follow it through <see cref="INode.ChildrenState"/> and the node's events.
+    /// Disposing the handle removes the pin, cancels a listing nobody needs any more and runs the cleanup for the area of the pin.
     /// </remarks>
     /// <param name="filter">On a cnode path: which fnodes of the cnode are retained, <see cref="FacetFilter.None"/> if <c>null</c>. Ignored on an fnode path.</param>
+    /// <param name="expansion">Asks to discover and keep the children, or <c>null</c> to only hold the node.</param>
     /// <exception cref="ArgumentException">When <paramref name="path"/> is no <c>node://</c> path.</exception>
-    PinHandle Pin(NodePath path, FacetFilter? filter = null);
+    PinHandle Pin(NodePath path, FacetFilter? filter = null, ExpansionQuery? expansion = null);
 
     /// <summary>
     /// Pins <paramref name="path"/> first, then materializes it, so the cleanup after materializing does not discard the new node.

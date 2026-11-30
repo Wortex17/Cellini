@@ -200,7 +200,7 @@ public sealed class NodeGraphPinTests : IDisposable
 
     private NodeGraph CreateGraph(NodeGraphOptions options, params IFacetProvider[] providers)
     {
-        return new NodeGraph(new FacetProviderLocator(providers), _vfs, NullLogger<NodeGraph>.Instance, options);
+        return new NodeGraph(new FakeCanonicalProvider(), new FacetProviderLocator(providers), _vfs, NullLogger<NodeGraph>.Instance, options);
     }
 
     private static NodePath Path(string path) => NodePath.Parse("node:///" + path);

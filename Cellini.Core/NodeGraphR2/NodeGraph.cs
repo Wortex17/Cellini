@@ -11,15 +11,17 @@ namespace Cellini.Core.NodeGraphR2;
 /// Node state only changes inside updates of the serial update loop. The index of known nodes may be read from any thread.
 /// Node events are collected during an update and raised once it is applied, still on the loop, so handlers see a consistent graph.
 /// The cleanup runs after every operation, for the nodes it touched, and after a pin is removed, for the node of the pin.
-/// It computes the retained nodes from the pins each time it runs.
+/// It computes the retained nodes from the pins and expansions each time it runs.
+/// Expansions are kept in line with the pins after every change to pins or nodes, see NodeGraph.Expansions.cs.
 /// </remarks>
-public sealed class NodeGraph : INodeGraph, IDisposable
+public sealed partial class NodeGraph : INodeGraph, IDisposable
 {
     public ICNode Root => _root;
 
-    public NodeGraph(IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
+    public NodeGraph(ICanonicalNodeProvider canonicalProvider, IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
     {
         _options = options ?? NodeGraphOptions.Default;
+        _canonicalProvider = canonicalProvider;
         _providerLocator = providerLocator;
         _vfs = vfs;
         _logger = logger;
@@ -40,8 +42,9 @@ public sealed class NodeGraph : INodeGraph, IDisposable
         }
         finally
         {
+            // Also after a failure, as fnodes on the way may have been created. New nodes may let waiting expansions start
             if (area.Count > 0)
-                await RunUpdateAsync(() => CleanUp(area));
+                await RunUpdateAsync(() => CleanUp([.. area, .. UpdateExpansions()]));
         }
     }
 
@@ -72,10 +75,10 @@ public sealed class NodeGraph : INodeGraph, IDisposable
         return false;
     }
 
-    public PinHandle Pin(NodePath path, FacetFilter? filter = null)
+    public PinHandle Pin(NodePath path, FacetFilter? filter = null, ExpansionQuery? expansion = null)
     {
         ThrowIfNoNodePath(path);
-        var pin = new PinHandle(path, filter ?? FacetFilter.None, RemovePin);
+        var pin = new PinHandle(path, filter ?? FacetFilter.None, expansion, RemovePin);
         RunUpdateAndForget(() => AddPin(pin), pin);
         return pin;
     }
@@ -142,7 +145,11 @@ public sealed class NodeGraph : INodeGraph, IDisposable
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
             return;
 
-        var disposal = _queue.RunAsync(DisposeNodes);
+        var disposal = _queue.RunAsync(() =>
+        {
+            CancelAllListings();
+            DisposeNodes();
+        });
         _queue.Dispose();
         // Waiting from inside an update would wait for itself
         if (!SerialUpdateQueue.IsInUpdate)
@@ -367,7 +374,9 @@ public sealed class NodeGraph : INodeGraph, IDisposable
         if (!_pinsByPath.TryGetValue(pin.Path, out var pins))
             _pinsByPath[pin.Path] = pins = [];
         pins.Add(pin);
-        _logger.LogDebug("Pinned {Path} with {Filter}", pin.Path, pin.Filter);
+        _logger.LogDebug("Pinned {Path} with {Filter}, expanding {Expansion}", pin.Path, pin.Filter, pin.Expansion);
+        // A changed merged query lists again. Stopping is not possible here, as a pin was only added
+        UpdateExpansions();
         return true;
     }
 
@@ -380,8 +389,8 @@ public sealed class NodeGraph : INodeGraph, IDisposable
             _pinsByPath.Remove(pin.Path);
         _logger.LogDebug("Unpinned {Path}", pin.Path);
 
-        // The area of the pin: its node, and for a cnode the fnodes its filter retained
-        var area = new List<Node>();
+        // The area of the pin: its node, for a cnode the fnodes its filter retained, and the children of a stopped expansion
+        var area = UpdateExpansions();
         if (_nodesByPath.TryGetValue(pin.Path, out var node))
         {
             area.Add(node);
@@ -392,7 +401,8 @@ public sealed class NodeGraph : INodeGraph, IDisposable
     }
 
     /// <summary>
-    /// Collects the retained nodes: pinned nodes, the fnodes of pinned cnodes in their merged filters, and the parent chains of all of these.
+    /// Collects the retained nodes: pinned nodes, the fnodes of pinned cnodes in their merged filters, the children of expansions,
+    /// and the parent chains of all of these.
     /// </summary>
     /// <remarks>Runs in the update loop.</remarks>
     private HashSet<Node> CollectRetained()
@@ -413,6 +423,7 @@ public sealed class NodeGraph : INodeGraph, IDisposable
                 }
             }
         }
+        RetainExpansionChildren(retained);
         return retained;
     }
 
@@ -531,6 +542,7 @@ public sealed class NodeGraph : INodeGraph, IDisposable
     }
 
     private readonly NodeGraphOptions _options;
+    private readonly ICanonicalNodeProvider _canonicalProvider;
     private readonly IFacetProviderLocator _providerLocator;
     private readonly IVirtualFileSystem _vfs;
     private readonly ILogger<NodeGraph> _logger;
@@ -542,5 +554,7 @@ public sealed class NodeGraph : INodeGraph, IDisposable
     private readonly Dictionary<Node, NodeChangeKinds> _pendingChanges = [];
     // Used in the update loop only
     private readonly Dictionary<NodePath, List<PinHandle>> _pinsByPath = [];
+    // Used in the update loop only
+    private readonly Dictionary<NodePath, ExpansionState> _expansionsByPath = [];
     private int _isDisposed;
 }

@@ -13,6 +13,10 @@ public abstract class Node : INode
 
     public bool IsDetached => _isDetached;
 
+    public ChildrenListingState ChildrenState => _childrenState;
+
+    public NodeError? ChildrenError => _childrenError;
+
     public event EventHandler<NodeChangedEventArgs>? Changed;
 
     private protected Node(NodePath path)
@@ -24,6 +28,12 @@ public abstract class Node : INode
 
     internal void MarkDetached() => _isDetached = true;
 
+    internal void SetChildrenState(ChildrenListingState state, NodeError? error)
+    {
+        _childrenError = error;
+        _childrenState = state;
+    }
+
     internal void RaiseChanged(NodeChangeKinds kinds)
     {
         if (kinds != NodeChangeKinds.None)
@@ -32,4 +42,6 @@ public abstract class Node : INode
 
     private volatile NodePath _path;
     private volatile bool _isDetached;
+    private volatile ChildrenListingState _childrenState;
+    private volatile NodeError? _childrenError;
 }

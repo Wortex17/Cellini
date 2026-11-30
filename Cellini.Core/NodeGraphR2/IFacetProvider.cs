@@ -33,4 +33,14 @@ public interface IFacetProvider
     /// Exceptions are treated as <see cref="MaterializationAttemptResult.Failure"/>.
     /// </remarks>
     ValueTask<MaterializationAttemptResult> AttemptMaterializationAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Private listing: which children exist below <paramref name="fnode"/>, in its Facet?
+    /// </summary>
+    /// <remarks>
+    /// The children are cnodes, eg. the tracks below fnode <c>album:music:</c>, and each is expected to have the Facet of <paramref name="fnode"/>.
+    /// So the listing delivers that Facet as an immediate Facet of every child. The graph attempts the other Facets of the filter.
+    /// Providers without private trees return <see cref="CNodeList.Empty"/>. Exceptions are turned into the children error of the fnode.
+    /// </remarks>
+    ValueTask<CNodeList> ListPrivateAsync(IFNode fnode, ExpansionQuery query, IVFSReader vfsProbe, CancellationToken cancellationToken);
 }

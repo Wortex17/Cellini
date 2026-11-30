@@ -229,7 +229,7 @@ public sealed class NodeGraphMaterializeTests : IDisposable
     private NodeGraph CreateGraph(params IFacetProvider[] providers)
     {
         // Without cleanup, so materialized nodes can be checked without pinning them. Cleanup is covered by NodeGraphPinTests
-        return new NodeGraph(new FacetProviderLocator(providers), _vfs, NullLogger<NodeGraph>.Instance, new NodeGraphOptions(IsCleanupEnabled: false));
+        return new NodeGraph(new FakeCanonicalProvider(), new FacetProviderLocator(providers), _vfs, NullLogger<NodeGraph>.Instance, new NodeGraphOptions(IsCleanupEnabled: false));
     }
 
     private static NodePath Path(string path) => NodePath.Parse("node:///" + path);

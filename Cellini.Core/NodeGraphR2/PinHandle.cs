@@ -14,12 +14,16 @@ public sealed class PinHandle : IDisposable
     /// <returns>On a cnode pin, the fnodes of the cnode it retains. Ignored on an fnode pin.</returns>
     public FacetFilter Filter { get; }
 
+    /// <returns>The expansion query of the pin, or <c>null</c> if it only holds its node.</returns>
+    public ExpansionQuery? Expansion { get; }
+
     public bool IsDisposed => _isDisposed != 0;
 
-    internal PinHandle(NodePath path, FacetFilter filter, Action<PinHandle> remove)
+    internal PinHandle(NodePath path, FacetFilter filter, ExpansionQuery? expansion, Action<PinHandle> remove)
     {
         Path = path;
         Filter = filter;
+        Expansion = expansion;
         _remove = remove;
     }
 
@@ -29,7 +33,7 @@ public sealed class PinHandle : IDisposable
             _remove(this);
     }
 
-    public override string ToString() => $"Pin on {Path} with {Filter}";
+    public override string ToString() => Expansion is null ? $"Pin on {Path} with {Filter}" : $"Pin on {Path} with {Filter}, expanding {Expansion}";
 
     private readonly Action<PinHandle> _remove;
     private int _isDisposed;
