@@ -25,6 +25,8 @@ public sealed class FNode : Node, IFNode
 
     internal void AddChild(CNode child) => _children = _children.Add(child);
 
+    internal void RemoveChild(CNode child) => _children = _children.Remove(child);
+
     private volatile IFacetNodeData _data;
     private volatile NodeError? _error;
     // Single writer, ie. the update loop. Replaced as a whole, so readers on other threads see either the old or the new list

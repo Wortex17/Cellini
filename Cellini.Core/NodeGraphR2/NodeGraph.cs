@@ -10,19 +10,22 @@ namespace Cellini.Core.NodeGraphR2;
 /// <remarks>
 /// Node state only changes inside updates of the serial update loop. The index of known nodes may be read from any thread.
 /// Node events are collected during an update and raised once it is applied, still on the loop, so handlers see a consistent graph.
+/// The cleanup runs after every operation, for the nodes it touched, and after a pin is removed, for the node of the pin.
+/// It computes the retained nodes from the pins each time it runs.
 /// </remarks>
 public sealed class NodeGraph : INodeGraph, IDisposable
 {
     public ICNode Root => _root;
 
-    public NodeGraph(IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger)
+    public NodeGraph(IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
     {
+        _options = options ?? NodeGraphOptions.Default;
         _providerLocator = providerLocator;
         _vfs = vfs;
         _logger = logger;
         _root = new CNode(NodePath.Root, parent: null);
         _nodesByPath[_root.Path] = _root;
-        _logger.LogDebug("Created the node graph with the Facets {Facets}", providerLocator.Facets);
+        _logger.LogDebug("Created the node graph with the Facets {Facets}, cleanup {IsCleanupEnabled}", providerLocator.Facets, _options.IsCleanupEnabled);
     }
 
     public INode? TryGetNode(NodePath path) => _nodesByPath.GetValueOrDefault(path);
@@ -30,39 +33,16 @@ public sealed class NodeGraph : INodeGraph, IDisposable
     public async Task<MaterializationResult> MaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default)
     {
         ThrowIfNoNodePath(path);
-        filter ??= FacetFilter.Any;
-        using var vfsProbe = _vfs.CreateCachingReader(new VFSReason("materialize", path.ToString()));
-
-        // Every fnode on the path first, up to and including an fnode target
-        for (var stepIndex = 0; stepIndex < path.Steps.Length; stepIndex++)
+        var area = new List<Node>();
+        try
         {
-            var facet = path.GetContext(stepIndex);
-            if (facet == NodePath.NodeContext)
-                continue;
-            var fnodePath = path.GetSelfOrPrefix(stepIndex + 1);
-            if (_nodesByPath.ContainsKey(fnodePath))
-                continue;
-
-            var attempt = await AttemptAsync(fnodePath.ToCnodePath(), facet, vfsProbe, cancellationToken);
-            if (attempt.Data is null)
-                return LogResult(path, MaterializationResult.Failure(attempt.Error ?? CreateNoFacetError(fnodePath.ToCnodePath(), FacetFilter.Of(facet))));
-            var result = await RunUpdateAsync(() => ApplyFNode(fnodePath, attempt));
-            if (!result.IsSuccess)
-                return LogResult(path, result);
+            return await MaterializeInternalAsync(path, filter ?? FacetFilter.Any, area, cancellationToken);
         }
-
-        if (!path.IsCnodePath)
+        finally
         {
-            return LogResult(path, TryGetNode(path) is { } fnode
-                ? MaterializationResult.Success(fnode)
-                : MaterializationResult.Failure(new NodeError(NodeErrorKind.NotFound, $"'{path}' was removed while it was materialized.")));
+            if (area.Count > 0)
+                await RunUpdateAsync(() => CleanUp(area));
         }
-
-        // The target cnode, with the Facets of the filter it does not have yet
-        var knownCnode = TryGetNode(path) as ICNode;
-        var facets = filter.SelectFrom(_providerLocator.Facets).Where(facet => knownCnode?.GetFNode(facet) is null).ToList();
-        var attempts = await AttemptAllAsync(path, facets, vfsProbe, cancellationToken);
-        return LogResult(path, await RunUpdateAsync(() => ApplyCNode(path, filter, attempts)));
     }
 
     public async Task<bool> CanMaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default)
@@ -90,6 +70,68 @@ public sealed class NodeGraph : INodeGraph, IDisposable
                 return true;
         }
         return false;
+    }
+
+    public PinHandle Pin(NodePath path, FacetFilter? filter = null)
+    {
+        ThrowIfNoNodePath(path);
+        var pin = new PinHandle(path, filter ?? FacetFilter.None, RemovePin);
+        RunUpdateAndForget(() => AddPin(pin), pin);
+        return pin;
+    }
+
+    public async Task<PinnedMaterializationResult> PinAndMaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default)
+    {
+        filter ??= FacetFilter.Any;
+        // Pin first, so the cleanup after materializing keeps the new node
+        var pin = Pin(path, filter);
+        try
+        {
+            return new PinnedMaterializationResult(pin, await MaterializeAsync(path, filter, cancellationToken));
+        }
+        catch
+        {
+            pin.Dispose();
+            throw;
+        }
+    }
+
+    public Task CleanUpAsync() => RunUpdateAsync(() => CleanUp([.. _nodesByPath.Values]));
+
+    private async Task<MaterializationResult> MaterializeInternalAsync(NodePath path, FacetFilter filter, List<Node> area, CancellationToken cancellationToken)
+    {
+        using var vfsProbe = _vfs.CreateCachingReader(new VFSReason("materialize", path.ToString()));
+
+        // Every fnode on the path first, up to and including an fnode target
+        for (var stepIndex = 0; stepIndex < path.Steps.Length; stepIndex++)
+        {
+            var facet = path.GetContext(stepIndex);
+            if (facet == NodePath.NodeContext)
+                continue;
+            var fnodePath = path.GetSelfOrPrefix(stepIndex + 1);
+            if (_nodesByPath.ContainsKey(fnodePath))
+                continue;
+
+            var attempt = await AttemptAsync(fnodePath.ToCnodePath(), facet, vfsProbe, cancellationToken);
+            if (attempt.Data is null)
+                return LogResult(path, MaterializationResult.Failure(attempt.Error ?? CreateNoFacetError(fnodePath.ToCnodePath(), FacetFilter.Of(facet))));
+            var result = await RunUpdateAsync(() => ApplyFNode(fnodePath, attempt, area));
+            if (!result.IsSuccess)
+                return LogResult(path, result);
+        }
+
+        if (!path.IsCnodePath)
+        {
+            return LogResult(path, TryGetNode(path) is { } fnode
+                ? MaterializationResult.Success(fnode)
+                : MaterializationResult.Failure(new NodeError(NodeErrorKind.NotFound, $"'{path}' was removed while it was materialized.")));
+        }
+
+        // The target cnode, with the Facets of the filter it does not have yet
+        var knownCnode = TryGetNode(path) as ICNode;
+        var facets = filter.SelectFrom(_providerLocator.Facets).Where(facet => knownCnode?.GetFNode(facet) is null).ToList();
+        var attempts = await AttemptAllAsync(path, facets, vfsProbe, cancellationToken);
+        return LogResult(path, await RunUpdateAsync(() => ApplyCNode(path, filter, attempts, area)));
     }
 
     /// <summary>
@@ -197,13 +239,14 @@ public sealed class NodeGraph : INodeGraph, IDisposable
     }
 
     /// <remarks>Runs in the update loop.</remarks>
-    private MaterializationResult ApplyFNode(NodePath fnodePath, MaterializationAttemptResult attempt)
+    private MaterializationResult ApplyFNode(NodePath fnodePath, MaterializationAttemptResult attempt, List<Node> area)
     {
         var data = attempt.Data!;
         if (_nodesByPath.TryGetValue(fnodePath, out var existing))
         {
             // Another operation materialized it meanwhile
             data.Dispose();
+            area.Add(existing);
             return MaterializationResult.Success(existing);
         }
         if (EnsureCnode(fnodePath.ToCnodePath()) is not { } subject)
@@ -211,11 +254,13 @@ public sealed class NodeGraph : INodeGraph, IDisposable
             data.Dispose();
             return MaterializationResult.Failure(CreateParentRemovedError(fnodePath));
         }
-        return MaterializationResult.Success(AddFNode(subject, fnodePath.Facet!, data, attempt.Error));
+        var fnode = AddFNode(subject, fnodePath.Facet!, data, attempt.Error);
+        area.Add(fnode);
+        return MaterializationResult.Success(fnode);
     }
 
     /// <remarks>Runs in the update loop.</remarks>
-    private MaterializationResult ApplyCNode(NodePath cnodePath, FacetFilter filter, IReadOnlyList<(string Facet, MaterializationAttemptResult Result)> attempts)
+    private MaterializationResult ApplyCNode(NodePath cnodePath, FacetFilter filter, IReadOnlyList<(string Facet, MaterializationAttemptResult Result)> attempts, List<Node> area)
     {
         var successes = attempts.Where(attempt => attempt.Result.Data is not null).ToList();
         if (successes.Count == 0)
@@ -234,10 +279,11 @@ public sealed class NodeGraph : INodeGraph, IDisposable
                 success.Result.Data!.Dispose();
             return MaterializationResult.Failure(CreateParentRemovedError(cnodePath));
         }
+        area.Add(cnode);
         foreach (var (facet, result) in successes)
         {
             if (cnode.GetFNode(facet) is null)
-                AddFNode(cnode, facet, result.Data!, result.Error);
+                area.Add(AddFNode(cnode, facet, result.Data!, result.Error));
             else
                 result.Data!.Dispose(); // Another operation materialized it meanwhile
         }
@@ -298,6 +344,153 @@ public sealed class NodeGraph : INodeGraph, IDisposable
         return fnode;
     }
 
+    /// <summary>
+    /// Queues an update nobody waits for, eg. for pins. Failures are logged.
+    /// </summary>
+    private void RunUpdateAndForget(Func<bool> update, PinHandle pin)
+    {
+        try
+        {
+            RunUpdateAsync(update).ContinueWith(
+                task => _logger.LogError(task.Exception, "Updating the graph for {Pin} failed", pin),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The graph is disposed, so there are no pins to update anymore
+        }
+    }
+
+    /// <remarks>Runs in the update loop.</remarks>
+    private bool AddPin(PinHandle pin)
+    {
+        if (!_pinsByPath.TryGetValue(pin.Path, out var pins))
+            _pinsByPath[pin.Path] = pins = [];
+        pins.Add(pin);
+        _logger.LogDebug("Pinned {Path} with {Filter}", pin.Path, pin.Filter);
+        return true;
+    }
+
+    private void RemovePin(PinHandle pin) => RunUpdateAndForget(() => RemovePinInternal(pin), pin);
+
+    /// <remarks>Runs in the update loop.</remarks>
+    private bool RemovePinInternal(PinHandle pin)
+    {
+        if (_pinsByPath.TryGetValue(pin.Path, out var pins) && pins.Remove(pin) && pins.Count == 0)
+            _pinsByPath.Remove(pin.Path);
+        _logger.LogDebug("Unpinned {Path}", pin.Path);
+
+        // The area of the pin: its node, and for a cnode the fnodes its filter retained
+        var area = new List<Node>();
+        if (_nodesByPath.TryGetValue(pin.Path, out var node))
+        {
+            area.Add(node);
+            if (node is CNode cnode)
+                area.AddRange(cnode.FNodes.Cast<Node>());
+        }
+        return CleanUp(area);
+    }
+
+    /// <summary>
+    /// Collects the retained nodes: pinned nodes, the fnodes of pinned cnodes in their merged filters, and the parent chains of all of these.
+    /// </summary>
+    /// <remarks>Runs in the update loop.</remarks>
+    private HashSet<Node> CollectRetained()
+    {
+        var retained = new HashSet<Node>();
+        foreach (var (path, pins) in _pinsByPath)
+        {
+            if (!_nodesByPath.TryGetValue(path, out var node))
+                continue; // Waits for its node
+            RetainWithChain(retained, node);
+            if (node is CNode cnode)
+            {
+                var filter = pins.Aggregate(FacetFilter.None, (merged, pin) => merged.Union(pin.Filter));
+                foreach (var fnode in cnode.FNodes)
+                {
+                    if (filter.Contains(fnode.Facet))
+                        RetainWithChain(retained, (Node)fnode);
+                }
+            }
+        }
+        return retained;
+    }
+
+    /// <summary>
+    /// Retains <paramref name="node"/> and everything it retains in turn: the subject of an fnode, the parent of a cnode, up to the root.
+    /// </summary>
+    private static void RetainWithChain(HashSet<Node> retained, Node? node)
+    {
+        // Stops at nodes already retained, as their chains are, too
+        while (node is not null && retained.Add(node))
+            node = node is FNode fnode ? (Node)fnode.Subject : ((CNode)node).Parent as Node;
+    }
+
+    /// <summary>
+    /// Discards the nodes of <paramref name="area"/> that may not stay, and cascades to their parents and subjects, also beyond the area.
+    /// </summary>
+    /// <remarks>Runs in the update loop. Does nothing if the cleanup is disabled.</remarks>
+    private bool CleanUp(IEnumerable<Node> area)
+    {
+        if (!_options.IsCleanupEnabled)
+            return false;
+
+        var retained = CollectRetained();
+        var candidates = new Queue<Node>(area);
+        var discardedCount = 0;
+        while (candidates.TryDequeue(out var node))
+        {
+            if (node.IsDetached || retained.Contains(node) || !MayNotStay(node))
+                continue;
+            if (Discard(node) is { } next)
+                candidates.Enqueue(next);
+            discardedCount++;
+        }
+        if (discardedCount > 0)
+            _logger.LogDebug("Cleanup discarded {Count} nodes", discardedCount);
+        return true;
+    }
+
+    /// <returns>Whether the cleanup discards <paramref name="node"/> unless it is retained: a virtual cnode or an fnode, without child cnodes. Never a root.</returns>
+    private static bool MayNotStay(Node node) => node switch
+    {
+        CNode cnode => cnode.Parent is not null && cnode.IsVirtual && cnode.Children.Count == 0,
+        FNode fnode => fnode.Children.Count == 0,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Removes <paramref name="node"/> from the graph, detaches it and disposes its facet data.
+    /// </summary>
+    /// <remarks>Runs in the update loop. The node has no children, see <see cref="MayNotStay"/>.</remarks>
+    /// <returns>The node it hung off, ie. the parent of a cnode or the subject of an fnode, to check next.</returns>
+    private Node? Discard(Node node)
+    {
+        _nodesByPath.TryRemove(node.Path, out _);
+        node.MarkDetached();
+        MarkChanged(node, NodeChangeKinds.Detached);
+        _logger.LogTrace("Discarded {Path}", node.Path);
+        switch (node)
+        {
+            case FNode fnode:
+                var subject = (CNode)fnode.Subject;
+                subject.RemoveFNode(fnode);
+                MarkChanged(subject, NodeChangeKinds.FNodes);
+                fnode.Data.Dispose();
+                return subject;
+            case CNode { Parent: CNode parentCnode } cnode:
+                parentCnode.RemoveChild(cnode);
+                MarkChanged(parentCnode, NodeChangeKinds.Children);
+                return parentCnode;
+            case CNode { Parent: FNode parentFnode } cnode:
+                parentFnode.RemoveChild(cnode);
+                MarkChanged(parentFnode, NodeChangeKinds.Children);
+                return parentFnode;
+            default:
+                return null;
+        }
+    }
+
     /// <remarks>Runs in the update loop.</remarks>
     private void MarkChanged(Node node, NodeChangeKinds kinds)
     {
@@ -337,6 +530,7 @@ public sealed class NodeGraph : INodeGraph, IDisposable
         _pendingChanges.Clear();
     }
 
+    private readonly NodeGraphOptions _options;
     private readonly IFacetProviderLocator _providerLocator;
     private readonly IVirtualFileSystem _vfs;
     private readonly ILogger<NodeGraph> _logger;
@@ -346,5 +540,7 @@ public sealed class NodeGraph : INodeGraph, IDisposable
     private readonly ConcurrentDictionary<NodePath, Node> _nodesByPath = new();
     // Used in the update loop only
     private readonly Dictionary<Node, NodeChangeKinds> _pendingChanges = [];
+    // Used in the update loop only
+    private readonly Dictionary<NodePath, List<PinHandle>> _pinsByPath = [];
     private int _isDisposed;
 }

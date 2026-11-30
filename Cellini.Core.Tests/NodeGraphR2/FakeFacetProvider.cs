@@ -13,6 +13,9 @@ internal sealed class FakeFacetProvider(string facet, Func<NodePath, Materializa
     /// <returns>The cnode paths of all materialization attempts so far.</returns>
     public List<NodePath> Attempts { get; } = [];
 
+    /// <returns>The facet data of all attempts that gave some, in order.</returns>
+    public List<IFacetNodeData> CreatedData { get; } = [];
+
     /// <returns>A provider that gives its Facet to exactly the given cnode paths, written without <c>node:///</c>.</returns>
     public static FakeFacetProvider ForPaths(string facet, params string[] paths)
     {
@@ -30,9 +33,14 @@ internal sealed class FakeFacetProvider(string facet, Func<NodePath, Materializa
 
     public ValueTask<MaterializationAttemptResult> AttemptMaterializationAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken)
     {
+        var result = attempt(cnodePath);
         lock (Attempts)
+        {
             Attempts.Add(cnodePath);
-        return ValueTask.FromResult(attempt(cnodePath));
+            if (result.Data is not null)
+                CreatedData.Add(result.Data);
+        }
+        return ValueTask.FromResult(result);
     }
 }
 

@@ -25,7 +25,8 @@ public interface INodeGraph
     /// Parent cnodes are only created once there is a reason to, ie. a Facet on the path or the target itself materializes. The chain is then built out.
     /// Nothing is created for a path that cannot be realized.
     /// Fnodes that already exist are kept, use rematerializing to refresh them.
-    /// Materializing does not retain the node. Pin it, or it is subject to the cleanup.
+    /// Materializing does not retain the node, and the cleanup runs once it is done. So a node nobody pinned is discarded right away,
+    /// as are fnodes on the way to a target that could not be materialized. Use <see cref="PinAndMaterializeAsync"/> to keep it.
     /// </remarks>
     /// <param name="filter">
     /// For a cnode path: the Facets to attempt, <see cref="FacetFilter.Any"/> if <c>null</c>.
@@ -43,4 +44,30 @@ public interface INodeGraph
     /// <param name="filter">For a cnode path: the Facets to probe, <see cref="FacetFilter.Any"/> if <c>null</c>. Ignored for fnode paths.</param>
     /// <exception cref="ArgumentException">When <paramref name="path"/> is no <c>node://</c> path.</exception>
     Task<bool> CanMaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pins <paramref name="path"/>, so the node there is retained, now or once it exists. Creates nothing.
+    /// </summary>
+    /// <remarks>
+    /// Takes effect in the update loop, before any update queued after this call.
+    /// Disposing the handle removes the pin and runs the cleanup for the area of the pin.
+    /// </remarks>
+    /// <param name="filter">On a cnode path: which fnodes of the cnode are retained, <see cref="FacetFilter.None"/> if <c>null</c>. Ignored on an fnode path.</param>
+    /// <exception cref="ArgumentException">When <paramref name="path"/> is no <c>node://</c> path.</exception>
+    PinHandle Pin(NodePath path, FacetFilter? filter = null);
+
+    /// <summary>
+    /// Pins <paramref name="path"/> first, then materializes it, so the cleanup after materializing does not discard the new node.
+    /// </summary>
+    /// <param name="filter">The filter of the pin, and for a cnode path the Facets to attempt. <see cref="FacetFilter.Any"/> if <c>null</c>.</param>
+    /// <exception cref="ArgumentException">When <paramref name="path"/> is no <c>node://</c> path.</exception>
+    Task<PinnedMaterializationResult> PinAndMaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs the cleanup on the whole graph: discards the nodes that are not retained and may not stay, see design/NodeGraph.md, "Cleanup".
+    /// </summary>
+    /// <remarks>
+    /// Does nothing if the cleanup is disabled, see <see cref="NodeGraphOptions.IsCleanupEnabled"/>.
+    /// </remarks>
+    Task CleanUpAsync();
 }

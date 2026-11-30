@@ -34,6 +34,10 @@ public sealed class CNode : Node, ICNode
 
     internal void AddFNode(FNode fnode) => _fnodes = _fnodes.Add(fnode);
 
+    internal void RemoveChild(CNode child) => _children = _children.Remove(child);
+
+    internal void RemoveFNode(FNode fnode) => _fnodes = _fnodes.Remove(fnode);
+
     // Single writer, ie. the update loop. Replaced as a whole, so readers on other threads see either the old or the new list
     private ImmutableArray<ICNode> _children = [];
     private ImmutableArray<IFNode> _fnodes = [];
