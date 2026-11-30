@@ -9,11 +9,13 @@ namespace Cellini.Core.Tests.NodeGraphR2;
 /// <remarks>
 /// The tree is given as paths without <c>node:///</c>. Folders end with <c>/</c>, eg. <c>folder/album/</c>. Parents of every path are folders.
 /// </remarks>
-internal sealed class FakeCanonicalProvider : ICanonicalNodeProvider
+internal sealed class FakeCanonicalProvider : ICanonicalNodeProvider, INodeChangeReporter
 {
     public const string FoldersOnly = "folders-only";
 
     public IReadOnlyCollection<string> ImmediateFacets { get; } = ["fs"];
+
+    public event EventHandler<NodeChangeset>? ChangesetReported;
 
     /// <returns>The cnode paths listed so far, in order.</returns>
     public List<NodePath> Listings { get; } = [];
@@ -57,6 +59,11 @@ internal sealed class FakeCanonicalProvider : ICanonicalNodeProvider
             parent = parent.Append(names[index]);
         }
     }
+
+    /// <summary>
+    /// Reports <paramref name="changeset"/> to the graph, like a file watcher would.
+    /// </summary>
+    public void Report(NodeChangeset changeset) => ChangesetReported?.Invoke(this, changeset);
 
     public void Remove(string path)
     {

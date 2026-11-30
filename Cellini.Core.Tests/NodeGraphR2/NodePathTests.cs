@@ -188,5 +188,26 @@ public class NodePathTests
         Assert.Throws<ArgumentException>(() => NodePath.Root.Append("a", facetSwitch));
     }
 
+    [Theory]
+    [InlineData("folder/album", "folder/album", "folder/album2", "folder/album2")]
+    [InlineData("folder/album/01.mp3", "folder/album", "folder/album2", "folder/album2/01.mp3")]
+    [InlineData("folder/album:music:", "folder/album", "folder/album2", "folder/album2:music:")]
+    [InlineData("folder/album:music:/track1::", "folder/album", "folder/album2", "folder/album2:music:/track1::")]
+    [InlineData("folder/album/01.mp3", "folder/album", "elsewhere/album", "elsewhere/album/01.mp3")]
+    public void ReplacePrefix_MovesPathsBelowCnode(string path, string oldPrefix, string newPrefix, string expected)
+    {
+        Assert.Equal(NodePath.Parse("node:///" + expected), NodePath.Parse("node:///" + path).ReplacePrefix(NodePath.Parse("node:///" + oldPrefix), NodePath.Parse("node:///" + newPrefix)));
+    }
+
+    [Theory]
+    [InlineData("folder/album2", "folder/album")]
+    [InlineData("folder/albu", "folder/album")]
+    [InlineData("other/album", "folder/album")]
+    public void StartsWith_RejectsOtherPaths(string path, string prefix)
+    {
+        Assert.False(NodePath.Parse("node:///" + path).StartsWith(NodePath.Parse("node:///" + prefix)));
+        Assert.Null(NodePath.Parse("node:///" + path).ReplacePrefix(NodePath.Parse("node:///" + prefix), NodePath.Root));
+    }
+
     private static NodePathStep[] Steps(string text) => NodePath.Parse(text).Steps.ToArray();
 }

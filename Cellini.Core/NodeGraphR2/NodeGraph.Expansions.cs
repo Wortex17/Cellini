@@ -30,8 +30,8 @@ public sealed partial class NodeGraph
         var area = new List<Node>();
         foreach (var expansion in _expansionsByPath.Values.ToList())
         {
-            // Stop expansions nobody asks for, and those whose node went or was replaced by a new one
-            if (!queriesByPath.ContainsKey(expansion.Node.Path) || _nodesByPath.GetValueOrDefault(expansion.Node.Path) != expansion.Node || expansion.Node.IsDetached)
+            // Stop expansions nobody asks for, and those whose node went, was renamed away or was replaced by a new one
+            if (!queriesByPath.ContainsKey(expansion.Path) || _nodesByPath.GetValueOrDefault(expansion.Path) != expansion.Node || expansion.Node.IsDetached)
                 StopExpansion(expansion, area);
         }
 
@@ -40,7 +40,7 @@ public sealed partial class NodeGraph
             if (!_nodesByPath.TryGetValue(path, out var node))
                 continue; // Waits for its node, like the pin
             if (!_expansionsByPath.TryGetValue(path, out var expansion))
-                _expansionsByPath[path] = expansion = new ExpansionState(node);
+                _expansionsByPath[path] = expansion = new ExpansionState(path, node);
 
             var isUpToDate = expansion.RunningQuery is null
                 ? query.Equals(expansion.ListedQuery) || query.Equals(expansion.FailedQuery)
@@ -54,7 +54,7 @@ public sealed partial class NodeGraph
     /// <remarks>Runs in the update loop.</remarks>
     private void StopExpansion(ExpansionState expansion, List<Node> area)
     {
-        _expansionsByPath.Remove(expansion.Node.Path);
+        _expansionsByPath.Remove(expansion.Path);
         CancelListing(expansion);
         foreach (var child in expansion.Children)
         {
@@ -66,7 +66,7 @@ public sealed partial class NodeGraph
             expansion.Node.SetChildrenState(ChildrenListingState.NotListed, null);
             MarkChanged(expansion.Node, NodeChangeKinds.State);
         }
-        _logger.LogDebug("Stopped expanding {Path}", expansion.Node.Path);
+        _logger.LogDebug("Stopped expanding {Path}", expansion.Path);
     }
 
     /// <remarks>Runs in the update loop.</remarks>
@@ -204,7 +204,7 @@ public sealed partial class NodeGraph
     private bool ApplyListing(ExpansionState expansion, ExpansionQuery query, FacetFilter keptFacets, List<ListedChild> listedChildren)
     {
         var node = expansion.Node;
-        if (expansion.RunningQuery != query || !ReferenceEquals(_expansionsByPath.GetValueOrDefault(node.Path), expansion) || node.IsDetached)
+        if (expansion.RunningQuery != query || !ReferenceEquals(_expansionsByPath.GetValueOrDefault(expansion.Path), expansion) || node.IsDetached)
         {
             // Replaced or stopped meanwhile
             foreach (var child in listedChildren)
@@ -268,6 +268,14 @@ public sealed partial class NodeGraph
         node.SetChildrenState(ChildrenListingState.Listed, null);
         MarkChanged(node, NodeChangeKinds.State);
         _logger.LogDebug("Listed {Count} children of {Path}", children.Count, node.Path);
+
+        // A changeset in its area overtook the listing, so it may miss changes. It runs again, once
+        if (expansion.IsOvertaken && !node.IsDetached && ReferenceEquals(_expansionsByPath.GetValueOrDefault(expansion.Path), expansion))
+        {
+            expansion.IsOvertaken = false;
+            _logger.LogDebug("Listing {Path} again, as a changeset overtook it", node.Path);
+            StartListing(expansion, query);
+        }
         return true;
     }
 
@@ -277,8 +285,9 @@ public sealed partial class NodeGraph
     /// <remarks>Runs in the update loop.</remarks>
     private bool ApplyListingFailure(ExpansionState expansion, ExpansionQuery query, NodeError error)
     {
-        if (expansion.RunningQuery != query || !ReferenceEquals(_expansionsByPath.GetValueOrDefault(expansion.Node.Path), expansion))
+        if (expansion.RunningQuery != query || !ReferenceEquals(_expansionsByPath.GetValueOrDefault(expansion.Path), expansion))
             return false;
+        expansion.IsOvertaken = false;
         expansion.Cancellation?.Dispose();
         expansion.Cancellation = null;
         expansion.RunningQuery = null;
@@ -321,9 +330,15 @@ public sealed partial class NodeGraph
     /// <summary>
     /// The expansion of one pinned path, merged from all its pins. Used in the update loop only.
     /// </summary>
-    private sealed class ExpansionState(Node node)
+    private sealed class ExpansionState(NodePath path, Node node)
     {
+        /// <returns>The pinned path. The node may have been renamed away from it, which stops the expansion.</returns>
+        public NodePath Path { get; } = path;
+
         public Node Node { get; } = node;
+
+        /// <returns>Whether a changeset in its area arrived while a listing ran, so it runs again once applied.</returns>
+        public bool IsOvertaken { get; set; }
 
         /// <returns>The query of the last listing that was applied, or <c>null</c> if none was.</returns>
         public ExpansionQuery? ListedQuery { get; set; }

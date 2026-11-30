@@ -12,8 +12,17 @@ namespace Cellini.Core.NodeGraphR2;
 /// </remarks>
 public sealed record MaterializationAttemptResult
 {
-    /// <returns>No Facet here. Creates nothing, and is no error.</returns>
+    /// <returns>No Facet here. Creates nothing, and is no error. When rematerializing, the fnode is dropped.</returns>
     public static MaterializationAttemptResult None { get; } = new(null, null);
+
+    /// <returns>
+    /// Only when rematerializing: the provider keeps the data of its existing fnode, eg. as the file did not change.
+    /// Treated as <see cref="None"/> where no fnode exists yet.
+    /// </returns>
+    public static MaterializationAttemptResult Unchanged { get; } = new(null, null) { IsUnchanged = true };
+
+    /// <returns>Whether this is <see cref="Unchanged"/>.</returns>
+    public bool IsUnchanged { get; private init; }
 
     /// <returns>The data of the new fnode, or <c>null</c> if none is created.</returns>
     public IFacetNodeData? Data { get; }

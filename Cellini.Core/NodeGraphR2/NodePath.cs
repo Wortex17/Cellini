@@ -156,6 +156,41 @@ public sealed class NodePath : IEquatable<NodePath>
         return stepCount == Steps.Length ? this : new NodePath(Scheme, Authority, Steps[..stepCount]);
     }
 
+    /// <summary>
+    /// Replaces <paramref name="oldPrefix"/> at the start of this path with <paramref name="newPrefix"/>, eg. to follow a renamed cnode.
+    /// The facet switch of this path at the last step of the prefix is kept, so fnodes and private trees move along.
+    /// </summary>
+    /// <remarks>
+    /// Eg. <c>folder/album:music:/track1</c> with <c>folder/album</c> replaced by <c>folder/album2</c> is <c>folder/album2:music:/track1</c>.
+    /// </remarks>
+    /// <returns>The moved path, or <c>null</c> if this path does not start with <paramref name="oldPrefix"/>.</returns>
+    public NodePath? ReplacePrefix(NodePath oldPrefix, NodePath newPrefix)
+    {
+        if (!StartsWith(oldPrefix))
+            return null;
+        var boundary = oldPrefix.Steps.Length - 1;
+        var steps = newPrefix.Steps.SetItem(newPrefix.Steps.Length - 1, newPrefix.Steps[^1] with { FacetSwitch = Steps[boundary].FacetSwitch ?? (GetContext(boundary) == newPrefix.Context ? null : GetContext(boundary)) });
+        return new NodePath(newPrefix.Scheme, newPrefix.Authority, steps.AddRange(Steps[(boundary + 1)..]));
+    }
+
+    /// <returns>
+    /// Whether this path is <paramref name="prefix"/> or lies below it, including fnodes and private trees of its last step,
+    /// eg. <c>folder/album:music:/track1</c> starts with <c>folder/album</c>.
+    /// </returns>
+    public bool StartsWith(NodePath prefix)
+    {
+        if (Scheme != prefix.Scheme || Authority != prefix.Authority || Steps.Length < prefix.Steps.Length)
+            return false;
+        var last = prefix.Steps.Length - 1;
+        for (var index = 0; index < last; index++)
+        {
+            if (Steps[index] != prefix.Steps[index])
+                return false;
+        }
+        // The last step of the prefix only has to match by name and context, this path may switch the context there
+        return Steps[last].Name == prefix.Steps[last].Name && (GetContext(last) == prefix.Context || prefix.Context == NodeContext);
+    }
+
     /// <returns><c>::</c>: the cnode of the last step, ie. the subject of an fnode, or this path for a cnode.</returns>
     public NodePath ToCnodePath() => IsCnodePath ? this : SwitchContext(NodeContext);
 

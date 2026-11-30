@@ -28,6 +28,11 @@ public abstract class Node : INode
 
     internal void MarkDetached() => _isDetached = true;
 
+    /// <summary>
+    /// Moves the node to <paramref name="path"/>, after a rename. Keeps its <see cref="Id"/>.
+    /// </summary>
+    internal void SetPath(NodePath path) => _path = path;
+
     internal void SetChildrenState(ChildrenListingState state, NodeError? error)
     {
         _childrenError = error;

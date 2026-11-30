@@ -67,6 +67,31 @@ public interface INodeGraph
     Task<PinnedMaterializationResult> PinAndMaterializeAsync(NodePath path, FacetFilter? filter = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Applies <paramref name="changeset"/>: deletes, adds, renames and dirtied paths, in this order, then raises <see cref="ChangesetApplied"/>.
+    /// </summary>
+    /// <remarks>
+    /// Providers that implement <see cref="INodeChangeReporter"/> are applied automatically. Changesets are applied one after another.
+    /// Deletes remove nodes even if they are retained. Adds are only materialized where they would be retained, ie. pinned or in the range of an expansion.
+    /// A rename after which the node would not be retained is treated as a delete. See design/NodeGraph.md, "Applying a changeset".
+    /// </remarks>
+    Task ApplyChangesetAsync(NodeChangeset changeset);
+
+    /// <summary>
+    /// Semi-forced refresh of the node at <paramref name="path"/>: runs the materialization attempts again for the Facets it is retained with,
+    /// or for the Facets it has if it is not retained.
+    /// </summary>
+    /// <remarks>
+    /// Each provider decides whether it replaces its fnode data, see <see cref="MaterializationAttemptResult.Unchanged"/>. An fnode that stays keeps its GUID.
+    /// Fnodes may be added, and fnodes a provider no longer gives are dropped. Does nothing for unknown paths.
+    /// </remarks>
+    Task RematerializeAsync(NodePath path, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Raised from the update loop after a changeset was applied, with the changeset as reported.
+    /// </summary>
+    event EventHandler<NodeChangesetEventArgs>? ChangesetApplied;
+
+    /// <summary>
     /// Runs the cleanup on the whole graph: discards the nodes that are not retained and may not stay, see design/NodeGraph.md, "Cleanup".
     /// </summary>
     /// <remarks>

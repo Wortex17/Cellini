@@ -27,6 +27,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
         _logger = logger;
         _root = new CNode(NodePath.Root, parent: null);
         _nodesByPath[_root.Path] = _root;
+        SubscribeToReporters();
         _logger.LogDebug("Created the node graph with the Facets {Facets}, cleanup {IsCleanupEnabled}", providerLocator.Facets, _options.IsCleanupEnabled);
     }
 
@@ -144,6 +145,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
             return;
+        UnsubscribeFromReporters();
 
         var disposal = _queue.RunAsync(() =>
         {
@@ -556,5 +558,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     private readonly Dictionary<NodePath, List<PinHandle>> _pinsByPath = [];
     // Used in the update loop only
     private readonly Dictionary<NodePath, ExpansionState> _expansionsByPath = [];
+    private readonly SemaphoreSlim _changesetLock = new(1, 1);
+    private readonly List<INodeChangeReporter> _reporters = [];
     private int _isDisposed;
 }
