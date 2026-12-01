@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using Cellini.Core.Actions;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,7 +15,7 @@ namespace Cellini.GUILib.Widgets.NodeActions;
 /// <remarks>Use from the UI thread.</remarks>
 public sealed class NodeActionsViewModel : ObservableObject, IDisposable
 {
-    public IReadOnlyList<Node> Nodes { get; private set; } = [];
+    public IReadOnlyList<INode> Nodes { get; private set; } = [];
 
     public bool HasNodes => Nodes.Count > 0;
 
@@ -66,7 +66,7 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Shows the actions of <paramref name="nodes"/> from now on. Resolves them in the background, cancelling a resolution still running for the previous nodes.
     /// </summary>
-    public void SetNodes(IReadOnlyList<Node> nodes)
+    public void SetNodes(IReadOnlyList<INode> nodes)
     {
         if (nodes.SequenceEqual(Nodes))
             return;
@@ -103,7 +103,7 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Runs the default actions of other nodes than <see cref="Nodes"/>, eg. of a double-clicked item while others are selected
     /// </summary>
-    public async Task RunDefaultActionsAsync(IReadOnlyList<Node> nodes)
+    public async Task RunDefaultActionsAsync(IReadOnlyList<INode> nodes)
     {
         var actions = await _resolver.GetActionsAsync(nodes, _context);
         await _runner.RunAsync([.. actions.Where(action => action.IsDefault)]);
@@ -116,7 +116,7 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
         _resolutionCancellation = null;
     }
 
-    private async Task<IReadOnlyList<NodeAction>> ResolveAsync(IReadOnlyList<Node> nodes, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<NodeAction>> ResolveAsync(IReadOnlyList<INode> nodes, CancellationToken cancellationToken)
     {
         IReadOnlyList<NodeAction> actions;
         try

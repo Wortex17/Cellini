@@ -1,8 +1,7 @@
 using Cellini.Core.Actions;
 using Cellini.Core.Desktop;
-using Cellini.Core.VFS;
+using Cellini.Core.Tests.VFS;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Cellini.Core.Tests.VFS.VirtualFileSystemTests;
 
 namespace Cellini.Core.Tests.Actions;
 
@@ -21,7 +20,7 @@ public class NodeActionProviderTests
 
         Assert.Equal(NodeActionIds.Enter, enter.Id);
         Assert.True(enter.IsDefault);
-        Assert.Equal(FolderPath("a/b"), browser.LocationPath);
+        Assert.Equal(NodeActionTestNodes.PathOf("a/b"), browser.LocationPath);
     }
 
     [Fact]
@@ -29,7 +28,7 @@ public class NodeActionProviderTests
     {
         using var nodes = new NodeActionTestNodes("a/", "a/b/", "a/c/");
         using var browser = await nodes.CreateBrowserAtAsync("a");
-        var host = new RecordingFacetBrowserHost();
+        var host = new RecordingBrowserHost();
         var provider = new BrowsingNodeActionProvider(NullLogger<BrowsingNodeActionProvider>.Instance);
 
         var actions = await provider.GetActionsAsync([await nodes.GetAsync("a/b"), await nodes.GetAsync("a/c")], new NodeActionContext(browser, host), CancellationToken.None);
@@ -38,8 +37,8 @@ public class NodeActionProviderTests
 
         Assert.Equal(NodeActionIds.OpenInNewBrowsers, open.Id);
         Assert.NotNull(open.ConfirmationQuestion);
-        Assert.Equal([FolderPath("a/b"), FolderPath("a/c")], host.OpenedLocations);
-        Assert.Equal(FolderPath("a"), browser.LocationPath);
+        Assert.Equal([NodeActionTestNodes.PathOf("a/b"), NodeActionTestNodes.PathOf("a/c")], host.OpenedLocations);
+        Assert.Equal(NodeActionTestNodes.PathOf("a"), browser.LocationPath);
     }
 
     [Fact]
@@ -61,7 +60,7 @@ public class NodeActionProviderTests
         using var browser = await nodes.CreateBrowserAtAsync("a");
         var provider = new BrowsingNodeActionProvider(NullLogger<BrowsingNodeActionProvider>.Instance);
 
-        var actions = await provider.GetActionsAsync([browser.LocationNode!], new NodeActionContext(browser, new RecordingFacetBrowserHost()), CancellationToken.None);
+        var actions = await provider.GetActionsAsync([browser.LocationNode!], new NodeActionContext(browser, new RecordingBrowserHost()), CancellationToken.None);
 
         Assert.Empty(actions);
     }
@@ -106,10 +105,10 @@ public class NodeActionProviderTests
         using var nodes = new NodeActionTestNodes();
         var provider = new DesktopShellNodeActionProvider(new RecordingDesktopShell());
 
-        var actions = await provider.GetActionsAsync([nodes.Store.RootNode], NodeActionContext.Empty, CancellationToken.None);
+        var actions = await provider.GetActionsAsync([nodes.Graph.Root], NodeActionContext.Empty, CancellationToken.None);
 
-        Assert.DoesNotContain(actions, action => action.Id == NodeActionIds.Reveal && action.Nodes.Contains(nodes.Store.RootNode));
+        Assert.DoesNotContain(actions, action => action.Id == NodeActionIds.Reveal && action.Nodes.Contains(nodes.Graph.Root));
     }
 
-    private static string NativePath(string relativePath) => VFSPaths.ToNativePath(FolderPath(relativePath))!;
+    private static string NativePath(string relativePath) => TestFileSystem.NativePath(relativePath);
 }

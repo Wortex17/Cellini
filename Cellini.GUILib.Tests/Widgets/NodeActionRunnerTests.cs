@@ -1,7 +1,5 @@
 using Cellini.Core.Actions;
-using Cellini.Core.Nodes;
-using Cellini.Core.Paths;
-using Cellini.Core.Store;
+using Cellini.Core.NodeGraphR2;
 using Cellini.GUILib.Widgets.NodeActions;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -78,26 +76,22 @@ public class NodeActionRunnerTests
 
         Assert.True(confirmation.Items[0].IsDone);
         Assert.Equal("windows (2 left)", confirmation.AcceptLabel);
-        Assert.Equal(["b", "c"], confirmation.RemainingNodes.Select(node => node.Attributes.DisplayName));
+        Assert.Equal(["b", "c"], confirmation.RemainingNodes.Select(node => node.Name));
     }
 
-    private static NodeAction CreateAction(string id, IReadOnlyList<Node> nodes, List<string> log, bool confirm = false)
+    private static NodeAction CreateAction(string id, IReadOnlyList<INode> nodes, List<string> log, bool confirm = false)
         => new(id, id, nodes, (targets, _) =>
         {
-            log.Add($"{id} {string.Join(',', targets.Select(target => target.Attributes.DisplayName))}");
+            log.Add($"{id} {string.Join(',', targets.Select(target => target.Name))}");
             return Task.CompletedTask;
         })
         {
             ConfirmationQuestion = confirm ? $"{id}?" : null,
         };
 
-    private static async Task<IReadOnlyList<Node>> CreateNodesAsync(params string[] names)
+    private static Task<IReadOnlyList<INode>> CreateNodesAsync(params string[] names)
     {
-        var store = new NodeStore(new FlatNodeProvider(names), NullLogger<NodeStore>.Instance);
-        var nodes = new List<Node>();
-        foreach (var name in names)
-            nodes.Add((await store.ResolveAsync(NodePath.Parse($"test:///{name}"))).Node!);
-        return nodes;
+        return Task.FromResult<IReadOnlyList<INode>>([.. names.Select(name => new TestNode(NodePath.Root.Append(name)))]);
     }
 
     private sealed class ScriptedPresenter(Action<NodeActionConfirmationViewModel> answer) : INodeActionConfirmationPresenter
@@ -110,28 +104,26 @@ public class NodeActionRunnerTests
     }
 
     /// <summary>
-    /// A root with the given files as children
+    /// A node that only has an identity and a path, as the runner never looks further
     /// </summary>
-    private sealed class FlatNodeProvider(string[] names) : INodeRootProvider
+    private sealed class TestNode(NodePath path) : INode
     {
-        public string Name => "Flat";
+        public Guid Id { get; } = Guid.NewGuid();
 
-        public string Scheme => "test";
+        public NodePath Path => path;
 
-        public NodeAttributes DescribeRoot() => new("Root", IsContainer: true);
+        public string Name => path.Name;
 
-        public ValueTask<NodeDescriptor?> DiscoverChildAsync(Node parent, string segment, CancellationToken cancellationToken)
-            => ValueTask.FromResult(names.Contains(segment) ? new NodeDescriptor(segment, new NodeAttributes(segment, IsContainer: false)) : null);
+        public bool IsDetached => false;
 
-        public ValueTask<IReadOnlyList<NodeDescriptor>> DiscoverChildrenAsync(Node parent, CancellationToken cancellationToken)
-            => ValueTask.FromResult<IReadOnlyList<NodeDescriptor>>([.. names.Select(name => new NodeDescriptor(name, new NodeAttributes(name, IsContainer: false)))]);
+        public ChildrenListingState ChildrenState => ChildrenListingState.NotListed;
 
-        public void StartObservingNode(Node node, INodeStore store)
+        public NodeError? ChildrenError => null;
+
+        public event EventHandler<NodeChangedEventArgs>? Changed
         {
-        }
-
-        public void StopObservingNode(Node node)
-        {
+            add { }
+            remove { }
         }
     }
 }

@@ -1,5 +1,5 @@
 using Cellini.Core.Actions;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.GUILib.Widgets.NodeActions;
@@ -24,7 +24,7 @@ public sealed class NodeActionRunner
     /// <remarks>Failing actions are logged; the others still run.</remarks>
     public async Task RunAsync(IReadOnlyList<NodeAction> actions)
     {
-        var runs = new List<(NodeAction Action, IReadOnlyList<Node> Nodes)>();
+        var runs = new List<(NodeAction Action, IReadOnlyList<INode> Nodes)>();
         foreach (var action in actions)
         {
             if (action.ConfirmationQuestion is null || action.Nodes.Count < 2)
@@ -60,7 +60,7 @@ public sealed class NodeActionRunner
             await ExecuteAsync(action, nodes);
     }
 
-    private async Task ExecuteAsync(NodeAction action, IReadOnlyList<Node> nodes)
+    private async Task ExecuteAsync(NodeAction action, IReadOnlyList<INode> nodes)
     {
         _logger.LogInformation("Running the action {ActionId} on {NodeCount} nodes", action.Id, nodes.Count);
         try

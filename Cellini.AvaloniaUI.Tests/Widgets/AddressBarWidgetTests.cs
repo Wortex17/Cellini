@@ -2,8 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Cellini.AvaloniaUI.Threading;
 using Cellini.AvaloniaUI.Widgets;
-using Cellini.Core.Browsing;
-using Cellini.Core.Paths;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets.AddressBar;
@@ -30,10 +30,12 @@ public sealed class AddressBarWidgetTests : IDisposable
     public Task BackHistoryMenu_ClickGoesBackAndMiddleClickOpensNewWindow() => Headless.Run(async () =>
     {
         using var coreServices = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
-        var store = coreServices.Store;
-        using var browser = new FacetBrowser(store, NullLogger<FacetBrowser>.Instance);
+        // The graph is strict about casing, and the temp folder may be given in another casing than the actual one
+        Assert.True(VFSPath.TryFromNativePath(_folder.FullName, out var folderPath));
+        _folderPath = await coreServices.PathCasingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
+        using var browser = new FacetBrowser(coreServices.NodeGraph, NullLogger<FacetBrowser>.Instance);
         var commands = new RecordingCommands();
-        using var viewModel = new AddressBarViewModel(browser, store, new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
+        using var viewModel = new AddressBarViewModel(browser, coreServices.PathCasingResolver, new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
         var widget = new AddressBarWidget { DataContext = viewModel };
         var window = Headless.Show(widget, height: 300);
         await browser.NavigateAsync(PathOf(""));
@@ -55,18 +57,12 @@ public sealed class AddressBarWidgetTests : IDisposable
 
         Headless.Click(backButton, MouseButton.Right);
         Headless.Click(FindMenuItems(backButton)[1], MouseButton.Left);
-        Assert.True(await Headless.WaitUntilAsync(() => browser.LocationPath == PathOf("") && !browser.IsResolvingLocation));
+        Assert.True(await Headless.WaitUntilAsync(() => browser.LocationPath == PathOf("") && !browser.IsMaterializingLocation));
         Assert.Equal([PathOf("alpha"), PathOf("beta")], browser.CaptureHistory()!.Forward);
         window.Close();
     });
 
-    private NodePath PathOf(string relativePath)
-    {
-        var nativePath = relativePath.Length == 0 ? _folder.FullName : Path.Combine(_folder.FullName, relativePath);
-        Assert.True(VFSPaths.TryFromNativePath(nativePath, out var path));
-        // The browser shows canonical paths, eg. with the actual casing
-        return path;
-    }
+    private NodePath PathOf(string relativePath) => relativePath.Length == 0 ? _folderPath! : _folderPath!.Append(relativePath);
 
     /// <returns>The entries of the open context menu of <paramref name="button"/>, empty if it is closed</returns>
     private static List<MenuItem> FindMenuItems(Button button)
@@ -93,4 +89,5 @@ public sealed class AddressBarWidgetTests : IDisposable
     }
 
     private readonly DirectoryInfo _folder;
+    private NodePath? _folderPath;
 }

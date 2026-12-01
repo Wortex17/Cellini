@@ -1,4 +1,4 @@
-using Cellini.Core.Browsing;
+using Cellini.Core.NodeGraphR2;
 
 namespace Cellini.GUILib.Sessions;
 

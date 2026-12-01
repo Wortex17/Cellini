@@ -14,6 +14,9 @@ public interface INodeGraph
     /// <returns>The root cnode of the local machine, <c>node:///</c>. Always known, usually virtual.</returns>
     ICNode Root { get; }
 
+    /// <returns>A name to show for <see cref="Root"/>, eg. <c>This PC</c>, given by the cnode provider.</returns>
+    string RootDisplayName { get; }
+
     /// <returns>The known cnode or fnode at <paramref name="path"/>, or <c>null</c>. Never discovers anything.</returns>
     INode? TryGetNode(NodePath path);
 

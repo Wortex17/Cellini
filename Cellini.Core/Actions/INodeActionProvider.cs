@@ -1,4 +1,4 @@
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 
 namespace Cellini.Core.Actions;
 
@@ -15,5 +15,5 @@ public interface INodeActionProvider
     string Name { get; }
 
     /// <returns>The actions this provider offers for <paramref name="nodes"/> in <paramref name="context"/>, none if it has nothing for them</returns>
-    ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken);
+    ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken);
 }

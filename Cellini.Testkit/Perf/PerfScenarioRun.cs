@@ -1,6 +1,5 @@
 using System.Diagnostics;
-using Cellini.Core.Paths;
-using Cellini.Core.Store;
+using Cellini.Core.NodeGraphR2;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets;
 using Cellini.Testkit.Synthetic;
@@ -19,9 +18,9 @@ public sealed class PerfScenarioRun
 
     public FacetBrowserWidgetViewModel Browser => Client.Browser;
 
-    public SyntheticNodeProvider Provider { get; }
+    public SyntheticCanonicalNodeProvider Provider { get; }
 
-    public INodeStore Store { get; }
+    public INodeGraph Graph { get; }
 
     public PerfScale Scale { get; }
 
@@ -37,12 +36,12 @@ public sealed class PerfScenarioRun
     /// </summary>
     public IReadOnlyList<string> Failures => _failures;
 
-    public PerfScenarioRun(PerfScenario scenario, IPerfClient client, SyntheticNodeProvider provider, INodeStore store, PerfScale scale, IUIDispatcher dispatcher)
+    public PerfScenarioRun(PerfScenario scenario, IPerfClient client, SyntheticCanonicalNodeProvider provider, INodeGraph graph, PerfScale scale, IUIDispatcher dispatcher)
     {
         Scenario = scenario;
         Client = client;
         Provider = provider;
-        Store = store;
+        Graph = graph;
         Scale = scale;
         _dispatcher = dispatcher;
     }

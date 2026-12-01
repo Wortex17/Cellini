@@ -1,4 +1,5 @@
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Actions;
@@ -17,17 +18,17 @@ public sealed class BrowsingNodeActionProvider : INodeActionProvider
 
     public string Name => "Browsing";
 
-    public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken)
+    public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken)
     {
         if (context.Browser is not { } browser)
             return ValueTask.FromResult<IReadOnlyList<NodeAction>>([]);
 
-        IReadOnlyList<Node> containers = [.. nodes.Where(node => node.Attributes.IsContainer && node != browser.LocationNode)];
+        IReadOnlyList<INode> containers = [.. nodes.Where(node => FsNodes.IsContainer(node) && node != browser.LocationNode)];
         if (containers.Count == 1)
         {
             var enter = new NodeAction(NodeActionIds.Enter, "Enter", containers, (targets, _) =>
             {
-                _logger.LogInformation("Entering {NodePath}", targets[0].Path);
+                _logger.LogInformation("Entering {Path}", targets[0].Path);
                 return browser.NavigateAsync(targets[0].Path);
             })
             {
@@ -42,9 +43,9 @@ public sealed class BrowsingNodeActionProvider : INodeActionProvider
         {
             var openInNewBrowsers = new NodeAction(NodeActionIds.OpenInNewBrowsers, "Open in new windows", containers, (targets, _) =>
             {
-                _logger.LogInformation("Opening {NodeCount} new browsers at {NodePaths}", targets.Count, targets.Select(target => target.Path));
+                _logger.LogInformation("Opening {NodeCount} new browsers at {Paths}", targets.Count, targets.Select(target => target.Path));
                 foreach (var target in targets)
-                    host.OpenFacetBrowser(target.Path);
+                    host.OpenBrowser(target.Path);
                 return Task.CompletedTask;
             })
             {

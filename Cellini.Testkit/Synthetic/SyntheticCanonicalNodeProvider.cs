@@ -17,6 +17,9 @@ public sealed class SyntheticCanonicalNodeProvider(SyntheticFolder root) : ICano
 {
     public IReadOnlyCollection<string> ImmediateFacets { get; } = [FsFacetData.Facet];
 
+    /// <returns>The name of the root folder of the tree.</returns>
+    public string RootDisplayName { get; } = root.Name;
+
     public event EventHandler<NodeChangeset>? ChangesetReported;
 
     /// <returns>Number of listings so far, for checks that a scenario did not list more than expected.</returns>

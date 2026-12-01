@@ -92,9 +92,10 @@ public partial class App : Application
         StartupLog.LogOptionErrors(_logger, developmentErrors);
         if (developmentOptions.MinimumDiscoveryTime is { } minimumDiscoveryTime)
             _logger.LogWarning("Every discovery takes at least {MinimumDiscoveryTime}, as asked by {OptionName}", minimumDiscoveryTime.ToString(), DevelopmentOptions.MinimumDiscoveryTimeOption);
-        // One for the whole app, so every window shares the VFS, the store and their watchers
+        // One for the whole app, so every window shares the VFS, the node graph and their watchers
         var coreServices = new CoreServices(new CoreServicesOptions { Development = developmentOptions }, _loggerFactory);
-        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, coreServices.Store, coreServices.ActionResolver, _loggerFactory);
+        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, coreServices.NodeGraph, coreServices.PathCasingResolver, coreServices.ActionResolver,
+            _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
         desktop.Exit += (_, e) =>
         {

@@ -1,56 +1,58 @@
 using System.Globalization;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
+using Cellini.GUILib.Nodes;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cellini.GUILib.Widgets.FolderContent;
 
 /// <summary>
-/// One entry of the <see cref="FolderContentViewModel"/>. Follows changes of its node.
+/// One entry of the <see cref="FolderContentViewModel"/>: a child cnode, shown by its <c>fs</c> data. Follows changes of the cnode and its data.
 /// </summary>
 public sealed class FolderItemViewModel : ObservableObject, IDisposable
 {
-    public Node Node { get; }
+    public ICNode Node { get; }
 
-    public string Name => Node.Attributes.DisplayName;
+    public string Name => NodeLabels.GetDataDisplayName(Node);
 
     /// <summary>
-    /// The node's path segment, used for sorting by name, so drives keep their letter order (<c>C:</c> before <c>D:</c>) whatever their labels
+    /// The node's name, used for sorting by name, so drives keep their letter order (<c>C:</c> before <c>D:</c>) whatever their labels
     /// </summary>
-    public string SortName => Node.Path.LastSegment?.Name ?? Name;
+    public string SortName => Node.Name;
 
-    public bool IsContainer => Node.Attributes.IsContainer;
+    public bool IsContainer => FsNodes.IsContainer(Node);
 
-    public bool IsHidden => Node.Attributes.IsHidden;
+    public bool IsHidden => FsData?.IsHidden ?? false;
 
     /// <summary>
     /// Whether the item is a link to another location, eg. a symbolic link or a junction
     /// </summary>
-    public bool IsLink => Node.Attributes.IsLink;
+    public bool IsLink => FsData?.IsLink ?? false;
 
     /// <returns>Hidden items are shown, but faded</returns>
     public double Opacity => IsHidden ? 0.55 : 1.0;
 
-    public DateTimeOffset? ModifiedTime => Node.Attributes.ModifiedTime;
+    public DateTimeOffset? ModifiedTime => FsData?.Entry.ModifiedTime;
 
-    public long? Size => Node.Attributes.Size;
+    public long? Size => FsData?.Entry.Size;
 
-    public string ModifiedText => Node.Attributes.ModifiedTime?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "";
+    public string ModifiedText => ModifiedTime?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "";
 
-    public string TypeText => Node.Attributes.TypeDescription ?? "";
+    public string TypeText => FsData?.TypeDescription ?? "";
 
-    public string SizeText => Node.Attributes.Size is { } size ? FormatSize(size) : "";
+    public string SizeText => Size is { } size ? FormatSize(size) : "";
 
-    public FolderItemViewModel(Node node, IUIDispatcher dispatcher)
+    public FolderItemViewModel(ICNode node, IUIDispatcher dispatcher)
     {
         Node = node;
         _dispatcher = dispatcher;
-        node.Changed += HandleNodeChanged;
+        _changes = new FsNodeChangeSubscription(node, HandleNodeChanged);
     }
 
     public void Dispose()
     {
-        Node.Changed -= HandleNodeChanged;
+        _changes.Dispose();
     }
 
     /// <returns>The size in Explorer style, rounded up to whole KB, eg. <c>1 KB</c> for a 10 byte file.</returns>
@@ -60,12 +62,15 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
         return string.Create(CultureInfo.CurrentCulture, $"{kilobytes:N0} KB");
     }
 
-    private void HandleNodeChanged(object? sender, NodeChangedEventArgs e)
+    private FsFacetData? FsData => FsNodes.GetFsData(Node);
+
+    private void HandleNodeChanged(NodeChangeKinds kinds)
     {
-        // A renamed node changes its path first, and its attributes once its folder is rediscovered
-        if (e.Kinds.HasFlag(NodeChangeKinds.Attributes) || e.Kinds.HasFlag(NodeChangeKinds.Path))
+        // A renamed node changes its path first, and its data once it is rematerialized
+        if ((kinds & (NodeChangeKinds.Data | NodeChangeKinds.FNodes | NodeChangeKinds.Path)) != 0)
             _dispatcher.RunOrPost(() => OnPropertyChanged(string.Empty));
     }
 
     private readonly IUIDispatcher _dispatcher;
+    private readonly FsNodeChangeSubscription _changes;
 }

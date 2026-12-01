@@ -1,19 +1,18 @@
 using System.Diagnostics.CodeAnalysis;
-using Cellini.Core.Browsing;
-using Cellini.Core.Paths;
+using Cellini.Core.NodeGraphR2;
 using Cellini.GUILib.Preferences;
 
 namespace Cellini.GUILib.Widgets;
 
 /// <summary>
-/// Stores the location of a <see cref="IFacetBrowser"/> in preferences whenever it changes, so a restored window opens there again.
+/// Stores the location of a <see cref="INodeGraphBrowser"/> in preferences whenever it changes, so a restored window opens there again.
 /// </summary>
 /// <remarks>Usually given the window preferences. Dispose to stop tracking.</remarks>
 public sealed class BrowserLocationTracker : IDisposable
 {
     public const string LocationKey = "browser.location";
 
-    public BrowserLocationTracker(IFacetBrowser browser, IUserPreferences preferences)
+    public BrowserLocationTracker(INodeGraphBrowser browser, IUserPreferences preferences)
     {
         _browser = browser;
         _preferences = preferences;
@@ -25,11 +24,11 @@ public sealed class BrowserLocationTracker : IDisposable
         _browser.LocationChanged -= HandleLocationChanged;
     }
 
-    /// <returns><c>false</c> if no location is stored, or it is no valid path</returns>
+    /// <returns><c>false</c> if no location is stored, or it is no valid <c>node://</c> path, eg. one in the old <c>vfs://</c> form</returns>
     public static bool TryGetStoredLocation(IUserPreferences preferences, [NotNullWhen(true)] out NodePath? location)
     {
         location = null;
-        return preferences.TryGetValue<string>(LocationKey, out var text) && NodePath.TryParse(text, out location);
+        return preferences.TryGetValue<string>(LocationKey, out var text) && NodePath.TryParse(text, out location) && location.Scheme == NodePath.NodeScheme;
     }
 
     private void HandleLocationChanged(object? sender, EventArgs e)
@@ -38,6 +37,6 @@ public sealed class BrowserLocationTracker : IDisposable
             _preferences.SetValue(LocationKey, location.ToString());
     }
 
-    private readonly IFacetBrowser _browser;
+    private readonly INodeGraphBrowser _browser;
     private readonly IUserPreferences _preferences;
 }

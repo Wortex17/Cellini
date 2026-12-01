@@ -1,37 +1,40 @@
 using System.Collections.ObjectModel;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.GUILib.Collections;
+using Cellini.GUILib.Nodes;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cellini.GUILib.Widgets.FolderTree;
 
 /// <summary>
-/// A folder in the <see cref="FolderTreeViewModel"/>, or a placeholder child that makes a not yet discovered folder expandable.
+/// A folder in the <see cref="FolderTreeViewModel"/>, or a placeholder child that makes a not yet listed folder expandable.
 /// </summary>
 public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
 {
     /// <returns>The folder, <c>null</c> for a placeholder</returns>
-    public Node? Node { get; }
+    public ICNode? Node { get; }
 
     public bool IsPlaceholder => Node is null;
 
-    public string Name => Node?.Attributes.DisplayName ?? "Loading…";
+    public string Name => Node is null ? "Loading…" : NodeLabels.GetDataDisplayName(Node);
 
-    public bool IsHidden => Node?.Attributes.IsHidden ?? false;
+    public bool IsHidden => FsData?.IsHidden ?? false;
 
     /// <summary>
     /// Whether the folder is a link to another location, eg. a symbolic link or a junction
     /// </summary>
-    public bool IsLink => Node?.Attributes.IsLink ?? false;
+    public bool IsLink => FsData?.IsLink ?? false;
 
     public double Opacity => IsHidden || IsPlaceholder ? 0.55 : 1.0;
 
     public ObservableCollection<FolderTreeItemViewModel> Children { get; } = [];
 
     /// <summary>
-    /// Whether the children are shown. Expanding reports the folder as <see cref="NodeViewState.Expanded"/>, which discovers and observes its children.
+    /// Whether the children are shown. Expanding pins the folder with an expansion for its subfolders, which lists and watches them.
     /// </summary>
+    /// <remarks>Collapsing removes the pin, so the graph discards the children. Expanding again lists them anew.</remarks>
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -40,49 +43,52 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
             if (Node is null || !SetProperty(ref _isExpanded, value))
                 return;
             if (value)
-                _expandedLease ??= _tree.Browser.AcquireViewState(Node, NodeViewState.Expanded);
+            {
+                _expansionPin ??= _tree.ExpandFolders(Node);
+            }
             else
             {
-                // Keep the known children, like Explorer does; they refresh on the next expansion
-                _expandedLease?.Dispose();
-                _expandedLease = null;
+                _expansionPin?.Dispose();
+                _expansionPin = null;
             }
         }
     }
 
-    internal FolderTreeItemViewModel(Node? node, FolderTreeViewModel tree)
+    internal FolderTreeItemViewModel(ICNode? node, FolderTreeViewModel tree)
     {
         Node = node;
         _tree = tree;
         if (node is null)
             return;
-        node.Changed += HandleNodeChanged;
+        _changes = new FsNodeChangeSubscription(node, HandleNodeChanged);
         SyncChildren();
     }
 
     public void Dispose()
     {
-        if (Node is not null)
-            Node.Changed -= HandleNodeChanged;
-        _expandedLease?.Dispose();
-        _expandedLease = null;
+        _changes?.Dispose();
+        _expansionPin?.Dispose();
+        _expansionPin = null;
         foreach (var child in Children)
             child.Dispose();
         Children.Clear();
     }
 
-    private void HandleNodeChanged(object? sender, NodeChangedEventArgs e)
+    private FsFacetData? FsData => Node is null ? null : FsNodes.GetFsData(Node);
+
+    /// <remarks>Raised from the graph's update loop.</remarks>
+    private void HandleNodeChanged(NodeChangeKinds kinds)
     {
         _tree.Dispatcher.RunOrPost(() =>
         {
-            if (e.Kinds.HasFlag(NodeChangeKinds.Attributes))
+            if ((kinds & (NodeChangeKinds.Data | NodeChangeKinds.FNodes)) != 0)
             {
                 OnPropertyChanged(nameof(Name));
                 OnPropertyChanged(nameof(IsHidden));
                 OnPropertyChanged(nameof(IsLink));
                 OnPropertyChanged(nameof(Opacity));
             }
-            if (e.Kinds.HasFlag(NodeChangeKinds.Children) || e.Kinds.HasFlag(NodeChangeKinds.DiscoveryState))
+            if ((kinds & (NodeChangeKinds.Children | NodeChangeKinds.State | NodeChangeKinds.FNodes | NodeChangeKinds.Data)) != 0)
                 SyncChildren();
         });
     }
@@ -96,10 +102,11 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
         List<FolderTreeItemViewModel> desiredChildren;
         switch (node.ChildrenState)
         {
-            case NodeChildrenState.Discovered:
-                desiredChildren = [.. NodeOrdering.OrderForDisplay(node.Children.Where(child => child.Attributes.IsContainer)).Select(GetOrCreateChild)];
+            case ChildrenListingState.Listed or ChildrenListingState.Relisting or ChildrenListingState.PartiallyListed:
+                // The expansion of the folder content may list files too
+                desiredChildren = [.. NodeOrdering.OrderForDisplay(node.Children.Where(FsNodes.IsContainer)).Select(GetOrCreateChild)];
                 break;
-            case NodeChildrenState.NotDiscovered when node.Attributes.IsContainer:
+            case ChildrenListingState.NotListed or ChildrenListingState.Listing when FsNodes.IsContainer(node):
                 // Show an expander until we know whether there are subfolders
                 _placeholder ??= new FolderTreeItemViewModel(null, _tree);
                 desiredChildren = [_placeholder];
@@ -119,7 +126,7 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
         _tree.HandleItemChildrenChanged();
     }
 
-    private FolderTreeItemViewModel GetOrCreateChild(Node childNode)
+    private FolderTreeItemViewModel GetOrCreateChild(ICNode childNode)
     {
         if (!_childrenByNodeId.TryGetValue(childNode.Id, out var child))
         {
@@ -130,8 +137,9 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
     }
 
     private readonly FolderTreeViewModel _tree;
+    private readonly FsNodeChangeSubscription? _changes;
     private readonly Dictionary<Guid, FolderTreeItemViewModel> _childrenByNodeId = [];
     private FolderTreeItemViewModel? _placeholder;
-    private IDisposable? _expandedLease;
+    private PinHandle? _expansionPin;
     private bool _isExpanded;
 }

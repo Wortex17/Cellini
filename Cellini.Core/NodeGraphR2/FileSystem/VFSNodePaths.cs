@@ -28,6 +28,26 @@ public static class VFSNodePaths
         return true;
     }
 
+    /// <summary>
+    /// Reads an address a user typed or pasted: a <c>node://</c> path, a <c>vfs://</c> path or an absolute native path, eg. <c>C:\Users</c>.
+    /// </summary>
+    /// <remarks>Keeps the casing as typed. Pass the result through a <see cref="INodePathCasingResolver"/> before navigating.</remarks>
+    /// <param name="error">Why <paramref name="text"/> is no address, for users</param>
+    public static bool TryParseAddress(string text, [NotNullWhen(true)] out NodePath? path, [NotNullWhen(false)] out string? error)
+    {
+        error = null;
+        if (NodePath.TryParse(text, out path) && path.Scheme == NodePath.NodeScheme)
+            return true;
+        if (VFSPath.TryParse(text, out var vfsPath) || VFSPath.TryFromNativePath(text, out vfsPath))
+        {
+            path = ToNodePath(vfsPath);
+            return true;
+        }
+        path = null;
+        error = $"'{text}' is neither a {NodePath.NodeScheme}:// or {VFSPath.Scheme}:// path nor an absolute native path.";
+        return false;
+    }
+
     /// <returns>The canonical cnode path of <paramref name="vfsPath"/>, eg. <c>node:///C:/dir</c> for <c>vfs:///C:/dir</c>.</returns>
     public static NodePath ToNodePath(VFSPath vfsPath)
     {

@@ -16,7 +16,7 @@ Reusable as they are, or as base for specialised widgets. Prefer extending these
 | Data grid | `Widgets.DataGrids.DataGridViewModel<TRow>` (abstract), `DataGridColumnViewModel<TRow>` | `Controls.DataGridWidget` (subclass of Avalonia's `DataGrid`) | Rows in columns; resizing, showing and hiding columns, sorting by header click (`IsSortingByHeaderEnabled`). Keeps widths, visibility and sort order in user preferences, resets when they are cleared. |
 | Choice menu | `Widgets.ChoiceMenu.ChoiceMenuViewModel`, `ChoiceMenuOptionViewModel` | `Widgets.ChoiceMenuButton` | Soft icon button showing the selected option's icon; opens a menu of all options, the selected one checked. |
 | Node icon | (properties, no view model) | `Controls.NodeIcon` | Folder or file glyph with plain badges side by side in the lower right corner: hidden (crossed-out eye outline), then link (arrow) in the corner. Fits any size. Badge size: `BadgeMaxRelativeSize` of the icon width (default 25%), within `BadgeMinSize`/`BadgeMaxSize` (7.5 to 24px) and at least `BadgeMinRelativeSize`; the absolute minimum wins on small icons. Sizes refer to the drawn glyph. |
-| Error page | `Widgets.FolderContent.ErrorPageViewModel` | `Widgets.ErrorPageWidget` | Web browser style error page (404, 403, …) with Retry and Go up. Currently tied to `IFacetBrowser`. |
+| Error page | `Widgets.FolderContent.ErrorPageViewModel` | `Widgets.ErrorPageWidget` | Web browser style error page (404, 403, …) with Retry and Go up. Currently tied to `INodeGraphBrowser`. |
 | Middle click | (an `ICommand`) | attached property `Controls.MiddleClick.Command` | Runs a command on a middle click, eg. to open something in a new window. Settable from styles and control themes; inside a menu it also closes the menu. Used by the history menus of the address bar. |
 | Loading spinner | (a boolean, eg. `IsLoading`) | style class `spinner` on a `MaterialIcon`, in `App.axaml` | Rotating loading icon. Bind `IsVisible` of the icon itself: it only animates while visible. Shown by the folder content and the status bar while loading. |
 
@@ -33,6 +33,8 @@ Reusable as they are, or as base for specialised widgets. Prefer extending these
 ## Widgets of the browser
 
 Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) for behaviour.
+
+They share one `INodeGraphBrowser`, which pins and materializes the location with `fs`. Each widget pins what it shows with its own expansion: the folder content expands the location with `fs`, the folder tree its root and every expanded item with `fs` and `folders-only`, and shows only containers. Collapsing a tree item removes its pin, so the graph discards the children.
 
 | Widget | View model | Avalonia | Built on |
 |---|---|---|---|
@@ -56,9 +58,11 @@ Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) 
 | Session windows | `AvaloniaUI.Windowing.SessionWindowHost`, `HostedWindow` | Shows the windows of the open sessions: restores, opens, switches and closes them. |
 | Session menu | `GUILib.Widgets.SessionMenu.SessionMenuViewModel`, `SessionMenuItemViewModel` | New window and session lists of the settings menu; shown by `StatusBarWidget`. |
 | Window placement | `GUILib.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `AvaloniaUI.Windowing.WindowPlacementTracker` | Stores each window's size, position, maximized state and screen, and the session's last placement; restores them, kept on the current screens; default and cascaded placements; `--session`, `--window` and `--ignore-window-placement` on the command line. |
-| Browser location | `GUILib.Widgets.BrowserLocationTracker` | Stores a browser's location in the window preferences, so a restored window opens there. |
+| Browser location | `GUILib.Widgets.BrowserLocationTracker` | Stores a browser's location in the window preferences, so a restored window opens there. Locations in the old `vfs://` form are ignored, so such windows open at the home folder once. |
+| Node labels | `GUILib.Nodes.NodeLabels` | Names to show for nodes and paths: the graph's root name, else the display name of the facet data, `fs` for cnodes. |
+| `fs` changes | `GUILib.Nodes.FsNodeChangeSubscription` | Follows a cnode and its `fs` fnode as one, as `fs` data changes on the fnode. Used by folder items and tree items. |
 | Appearance | `GUILib.Appearance.AppearanceSettings`, `ThemeMode` | App-wide theme mode, applied by `App.FollowAppearance`. |
-| UI dispatcher | `GUILib.Threading.IUIDispatcher`, `AvaloniaUI.Threading.AvaloniaUIDispatcher` | Marshals store events to the UI thread. |
+| UI dispatcher | `GUILib.Threading.IUIDispatcher`, `AvaloniaUI.Threading.AvaloniaUIDispatcher` | Marshals node graph events to the UI thread. |
 | Collection sync | `GUILib.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
 | Natural sorting | `GUILib.Text.NaturalStringComparer` | Explorer-like name order, `file2` before `file10`. |
 | Icon names | `AvaloniaUI.Converters.MaterialIconKindConverter` | Maps icon names from view models (eg. `WeatherNight`) to Material icons. |

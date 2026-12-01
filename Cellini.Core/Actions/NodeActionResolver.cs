@@ -1,5 +1,4 @@
-using Cellini.Core.Nodes;
-using Cellini.Core.Paths;
+using Cellini.Core.NodeGraphR2;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Actions;
@@ -9,7 +8,7 @@ namespace Cellini.Core.Actions;
 /// Caches the last results, so a selection that is asked for repeatedly, eg. by the status bar and then a context menu, resolves once.
 /// </summary>
 /// <remarks>
-/// A cached result is used while the nodes keep their paths and attributes, the context is the same and the result is younger than <see cref="CacheLifetime"/>.
+/// A cached result is used while the nodes keep their paths and the facet data of their fnodes, the context is the same and the result is younger than <see cref="CacheLifetime"/>.
 /// The lifetime covers what the resolver cannot see, eg. the user picking another default application in the system.
 /// </remarks>
 public sealed class NodeActionResolver : INodeActionResolver
@@ -25,7 +24,7 @@ public sealed class NodeActionResolver : INodeActionResolver
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public async ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken = default)
+    public async ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken = default)
     {
         if (nodes.Count == 0)
             return [];
@@ -69,15 +68,15 @@ public sealed class NodeActionResolver : INodeActionResolver
     }
 
     /// <summary>
-    /// Identifies a resolution: the same nodes in the same order, with the same paths and attributes, in the same context
+    /// Identifies a resolution: the same nodes in the same order, with the same paths and facet data, in the same context
     /// </summary>
-    /// <remarks>Attributes are replaced as a whole on change, so comparing them by reference finds every change.</remarks>
+    /// <remarks>Facet data is replaced as a whole on change, so comparing it by reference finds every change.</remarks>
     private sealed class CacheKey : IEquatable<CacheKey>
     {
-        public CacheKey(IReadOnlyList<Node> nodes, NodeActionContext context)
+        public CacheKey(IReadOnlyList<INode> nodes, NodeActionContext context)
         {
             _context = context;
-            _nodes = [.. nodes.Select(node => (node, node.Path, node.Attributes))];
+            _nodes = [.. nodes.Select(node => (node, node.Path, GetFacetData(node)))];
             var hash = new HashCode();
             hash.Add(context);
             foreach (var node in nodes)
@@ -91,9 +90,9 @@ public sealed class NodeActionResolver : INodeActionResolver
                 return false;
             for (var index = 0; index < _nodes.Length; index++)
             {
-                var (node, path, attributes) = _nodes[index];
-                var (otherNode, otherPath, otherAttributes) = other._nodes[index];
-                if (node != otherNode || !ReferenceEquals(attributes, otherAttributes) || path != otherPath)
+                var (node, path, data) = _nodes[index];
+                var (otherNode, otherPath, otherData) = other._nodes[index];
+                if (node != otherNode || path != otherPath || !data.SequenceEqual(otherData, ReferenceEqualityComparer.Instance))
                     return false;
             }
             return true;
@@ -103,8 +102,18 @@ public sealed class NodeActionResolver : INodeActionResolver
 
         public override int GetHashCode() => _hashCode;
 
+        private static IFacetNodeData[] GetFacetData(INode node)
+        {
+            return node switch
+            {
+                ICNode cnode => [.. cnode.FNodes.Select(fnode => fnode.Data)],
+                IFNode fnode => [fnode.Data],
+                _ => [],
+            };
+        }
+
         private readonly NodeActionContext _context;
-        private readonly (Node Node, NodePath Path, NodeAttributes Attributes)[] _nodes;
+        private readonly (INode Node, NodePath Path, IFacetNodeData[] Data)[] _nodes;
         private readonly int _hashCode;
     }
 

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
-using Cellini.Core.Browsing;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
+using Cellini.GUILib.Nodes;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets.NodeActions;
@@ -12,6 +13,7 @@ namespace Cellini.GUILib.Widgets.FolderContent;
 /// <summary>
 /// The content of the browser's location: its children as details list or icon grid, or an error page.
 /// </summary>
+/// <remarks>Expands a container location with <c>fs</c> while it shows it, so the graph lists its children and keeps them up to date.</remarks>
 public sealed class FolderContentViewModel : ObservableObject, IDisposable
 {
     /// <summary>
@@ -56,7 +58,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <returns>Whether the location is being resolved or its children are being discovered</returns>
+    /// <returns>Whether the location is being materialized or its children are being listed</returns>
     public bool IsLoading
     {
         get => _isLoading;
@@ -116,7 +118,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     /// <param name="preferences">The user's GUI settings; the grid keeps its layout in a scope of them</param>
     /// <param name="selectionActions">Follows the selection from now on; owned by the caller</param>
     /// <param name="locationActions">Follows the location, kept by the caller; owned by the caller</param>
-    public FolderContentViewModel(IFacetBrowser browser, IUIDispatcher dispatcher, IUserPreferences preferences, NodeActionsViewModel selectionActions, NodeActionsViewModel locationActions)
+    public FolderContentViewModel(INodeGraphBrowser browser, IUIDispatcher dispatcher, IUserPreferences preferences, NodeActionsViewModel selectionActions, NodeActionsViewModel locationActions)
     {
         _browser = browser;
         _dispatcher = dispatcher;
@@ -135,6 +137,8 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     {
         _browser.LocationChanged -= HandleLocationChanged;
         BindNode(null);
+        _expansionPin?.Dispose();
+        _expansionPin = null;
         ClearItems();
         Grid.Dispose();
         _gridPreferences.Dispose();
@@ -166,9 +170,10 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
 
     private void HandleLocationChanged(object? sender, EventArgs e) => _dispatcher.RunOrPost(Rebind);
 
-    private void HandleNodeChanged(object? sender, NodeChangedEventArgs e)
+    /// <remarks>Raised from the graph's update loop.</remarks>
+    private void HandleNodeChanged(NodeChangeKinds kinds)
     {
-        if (e.Kinds.HasFlag(NodeChangeKinds.Children) || e.Kinds.HasFlag(NodeChangeKinds.DiscoveryState) || e.Kinds.HasFlag(NodeChangeKinds.Attributes))
+        if ((kinds & (NodeChangeKinds.Children | NodeChangeKinds.State | NodeChangeKinds.FNodes | NodeChangeKinds.Data)) != 0)
             _dispatcher.RunOrPost(Refresh);
     }
 
@@ -179,32 +184,45 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
             BindNode(_browser.LocationNode);
             ClearItems();
             SetSelection([]);
+            Expand(_node);
         }
         Refresh();
     }
 
-    private void BindNode(Node? node)
+    private void BindNode(INode? node)
     {
-        if (_node is not null)
-            _node.Changed -= HandleNodeChanged;
+        _nodeChanges?.Dispose();
+        _nodeChanges = null;
         _node = node;
-        if (_node is not null)
-            _node.Changed += HandleNodeChanged;
+        // Fnode locations, eg. a.zip:archive:, are not shown yet
+        if (_node is ICNode cnode)
+            _nodeChanges = new FsNodeChangeSubscription(cnode, HandleNodeChanged);
+    }
+
+    /// <summary>
+    /// Replaces the expansion of the previous location, so only the shown location is listed and watched
+    /// </summary>
+    private void Expand(INode? node)
+    {
+        _expansionPin?.Dispose();
+        _expansionPin = node is ICNode && FsNodes.IsContainer(node)
+            ? _browser.Graph.Pin(node.Path, _fsFilter, new ExpansionQuery(_fsFilter))
+            : null;
     }
 
     private void Refresh()
     {
-        var node = _node;
-        IsLoading = _browser.IsResolvingLocation
-            || node is { IsDiscoveringChildren: true }
-            || node is { ChildrenState: NodeChildrenState.NotDiscovered, Attributes.IsContainer: true };
+        var node = _node as ICNode;
+        var isContainer = node is not null && FsNodes.IsContainer(node);
+        IsLoading = _browser.IsMaterializingLocation
+            || (isContainer && node!.ChildrenState is ChildrenListingState.NotListed or ChildrenListingState.Listing or ChildrenListingState.Relisting or ChildrenListingState.PartiallyListed);
 
         if (_browser.LocationError is { } locationError)
             ErrorPage = ErrorPageViewModel.ForError(locationError, _browser.LocationPath, _browser);
-        else if (node is { ChildrenState: NodeChildrenState.Failed, ChildrenError: { } childrenError })
+        else if (node is { ChildrenState: ChildrenListingState.Failed, ChildrenError: { } childrenError })
             ErrorPage = ErrorPageViewModel.ForError(childrenError, node.Path, _browser);
-        else if (node is { Attributes.IsContainer: false })
-            ErrorPage = ErrorPageViewModel.ForFile(node.Path, _browser);
+        else if (_node is { } location && !isContainer)
+            ErrorPage = ErrorPageViewModel.ForFile(location.Path, _browser);
         else if (ErrorPage is not null)
             ErrorPage = null;
 
@@ -221,7 +239,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         }
     }
 
-    private FolderItemViewModel GetOrCreateItem(Node node)
+    private FolderItemViewModel GetOrCreateItem(ICNode node)
     {
         if (!_itemsByNodeId.TryGetValue(node.Id, out var item))
         {
@@ -238,11 +256,15 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         _itemsByNodeId.Clear();
     }
 
-    private readonly IFacetBrowser _browser;
+    private static readonly FacetFilter _fsFilter = FacetFilter.Of(FsFacetData.Facet);
+
+    private readonly INodeGraphBrowser _browser;
     private readonly IUIDispatcher _dispatcher;
     private readonly UserPreferencesScope _gridPreferences;
     private readonly Dictionary<Guid, FolderItemViewModel> _itemsByNodeId = [];
-    private Node? _node;
+    private INode? _node;
+    private FsNodeChangeSubscription? _nodeChanges;
+    private PinHandle? _expansionPin;
     private FolderContentViewMode _viewMode;
     private bool _isLoading;
     private ErrorPageViewModel? _errorPage;

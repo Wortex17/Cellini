@@ -5,8 +5,9 @@ using Avalonia.Input;
 using Cellini.AvaloniaUI.Threading;
 using Cellini.AvaloniaUI.Widgets;
 using Cellini.Core.Actions;
-using Cellini.Core.Browsing;
 using Cellini.Core.Desktop;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Preferences;
 using Cellini.GUILib.Widgets.FolderContent;
@@ -27,7 +28,7 @@ public sealed class FolderContentWidgetTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "alpha"));
         File.WriteAllText(Path.Combine(_folder.FullName, "beta.txt"), "");
         _coreServices = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => _shell }, NullLoggerFactory.Instance);
-        _browser = new FacetBrowser(_coreServices.Store, NullLogger<FacetBrowser>.Instance);
+        _browser = new FacetBrowser(_coreServices.NodeGraph, NullLogger<FacetBrowser>.Instance, FacetFilter.Of(FsFacetData.Facet));
         var resolver = _coreServices.ActionResolver;
         var context = new NodeActionContext(_browser, null);
         var runner = new NodeActionRunner(null, NullLogger<NodeActionRunner>.Instance);
@@ -53,7 +54,7 @@ public sealed class FolderContentWidgetTests : IDisposable
         Select(widget, viewModel, "alpha");
         window.Press(Key.Enter, PhysicalKey.Enter);
 
-        Assert.True(await Headless.WaitUntilAsync(() => IsAt(Path.Combine(_folder.FullName, "alpha"))));
+        Assert.True(await Headless.WaitUntilAsync(() => IsAt(_folderPath.Append("alpha"))));
         Assert.Empty(_shell.OpenedPaths);
         window.Close();
     });
@@ -67,8 +68,8 @@ public sealed class FolderContentWidgetTests : IDisposable
         window.Press(Key.Enter, PhysicalKey.Enter);
 
         Assert.True(await Headless.WaitUntilAsync(() => _shell.OpenedPaths.Count == 1));
-        Assert.Equal([Path.Combine(_folder.FullName, "beta.txt")], _shell.OpenedPaths[0]);
-        Assert.True(IsAt(_folder.FullName));
+        Assert.Equal([NativePathOf(_folderPath.Append("beta.txt"))], _shell.OpenedPaths[0]);
+        Assert.True(IsAt(_folderPath));
         window.Close();
     });
 
@@ -105,7 +106,7 @@ public sealed class FolderContentWidgetTests : IDisposable
         Assert.Equal(["Reveal in test shell"], FindMenuEntries(window).Select(entry => entry.Label));
         Headless.Click(window.FindVisible<MenuItem>().Single(), MouseButton.Left);
         Assert.True(await Headless.WaitUntilAsync(() => _shell.RevealedPaths.Count == 1));
-        Assert.Equal([_folder.FullName], _shell.RevealedPaths[0]);
+        Assert.Equal([NativePathOf(_folderPath)], _shell.RevealedPaths[0]);
         window.Close();
     });
 
@@ -115,8 +116,10 @@ public sealed class FolderContentWidgetTests : IDisposable
         var widget = new FolderContentWidget { DataContext = viewModel };
         var window = Headless.Show(widget);
         window.Closed += (_, _) => viewModel.Dispose();
-        Assert.True(VFSPaths.TryFromNativePath(_folder.FullName, out var path));
-        _ = _browser.NavigateAsync(path);
+        // The graph is strict about casing, and the temp folder may be given in another casing than the actual one
+        Assert.True(VFSPath.TryFromNativePath(_folder.FullName, out var folderPath));
+        _folderPath = await _coreServices.PathCasingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
+        _ = _browser.NavigateAsync(_folderPath);
         Assert.True(await Headless.WaitUntilAsync(() => _browser.LocationNode is not null && !viewModel.IsLoading && viewModel.Items.Count == 2));
         return (window, widget, viewModel);
     }
@@ -135,8 +138,13 @@ public sealed class FolderContentWidgetTests : IDisposable
         return [.. window.FindVisible<MenuItem>().Select(entry => entry.Header).OfType<NodeActionMenuItemViewModel>()];
     }
 
-    private bool IsAt(string nativePath)
-        => VFSPaths.TryFromNativePath(nativePath, out var path) && path.Equals(_browser.LocationPath) && _browser.LocationNode is not null;
+    private bool IsAt(NodePath path) => path.Equals(_browser.LocationPath) && _browser.LocationNode is not null;
+
+    private static string NativePathOf(NodePath path)
+    {
+        Assert.True(VFSNodePaths.TryToVFSPath(path, out var vfsPath));
+        return vfsPath.ToNativePath()!;
+    }
 
     /// <summary>
     /// Records what it is asked to open and reveal; <c>.txt</c> files open with "Test Editor"
@@ -166,6 +174,7 @@ public sealed class FolderContentWidgetTests : IDisposable
     }
 
     private readonly DirectoryInfo _folder;
+    private NodePath _folderPath = NodePath.Root;
     private readonly RecordingDesktopShell _shell = new();
     private readonly CoreServices _coreServices;
     private readonly FacetBrowser _browser;

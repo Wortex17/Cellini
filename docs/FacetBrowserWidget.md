@@ -2,7 +2,7 @@
 
 Status: first version, file browser paradigm only.
 
-The facet browser widget is an Explorer-like client for one `IFacetBrowser` (see [FacetBrowserDesign.md](FacetBrowserDesign.md) for the model behind it).
+The facet browser widget is an Explorer-like client for one `INodeGraphBrowser` over the node graph (see design/NodeGraph.md in the workspace repo for the model behind it).
 It is made of independent pane widgets, so panes can be reused or recombined later, eg. a tree without a content pane.
 All widgets, including the generic ones the panes are built on, are listed in [Widgets.md](Widgets.md).
 
@@ -47,8 +47,8 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 | Error page | `FolderContent.ErrorPageViewModel` | `ErrorPageWidget` |
 | Status bar | `StatusBar.StatusBarViewModel` | `StatusBarWidget` |
 
-- View models live in `Cellini.GUILib` and reference no UI framework. Panes only share the `IFacetBrowser` (and the store), not each other, except the status bar, which summarises the folder content.
-- Store events may arrive on any thread. View models marshal them via `IUIDispatcher`; the Avalonia client implements it with `Dispatcher.UIThread`.
+- View models live in `Cellini.GUILib` and reference no UI framework. Panes only share the `INodeGraphBrowser` (and its graph), not each other, except the status bar, which summarises the folder content.
+- Node graph events arrive on the graph's update loop. View models marshal them via `IUIDispatcher`; the Avalonia client implements it with `Dispatcher.UIThread`.
 - `FacetBrowserWidgetViewModel` must be created on the UI thread, so the browser raises its events there.
 
 ### Address bar
@@ -61,17 +61,17 @@ All widgets, including the generic ones the panes are built on, are listed in [W
   Soft buttons are dense like FinPress's status bar buttons (`Padding="8,3"`, 14px icons); the address bar makes them square and as high as the address field.
   Disabled ones only fade their icon and do not react to hover, so they draw less attention than enabled ones.
 - The address shows as breadcrumbs. Each crumb navigates to that ancestor. Crumbs use the display name of known nodes, eg. `Local Disk (C:)` instead of `C:`.
-- Clicking empty space in the bar turns it into a text field with the canonical `vfs://` path.
-  - Enter navigates. Accepted are `vfs://` paths and absolute native paths (`C:\Users`, `/home/me`).
+- Clicking empty space in the bar turns it into a text field with the canonical `node://` path.
+  - Enter navigates. Accepted are `node://` and `vfs://` paths and absolute native paths (`C:\Users`, `/home/me`). The casing is looked up first, as the graph is strict about casing.
   - Escape or leaving the field cancels.
   - Invalid input keeps the field open and marks it, with the reason as tool tip.
 
 ### Folder tree
 
 - Mirrors the navigation pane of Explorer: shows folders only.
-- The store root (`vfs:///`) is not shown. Its children are the top level, ie. the drive letters on Windows and the folders of `/` on Linux. The root is always expanded.
+- The graph's root (`node:///`) is not shown. Its children are the top level, ie. the drive letters on Windows and the folders of `/` on Linux. The root is always expanded.
 - Folders load their children lazily on expansion. Until then they show a placeholder child, so they are expandable.
-- Expanding a folder reports it as `Expanded` to the store, which lists and watches it. Collapsing releases that again.
+- Expanding a folder pins it with an expansion for its subfolders, so the graph lists and watches it. Collapsing removes the pin, and the graph discards the children; expanding again lists them anew.
 - The tree highlights the browser's location, expanding the ancestors as needed. A location at the root, a file or an error highlights nothing.
 - A single click on a folder navigates there.
 - No horizontal scrolling. Long names are trimmed and show in full as tool tip.
@@ -92,7 +92,7 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 - Multiple selection with Ctrl and Shift.
 - Enter runs the default actions of the selection, a double click those of the item under the pointer: entering a folder, opening files with their default applications. See [Actions](#actions).
 - Right-clicking an item shows the selection's actions; an item outside the selection becomes the selection first, like in Explorer. Right-clicking empty space shows the location's actions.
-- Shows "Loading…" while the location resolves and has no items yet, and "This folder is empty." for empty folders.
+- Shows "Loading…" while the location materializes or is listed and has no items yet, and "This folder is empty." for empty folders.
 
 ### Error pages
 
@@ -104,9 +104,9 @@ Errors are handled like a web browser does, not like Explorer:
 
 | Page | When |
 |---|---|
-| 404 Not found | The path does not resolve, eg. a typo, or the location was deleted while visiting it. |
+| 404 Not found | The path cannot be materialized, eg. a typo, or the location was deleted while visiting it. |
 | 403 Access denied | The folder exists, but listing it is not permitted. |
-| 400 Invalid address | The path does not belong to the store, eg. another scheme, or a Facet step that is not available. |
+| 400 Invalid address | The path does not belong to the graph, eg. another scheme, or a Facet step that is not available. |
 | 503 Unavailable | The location is temporarily not available, eg. a drive without medium. |
 | 500 Something went wrong | Any other failure. |
 | This is a file | The location is a file; showing file contents is not supported yet. |
@@ -115,7 +115,7 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 
 ### Status bar
 
-- Item count, selected item count, and "Loading…" while the location's children are being discovered.
+- Item count, selected item count, and "Loading…" while the location's children are being listed.
 - While items are selected, a button next to the selected count runs the selection's default actions, ie. what Enter does, and shows what that is, eg. "Open with Notepad++" or "Enter". The chevron beside it opens the selection's action menu, a fixed place for its context menu.
 - No item count while an error page is shown.
 - View mode switch (details, icons) on the right.

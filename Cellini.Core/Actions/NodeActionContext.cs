@@ -1,4 +1,4 @@
-using Cellini.Core.Browsing;
+using Cellini.Core.NodeGraphR2;
 
 namespace Cellini.Core.Actions;
 
@@ -9,12 +9,12 @@ namespace Cellini.Core.Actions;
 public sealed class NodeActionContext
 {
     /// <returns>The browser showing the nodes, eg. for entering a folder; <c>null</c> if there is none</returns>
-    public IFacetBrowser? Browser { get; }
+    public INodeGraphBrowser? Browser { get; }
 
     /// <returns>Opens further browsers, eg. new windows; <c>null</c> if the client cannot</returns>
-    public IFacetBrowserHost? BrowserHost { get; }
+    public INodeGraphBrowserHost? BrowserHost { get; }
 
-    public NodeActionContext(IFacetBrowser? browser, IFacetBrowserHost? browserHost)
+    public NodeActionContext(INodeGraphBrowser? browser, INodeGraphBrowserHost? browserHost)
     {
         Browser = browser;
         BrowserHost = browserHost;

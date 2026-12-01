@@ -1,4 +1,4 @@
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 
 namespace Cellini.Core.Actions;
 
@@ -53,18 +53,18 @@ public sealed class NodeAction
     public int Order { get; init; }
 
     /// <returns>The nodes the action applies to; part of the nodes it was resolved for, eg. only the files</returns>
-    public IReadOnlyList<Node> Nodes { get; }
+    public IReadOnlyList<INode> Nodes { get; }
 
     /// <summary>
     /// The question to ask before running the action on several nodes, eg. <c>Open 3 folders in new windows?</c>; <c>null</c> to run without asking
     /// </summary>
     /// <remarks>
-    /// Asking is up to the client. It may offer to run the action on single nodes, see <see cref="ExecuteAsync(IReadOnlyList{Node}, CancellationToken)"/>.
+    /// Asking is up to the client. It may offer to run the action on single nodes, see <see cref="ExecuteAsync(IReadOnlyList{INode}, CancellationToken)"/>.
     /// </remarks>
     public string? ConfirmationQuestion { get; init; }
 
     /// <param name="execute">Runs the action on the given nodes, which are <paramref name="nodes"/> or part of them</param>
-    public NodeAction(string id, string label, IReadOnlyList<Node> nodes, Func<IReadOnlyList<Node>, CancellationToken, Task> execute)
+    public NodeAction(string id, string label, IReadOnlyList<INode> nodes, Func<IReadOnlyList<INode>, CancellationToken, Task> execute)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(label);
@@ -83,7 +83,7 @@ public sealed class NodeAction
     /// Runs the action on part of its <see cref="Nodes"/>, eg. one of several folders to open in new windows
     /// </summary>
     /// <exception cref="ArgumentException">When <paramref name="nodes"/> holds a node that is not one of <see cref="Nodes"/></exception>
-    public Task ExecuteAsync(IReadOnlyList<Node> nodes, CancellationToken cancellationToken = default)
+    public Task ExecuteAsync(IReadOnlyList<INode> nodes, CancellationToken cancellationToken = default)
     {
         foreach (var node in nodes)
         {
@@ -95,6 +95,6 @@ public sealed class NodeAction
 
     public override string ToString() => $"{Id} ({Nodes.Count} nodes)";
 
-    private readonly Func<IReadOnlyList<Node>, CancellationToken, Task> _execute;
+    private readonly Func<IReadOnlyList<INode>, CancellationToken, Task> _execute;
     private readonly NodeActionTarget? _target;
 }

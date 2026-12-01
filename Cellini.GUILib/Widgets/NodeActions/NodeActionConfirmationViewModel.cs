@@ -1,5 +1,5 @@
 using Cellini.Core.Actions;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -19,7 +19,7 @@ public sealed class NodeActionConfirmationViewModel : ObservableObject
     public IReadOnlyList<NodeActionConfirmationItemViewModel> Items { get; }
 
     /// <returns>The nodes not run on one by one yet, which <see cref="AcceptCommand"/> runs on</returns>
-    public IReadOnlyList<Node> RemainingNodes => [.. Items.Where(item => !item.IsDone).Select(item => item.Node)];
+    public IReadOnlyList<INode> RemainingNodes => [.. Items.Where(item => !item.IsDone).Select(item => item.Node)];
 
     public string AcceptLabel
     {
@@ -51,7 +51,7 @@ public sealed class NodeActionConfirmationViewModel : ObservableObject
     public event EventHandler? Completed;
 
     /// <param name="execute">Runs the action on single nodes the user picks from <see cref="Items"/></param>
-    public NodeActionConfirmationViewModel(NodeAction action, Func<NodeAction, IReadOnlyList<Node>, Task> execute)
+    public NodeActionConfirmationViewModel(NodeAction action, Func<NodeAction, IReadOnlyList<INode>, Task> execute)
     {
         Action = action;
         Items = [.. action.Nodes.Select(node => new NodeActionConfirmationItemViewModel(node, () => RunSingleAsync(node)))];
@@ -66,7 +66,7 @@ public sealed class NodeActionConfirmationViewModel : ObservableObject
     /// </summary>
     public void Cancel() => Complete(NodeActionConfirmationResult.Cancelled);
 
-    private async Task RunSingleAsync(Node node)
+    private async Task RunSingleAsync(INode node)
     {
         if (Result is not null)
             return;
@@ -83,6 +83,6 @@ public sealed class NodeActionConfirmationViewModel : ObservableObject
         Completed?.Invoke(this, EventArgs.Empty);
     }
 
-    private readonly Func<NodeAction, IReadOnlyList<Node>, Task> _execute;
+    private readonly Func<NodeAction, IReadOnlyList<INode>, Task> _execute;
     private NodeActionConfirmationResult? _result;
 }

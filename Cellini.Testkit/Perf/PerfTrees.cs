@@ -1,4 +1,4 @@
-using Cellini.Core.Paths;
+using Cellini.Core.NodeGraphR2;
 using Cellini.Testkit.Synthetic;
 
 namespace Cellini.Testkit.Perf;
@@ -14,11 +14,11 @@ public static class PerfTrees
     public const int ManyFoldersFileCount = 100;
     public const int SmallFileCount = 20;
 
-    public static NodePath HugePath { get; } = SyntheticNodeProvider.GetPath("huge");
+    public static NodePath HugePath { get; } = SyntheticCanonicalNodeProvider.GetPath("huge");
 
-    public static NodePath ManyFoldersPath { get; } = SyntheticNodeProvider.GetPath("many-folders");
+    public static NodePath ManyFoldersPath { get; } = SyntheticCanonicalNodeProvider.GetPath("many-folders");
 
-    public static NodePath SmallPath { get; } = SyntheticNodeProvider.GetPath("small");
+    public static NodePath SmallPath { get; } = SyntheticCanonicalNodeProvider.GetPath("small");
 
     /// <summary>
     /// The root holds <c>huge</c> (50,000 files and 50 folders), <c>many-folders</c> (5,000 folders and 100 files) and <c>small</c> (20 files)

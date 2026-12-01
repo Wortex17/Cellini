@@ -1,6 +1,8 @@
 using System.IO.Abstractions;
 using Cellini.Core.Desktop;
 using Cellini.Core.Development;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging;
@@ -29,7 +31,20 @@ public sealed class CoreServicesOptions
         (virtualFileSystem, loggerFactory) => new VFSNodeProvider(virtualFileSystem, loggerFactory.CreateLogger<VFSNodeProvider>());
 
     /// <summary>
-    /// Development aids applied to the root provider, eg. slowing down discovery. Defaults to none.
+    /// Creates the cnode provider of the node graph, over the VFS. Defaults to a <see cref="VFSCanonicalNodeProvider"/>.
+    /// </summary>
+    public Func<IVirtualFileSystem, ILoggerFactory, ICanonicalNodeProvider> CreateCanonicalNodeProvider { get; init; } =
+        (virtualFileSystem, loggerFactory) => new VFSCanonicalNodeProvider(virtualFileSystem, loggerFactory.CreateLogger<VFSCanonicalNodeProvider>());
+
+    /// <summary>
+    /// Creates the facet providers of the node graph. Defaults to the <c>fs</c> provider, see <see cref="FsFacetProvider"/>.
+    /// </summary>
+    /// <remarks>Gets the cnode provider created by <see cref="CreateCanonicalNodeProvider"/>, before development aids wrap it, eg. to create the matching <c>fs</c> provider.</remarks>
+    public Func<ICanonicalNodeProvider, ILoggerFactory, IReadOnlyList<IFacetProvider>> CreateFacetProviders { get; init; } =
+        (_, loggerFactory) => [new FsFacetProvider(loggerFactory.CreateLogger<FsFacetProvider>())];
+
+    /// <summary>
+    /// Development aids applied to the root provider and the cnode provider, eg. slowing down discovery. Defaults to none.
     /// </summary>
     public DevelopmentOptions Development { get; init; } = DevelopmentOptions.None;
 

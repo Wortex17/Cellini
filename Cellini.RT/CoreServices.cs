@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Cellini.RT;
 
 /// <summary>
-/// The client independent objects of a Cellini process: the VFS, the root provider, the node store, the node graph, the desktop shell and the action resolver.
+/// The client independent objects of a Cellini process: the VFS, the root provider, the node store, the node graph with its providers, the desktop shell and the action resolver.
 /// Creates and owns them, and disposes them as one.
 /// </summary>
 /// <remarks>
@@ -28,8 +28,8 @@ public sealed class CoreServices : IDisposable
     public INodeStore Store { get; }
 
     /// <returns>
-    /// The node graph over the VFS backed cnode provider with <c>fs</c>. Owned by these services, so browsers never dispose it.
-    /// Exists next to <see cref="Store"/> until the clients switch over, see design/Refactoring.md, step 5.
+    /// The node graph, by default over the VFS backed cnode provider with <c>fs</c>. Owned by these services, so browsers never dispose it.
+    /// Browsed by the clients. Exists next to <see cref="Store"/> until the old model is removed, see design/Refactoring.md, step 5.
     /// </returns>
     public INodeGraph NodeGraph { get; }
 
@@ -69,11 +69,16 @@ public sealed class CoreServices : IDisposable
             AddOwned("node store", store);
             Store = store;
 
-            var nodeGraph = new NodeGraph(
-                new VFSCanonicalNodeProvider(virtualFileSystem, loggerFactory.CreateLogger<VFSCanonicalNodeProvider>()),
-                new FacetProviderLocator([new FsFacetProvider(loggerFactory.CreateLogger<FsFacetProvider>())]),
-                virtualFileSystem,
-                loggerFactory.CreateLogger<NodeGraph>());
+            var canonicalProvider = options.CreateCanonicalNodeProvider(virtualFileSystem, loggerFactory);
+            AddOwned("cnode provider", canonicalProvider);
+            var facetProviders = options.CreateFacetProviders(canonicalProvider, loggerFactory);
+            foreach (var facetProvider in facetProviders)
+                AddOwned("facet provider", facetProvider);
+            var graphCanonicalProvider = options.Development.WrapCanonicalNodeProvider(canonicalProvider, loggerFactory);
+            if (graphCanonicalProvider != canonicalProvider)
+                AddOwned("development cnode provider", graphCanonicalProvider);
+
+            var nodeGraph = new NodeGraph(graphCanonicalProvider, new FacetProviderLocator(facetProviders), virtualFileSystem, loggerFactory.CreateLogger<NodeGraph>());
             AddOwned("node graph", nodeGraph);
             NodeGraph = nodeGraph;
             PathCasingResolver = new VFSNodePathCasingResolver(virtualFileSystem, loggerFactory.CreateLogger<VFSNodePathCasingResolver>());

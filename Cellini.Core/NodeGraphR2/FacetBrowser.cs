@@ -112,26 +112,33 @@ public sealed class FacetBrowser : INodeGraphBrowser
         LocationPath = path;
         LocationError = null;
         IsMaterializingLocation = true;
+        var previousPin = _locationPin;
+        _locationPin = null;
         SetLocation(null, null);
-        LocationChanged?.Invoke(this, EventArgs.Empty);
 
         PinHandle? pin = null;
         MaterializationResult result;
         try
         {
+            // Pins the new location before anything is released, so a cleanup caused by the release or by handlers of LocationChanged,
+            // eg. a widget dropping the expansion of the previous location, keeps the new location
+            Task<PinnedMaterializationResult> materializing;
             if (path == Graph.Root.Path)
             {
                 // The root is always known, also while virtual, so it cannot fail like other virtual cnodes
-                pin = Graph.Pin(path, _locationFilter);
-                result = MaterializationResult.Success(Graph.Root);
+                materializing = Task.FromResult(new PinnedMaterializationResult(Graph.Pin(path, _locationFilter), MaterializationResult.Success(Graph.Root)));
             }
             else
             {
-                (pin, result) = await Graph.PinAndMaterializeAsync(path, _locationFilter);
+                materializing = Graph.PinAndMaterializeAsync(path, _locationFilter);
             }
+            previousPin?.Dispose();
+            LocationChanged?.Invoke(this, EventArgs.Empty);
+            (pin, result) = await materializing;
         }
         catch (Exception exception)
         {
+            previousPin?.Dispose();
             // Callers usually do not await navigations, so show the failure instead of losing it in a task nobody observes
             _logger.LogError(exception, "Navigating to {Path} failed unexpectedly", path);
             result = MaterializationResult.Failure(NodeError.FromException(exception));

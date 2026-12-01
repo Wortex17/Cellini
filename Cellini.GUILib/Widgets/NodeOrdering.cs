@@ -1,17 +1,18 @@
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 
 namespace Cellini.GUILib.Widgets;
 
 /// <summary>
-/// Explorer-like ordering: containers first, then by path segment, ignoring case.
+/// Explorer-like ordering: containers first, then by name, ignoring case.
 /// </summary>
-/// <remarks>Orders by segment rather than display name, so drives keep their letter order (<c>C:</c> before <c>D:</c>) regardless of their labels.</remarks>
+/// <remarks>Orders by node name rather than display name, so drives keep their letter order (<c>C:</c> before <c>D:</c>) regardless of their labels.</remarks>
 public static class NodeOrdering
 {
-    public static IEnumerable<Node> OrderForDisplay(IEnumerable<Node> nodes)
+    public static IEnumerable<T> OrderForDisplay<T>(IEnumerable<T> nodes) where T : INode
     {
         return nodes
-            .OrderByDescending(node => node.Attributes.IsContainer)
-            .ThenBy(node => node.Path.LastSegment?.Name ?? "", StringComparer.OrdinalIgnoreCase);
+            .OrderByDescending(node => FsNodes.IsContainer(node))
+            .ThenBy(node => node.Name, StringComparer.OrdinalIgnoreCase);
     }
 }

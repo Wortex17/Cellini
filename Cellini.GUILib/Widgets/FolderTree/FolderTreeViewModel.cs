@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
-using Cellini.Core.Browsing;
-using Cellini.Core.Nodes;
-using Cellini.Core.Paths;
-using Cellini.Core.Store;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.GUILib.Collections;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,8 +11,9 @@ namespace Cellini.GUILib.Widgets.FolderTree;
 /// Folder tree of a browser, like the navigation pane of Explorer. Highlights the browser's location and navigates on selection.
 /// </summary>
 /// <remarks>
-/// The store root itself is not shown, its children (the drives on Windows) are the top level.
+/// The graph's root itself is not shown, its children (the drives on Windows) are the top level.
 /// The root is always expanded. A location at the root highlights nothing.
+/// Expands folders with <c>fs</c> and <see cref="VFSCanonicalNodeProvider.FoldersOnly"/>, and shows only containers, as other expansions of the same folder may list files.
 /// </remarks>
 public sealed class FolderTreeViewModel : ObservableObject, IDisposable
 {
@@ -35,18 +34,16 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
         }
     }
 
-    internal IFacetBrowser Browser => _browser;
-
     internal IUIDispatcher Dispatcher { get; }
 
-    public FolderTreeViewModel(INodeStore store, IFacetBrowser browser, IUIDispatcher dispatcher)
+    public FolderTreeViewModel(INodeGraphBrowser browser, IUIDispatcher dispatcher)
     {
-        _store = store;
         _browser = browser;
         Dispatcher = dispatcher;
 
-        _rootLease = browser.AcquireViewState(store.RootNode, NodeViewState.Expanded);
-        store.RootNode.Changed += HandleRootNodeChanged;
+        var root = browser.Graph.Root;
+        _rootPin = ExpandFolders(root);
+        root.Changed += HandleRootNodeChanged;
         browser.LocationChanged += HandleLocationChanged;
         SyncRootItems();
         HandleLocationChanged(this, EventArgs.Empty);
@@ -54,9 +51,9 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _store.RootNode.Changed -= HandleRootNodeChanged;
+        _browser.Graph.Root.Changed -= HandleRootNodeChanged;
         _browser.LocationChanged -= HandleLocationChanged;
-        _rootLease.Dispose();
+        _rootPin.Dispose();
         foreach (var item in RootItems)
             item.Dispose();
         RootItems.Clear();
@@ -67,6 +64,13 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
     /// </summary>
     internal void HandleItemChildrenChanged() => AdvanceReveal();
 
+    /// <summary>
+    /// Pins <paramref name="folder"/> with an expansion for its subfolders, eg. when its item is expanded
+    /// </summary>
+    /// <returns>The pin, owned by the caller</returns>
+    internal PinHandle ExpandFolders(ICNode folder) => _browser.Graph.Pin(folder.Path, _fsFilter, new ExpansionQuery(_fsFilter, VFSCanonicalNodeProvider.FoldersOnly));
+
+    /// <remarks>Raised from the graph's update loop.</remarks>
     private void HandleRootNodeChanged(object? sender, NodeChangedEventArgs e)
     {
         if (e.Kinds.HasFlag(NodeChangeKinds.Children))
@@ -75,7 +79,7 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
 
     private void SyncRootItems()
     {
-        var desiredItems = NodeOrdering.OrderForDisplay(_store.RootNode.Children.Where(child => child.Attributes.IsContainer))
+        var desiredItems = NodeOrdering.OrderForDisplay(_browser.Graph.Root.Children.Where(FsNodes.IsContainer))
             .Select(GetOrCreateRootItem)
             .ToList();
         foreach (var removedItem in RootItems.SyncTo(desiredItems))
@@ -86,7 +90,7 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
         AdvanceReveal();
     }
 
-    private FolderTreeItemViewModel GetOrCreateRootItem(Node node)
+    private FolderTreeItemViewModel GetOrCreateRootItem(ICNode node)
     {
         if (!_rootItemsByNodeId.TryGetValue(node.Id, out var item))
         {
@@ -127,14 +131,15 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
         }
 
         IList<FolderTreeItemViewModel> level = RootItems;
-        for (var segmentCount = 1; segmentCount <= path.Segments.Length; segmentCount++)
+        // The first step is the root, which has no item
+        for (var stepCount = 2; stepCount <= path.Steps.Length; stepCount++)
         {
-            var prefix = path.Truncate(segmentCount);
+            var prefix = path.GetSelfOrPrefix(stepCount);
             var item = level.FirstOrDefault(candidate => candidate.Node?.Path == prefix);
             if (item is null)
-                return; // Not discovered yet, continues once the children arrive; never matches for a file or a 404
+                return; // Not listed yet, continues once the children arrive; never matches for a file, an fnode or a 404
 
-            if (segmentCount == path.Segments.Length)
+            if (stepCount == path.Steps.Length)
             {
                 _pendingRevealPath = null;
                 SetSelectionSilently(item);
@@ -158,9 +163,10 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
         }
     }
 
-    private readonly INodeStore _store;
-    private readonly IFacetBrowser _browser;
-    private readonly IDisposable _rootLease;
+    private static readonly FacetFilter _fsFilter = FacetFilter.Of(FsFacetData.Facet);
+
+    private readonly INodeGraphBrowser _browser;
+    private readonly PinHandle _rootPin;
     private readonly Dictionary<Guid, FolderTreeItemViewModel> _rootItemsByNodeId = [];
     private FolderTreeItemViewModel? _selectedItem;
     private NodePath? _revealedPath;

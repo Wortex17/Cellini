@@ -1,3 +1,4 @@
+using Cellini.Core.NodeGraphR2;
 using Cellini.Core.Store;
 using Microsoft.Extensions.Logging;
 
@@ -49,5 +50,13 @@ public sealed record DevelopmentOptions(MinimumDiscoveryTime? MinimumDiscoveryTi
     public INodeRootProvider WrapRootProvider(INodeRootProvider rootProvider, ILoggerFactory loggerFactory)
     {
         return MinimumDiscoveryTime is { } time ? new MinimumDiscoveryTimeProvider(rootProvider, time, loggerFactory.CreateLogger<MinimumDiscoveryTimeProvider>()) : rootProvider;
+    }
+
+    /// <returns><paramref name="canonicalProvider"/>, wrapped as these options ask, eg. in a <see cref="MinimumListingTimeCanonicalNodeProvider"/></returns>
+    public ICanonicalNodeProvider WrapCanonicalNodeProvider(ICanonicalNodeProvider canonicalProvider, ILoggerFactory loggerFactory)
+    {
+        return MinimumDiscoveryTime is { } time
+            ? new MinimumListingTimeCanonicalNodeProvider(canonicalProvider, time, loggerFactory.CreateLogger<MinimumListingTimeCanonicalNodeProvider>())
+            : canonicalProvider;
     }
 }

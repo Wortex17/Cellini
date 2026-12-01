@@ -52,12 +52,12 @@ public static class PerfRunner
 
     private static async Task<PerfScenarioRun> RunOnceAsync(IPerfClientFactory clientFactory, PerfScenario scenario, PerfScale scale, TimeSpan timeout)
     {
-        var provider = new SyntheticNodeProvider(scenario.CreateTree(scale));
+        var provider = new SyntheticCanonicalNodeProvider(scenario.CreateTree(scale));
         // Browsing actions only, so no check opens files or file manager windows
-        using var coreServices = new CoreServices(new CoreServicesOptions { CreateRootProvider = (_, _) => provider, CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
+        using var coreServices = new CoreServices(new CoreServicesOptions { CreateCanonicalNodeProvider = (_, _) => provider, CreateFacetProviders = (_, _) => [provider.CreateFsProvider()], CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
         // Disposed before the services, as declared after them
         using var client = await clientFactory.CreateAsync(coreServices);
-        var run = new PerfScenarioRun(scenario, client, provider, coreServices.Store, scale, clientFactory.Dispatcher) { Timeout = timeout };
+        var run = new PerfScenarioRun(scenario, client, provider, coreServices.NodeGraph, scale, clientFactory.Dispatcher) { Timeout = timeout };
         try
         {
             await scenario.RunAsync(run);

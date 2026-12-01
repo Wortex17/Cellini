@@ -15,6 +15,8 @@ internal sealed class FakeCanonicalProvider : ICanonicalNodeProvider, INodeChang
 
     public IReadOnlyCollection<string> ImmediateFacets { get; } = ["fs"];
 
+    public string RootDisplayName => "Root";
+
     public event EventHandler<NodeChangeset>? ChangesetReported;
 
     /// <returns>The cnode paths listed so far, in order.</returns>

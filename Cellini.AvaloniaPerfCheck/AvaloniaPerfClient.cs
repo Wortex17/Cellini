@@ -46,7 +46,7 @@ internal sealed class AvaloniaPerfClient : IPerfClient
         // Preferences stay in memory, so the user's own files are neither read nor changed
         _preferences = new UserPreferences();
         _appearance = new AppearanceSettings(_preferences);
-        Browser = new FacetBrowserWidgetViewModel(coreServices.Store, dispatcher, _preferences, _appearance, coreServices.ActionResolver, NullLoggerFactory.Instance);
+        Browser = new FacetBrowserWidgetViewModel(coreServices.NodeGraph, coreServices.PathCasingResolver, dispatcher, _preferences, _appearance, coreServices.ActionResolver, NullLoggerFactory.Instance);
         _window = new MainWindow
         {
             DataContext = Browser,

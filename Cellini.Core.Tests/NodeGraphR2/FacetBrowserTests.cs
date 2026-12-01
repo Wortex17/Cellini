@@ -104,6 +104,22 @@ public sealed class FacetBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task Navigate_IntoChild_SurvivesWidgetDroppingTheParentExpansion()
+    {
+        await _browser.NavigateAsync(PathOf("a"));
+        var location = (ICNode)_browser.LocationNode!;
+        var expansion = _graph.Pin(location.Path, expansion: new ExpansionQuery(FacetFilter.Of("fs")));
+        await WaitUntilAsync(() => location.ChildrenState == ChildrenListingState.Listed);
+        // Like the folder content widget, which drops its expansion once the location changes
+        _browser.LocationChanged += (_, _) => expansion.Dispose();
+
+        await _browser.NavigateAsync(PathOf("a/sub"));
+
+        Assert.Null(_browser.LocationError);
+        Assert.Equal(PathOf("a/sub"), _browser.LocationNode?.Path);
+    }
+
+    [Fact]
     public async Task Refresh_ListsExpandedLocationAgain()
     {
         await _browser.NavigateAsync(PathOf("b"));

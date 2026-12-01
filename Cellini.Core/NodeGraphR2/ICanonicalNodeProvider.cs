@@ -17,6 +17,9 @@ public interface ICanonicalNodeProvider
     /// </returns>
     IReadOnlyCollection<string> ImmediateFacets { get; }
 
+    /// <returns>A name to show for the root <c>node:///</c>, eg. <c>This PC</c>. The root is usually virtual, so no facet data names it.</returns>
+    string RootDisplayName { get; }
+
     /// <summary>
     /// Canonical listing: which canonical children of the cnode at <paramref name="cnodePath"/> may exist?
     /// </summary>

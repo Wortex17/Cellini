@@ -1,4 +1,4 @@
-using Cellini.Core.Paths;
+using Cellini.Core.NodeGraphR2;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Cellini.GUILib.Widgets.AddressBar;

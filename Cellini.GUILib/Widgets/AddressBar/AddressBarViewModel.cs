@@ -1,8 +1,7 @@
 using System.Collections.ObjectModel;
-using Cellini.Core.Browsing;
-using Cellini.Core.Paths;
-using Cellini.Core.Store;
-using Cellini.Core.VFS;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
+using Cellini.GUILib.Nodes;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets.NodeActions;
@@ -81,16 +80,17 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
 
     public IAsyncRelayCommand SubmitEditCommand { get; }
 
+    /// <param name="casingResolver">Looks up the actual casing of typed addresses before navigating, as the graph is strict about casing</param>
     /// <param name="sessionCommands">Opens history entries in new windows; <c>null</c> if the client hosts no windows</param>
     /// <param name="locationActions">The actions of the location, owned by the caller; <c>null</c> to show none</param>
-    public AddressBarViewModel(IFacetBrowser browser, INodeStore store, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger, IWindowSessionCommands? sessionCommands = null,
-        NodeActionsViewModel? locationActions = null)
+    public AddressBarViewModel(INodeGraphBrowser browser, INodePathCasingResolver casingResolver, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger,
+        IWindowSessionCommands? sessionCommands = null, NodeActionsViewModel? locationActions = null)
     {
         LocationActions = locationActions;
         _browser = browser;
+        _casingResolver = casingResolver;
         _sessionCommands = sessionCommands;
         _logger = logger;
-        _store = store;
         _dispatcher = dispatcher;
 
         const AsyncRelayCommandOptions options = AsyncRelayCommandOptions.AllowConcurrentExecutions;
@@ -141,19 +141,11 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
         {
             openInNewWindow = () =>
             {
-                _logger.LogDebug("Opening the history entry {NodePath} in a new window", path);
+                _logger.LogDebug("Opening the history entry {Path} in a new window", path);
                 sessionCommands.OpenNewWindow(moveHistory());
             };
         }
-        return new HistoryMenuItemViewModel(GetLabel(path), path, navigate, openInNewWindow);
-    }
-
-    /// <returns>The display name of the node at <paramref name="path"/> if known, eg. 'Local Disk (C:)' over 'C:', otherwise its last segment</returns>
-    private string GetLabel(NodePath path)
-    {
-        if (_store.TryGetNode(path) is { } node)
-            return node.Attributes.DisplayName;
-        return path.LastSegment is { } segment ? segment.ToString() : _store.RootNode.Attributes.DisplayName;
+        return new HistoryMenuItemViewModel(NodeLabels.GetLabel(path, _browser.Graph), path, navigate, openInNewWindow);
     }
 
     private void BeginEdit()
@@ -177,16 +169,17 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Accept canonical paths as well as native paths pasted from elsewhere
-        if (!NodePath.TryParse(text, out var path) && !VFSPaths.TryFromNativePath(text, out path))
+        // Accept node paths as well as VFS and native paths pasted from elsewhere
+        if (!VFSNodePaths.TryParseAddress(text, out var path, out var error))
         {
-            InputError = $"'{text}' is neither a {VFSPaths.Scheme}:// path nor an absolute native path.";
+            InputError = error;
             _logger.LogWarning("Could not navigate to the typed address {Address}: {ErrorMessage}", text, InputError);
             return;
         }
 
-        _logger.LogDebug("Navigating to the typed address {Address}", text);
         IsEditing = false;
+        path = await _casingResolver.ResolveCasingAsync(path);
+        _logger.LogDebug("Navigating to the typed address {Address} as {Path}", text, path);
         await _browser.NavigateAsync(path);
     }
 
@@ -203,17 +196,17 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
         if (_browser.LocationPath is not { } locationPath)
             return;
 
-        Breadcrumbs.Add(new BreadcrumbViewModel(_store.RootNode.Attributes.DisplayName, locationPath.Truncate(0), isFirst: true, _browser.NavigateAsync));
-        for (var segmentCount = 1; segmentCount <= locationPath.Segments.Length; segmentCount++)
+        var graph = _browser.Graph;
+        for (var stepCount = 1; stepCount <= locationPath.Steps.Length; stepCount++)
         {
-            var crumbPath = locationPath.Truncate(segmentCount);
-            Breadcrumbs.Add(new BreadcrumbViewModel(GetLabel(crumbPath), crumbPath, isFirst: false, _browser.NavigateAsync));
+            var crumbPath = locationPath.GetSelfOrPrefix(stepCount);
+            Breadcrumbs.Add(new BreadcrumbViewModel(NodeLabels.GetLabel(crumbPath, graph), crumbPath, isFirst: stepCount == 1, _browser.NavigateAsync));
         }
     }
 
-    private readonly IFacetBrowser _browser;
+    private readonly INodeGraphBrowser _browser;
+    private readonly INodePathCasingResolver _casingResolver;
     private readonly IWindowSessionCommands? _sessionCommands;
-    private readonly INodeStore _store;
     private readonly IUIDispatcher _dispatcher;
     private readonly ILogger<AddressBarViewModel> _logger;
     private bool _isEditing;

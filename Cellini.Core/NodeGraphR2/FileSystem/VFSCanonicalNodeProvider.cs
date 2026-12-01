@@ -22,6 +22,9 @@ public sealed class VFSCanonicalNodeProvider(IVirtualFileSystem vfs, ILogger<VFS
 
     public IReadOnlyCollection<string> ImmediateFacets { get; } = [FsFacetData.Facet];
 
+    /// <returns><c>This PC</c> on Windows, where the root lists the drives, <c>/</c> elsewhere.</returns>
+    public string RootDisplayName { get; } = OperatingSystem.IsWindows() ? "This PC" : "/";
+
     public event EventHandler<NodeChangeset>? ChangesetReported;
 
     public async ValueTask<CNodeList> ListAsync(NodePath cnodePath, ExpansionQuery query, IVFSReader vfsProbe, CancellationToken cancellationToken)

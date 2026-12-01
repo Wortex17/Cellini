@@ -115,7 +115,7 @@ Options that help developing Cellini. They are available in every build and do n
 
 ### `--dev-min-discovery-time DURATION[-DURATION]`
 
-Makes every discovery take at least this long, eg. listing a folder or finding a folder of a typed path, to see how Cellini behaves on a slow or busy disk.
+Makes every discovery take at least this long, ie. every listing of a folder, to see how Cellini behaves on a slow or busy disk.
 It does not add to the time a discovery takes anyway: a listing that takes longer stays as long as it is.
 With a range, each discovery picks a time within it, so some folders load faster than others.
 

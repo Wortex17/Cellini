@@ -1,6 +1,4 @@
-using Cellini.Core.Browsing;
-using Cellini.Core.Nodes;
-using Cellini.Core.Paths;
+using Cellini.Core.NodeGraphR2;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Cellini.GUILib.Widgets.FolderContent;
@@ -29,7 +27,7 @@ public sealed class ErrorPageViewModel
 
     public IAsyncRelayCommand GoUpCommand { get; }
 
-    public static ErrorPageViewModel ForError(NodeError error, NodePath? path, IFacetBrowser browser)
+    public static ErrorPageViewModel ForError(NodeError error, NodePath? path, INodeGraphBrowser browser)
     {
         var (statusCode, title, description) = error.Kind switch
         {
@@ -42,12 +40,12 @@ public sealed class ErrorPageViewModel
         return new ErrorPageViewModel(statusCode, title, description, error.Message, path, browser);
     }
 
-    public static ErrorPageViewModel ForFile(NodePath path, IFacetBrowser browser)
+    public static ErrorPageViewModel ForFile(NodePath path, INodeGraphBrowser browser)
     {
         return new ErrorPageViewModel("", "This is a file", "Showing the contents of files is not supported yet.", "", path, browser);
     }
 
-    private ErrorPageViewModel(string statusCode, string title, string description, string detail, NodePath? path, IFacetBrowser browser)
+    private ErrorPageViewModel(string statusCode, string title, string description, string detail, NodePath? path, INodeGraphBrowser browser)
     {
         StatusCode = statusCode;
         Title = title;

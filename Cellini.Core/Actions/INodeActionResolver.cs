@@ -1,4 +1,4 @@
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 
 namespace Cellini.Core.Actions;
 
@@ -13,5 +13,5 @@ namespace Cellini.Core.Actions;
 public interface INodeActionResolver
 {
     /// <returns>The actions for <paramref name="nodes"/> in <paramref name="context"/>, ordered by <see cref="NodeAction.Order"/>; none for no nodes</returns>
-    ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken = default);
+    ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,3 @@
-using Cellini.Core.Store;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets;
 using Cellini.RT;
@@ -15,7 +14,7 @@ namespace Cellini.Testkit.Perf;
 public interface IPerfClient : IDisposable
 {
     /// <summary>
-    /// The browser widget the client shows, over the scenario's store
+    /// The browser widget the client shows, over the scenario's node graph
     /// </summary>
     FacetBrowserWidgetViewModel Browser { get; }
 
@@ -66,7 +65,7 @@ public interface IPerfClientFactory
     IUIDispatcher Dispatcher { get; }
 
     /// <summary>
-    /// Creates and shows a client browsing the store of <paramref name="coreServices"/>, with its actions
+    /// Creates and shows a client browsing the node graph of <paramref name="coreServices"/>, with its actions
     /// </summary>
     /// <remarks>The services are owned by the caller and outlive the client.</remarks>
     Task<IPerfClient> CreateAsync(CoreServices coreServices);

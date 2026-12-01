@@ -2,9 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Cellini.AvaloniaUI.Threading;
 using Cellini.Core.Actions;
-using Cellini.Core.Browsing;
-using Cellini.Core.Paths;
-using Cellini.Core.Store;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.Core.VFS;
 using Cellini.GUILib.Appearance;
 using Cellini.GUILib.Preferences;
@@ -26,7 +25,8 @@ namespace Cellini.AvaloniaUI.Windowing;
 public sealed class SessionWindowHost
 {
     public SessionWindowHost(IClassicDesktopStyleApplicationLifetime desktop, ISessionCatalog catalog, SessionSettings sessionSettings,
-        IUserPreferences appPreferences, AppearanceSettings appearance, INodeStore store, INodeActionResolver actionResolver, ILoggerFactory loggerFactory)
+        IUserPreferences appPreferences, AppearanceSettings appearance, INodeGraph graph, INodePathCasingResolver casingResolver, INodeActionResolver actionResolver,
+        ILoggerFactory loggerFactory)
     {
         _actionResolver = actionResolver;
         _loggerFactory = loggerFactory;
@@ -36,7 +36,8 @@ public sealed class SessionWindowHost
         _sessionSettings = sessionSettings;
         _appPreferences = appPreferences;
         _appearance = appearance;
-        _store = store;
+        _graph = graph;
+        _casingResolver = casingResolver;
         desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
         desktop.ShutdownRequested += HandleShutdownRequested;
         desktop.Exit += HandleExit;
@@ -79,7 +80,7 @@ public sealed class SessionWindowHost
         if (!source.SessionWindows.IsOpen)
             return;
         history ??= source.ViewModel.Browser.CaptureHistory();
-        _logger.LogDebug("Opening a copy of window {WindowId} of session {SessionName} at {NodePath}", source.Client.Id, source.Session.Name, history?.Current);
+        _logger.LogDebug("Opening a copy of window {WindowId} of session {SessionName} at {Path}", source.Client.Id, source.Session.Name, history?.Current);
         var client = source.SessionWindows.AddNewWindow();
         CopyPreferences(source.Client.Preferences, client.Preferences);
         var sourcePlacement = source.PlacementTracker.CapturePlacement();
@@ -186,7 +187,7 @@ public sealed class SessionWindowHost
         var session = sessionWindows.Session;
         // Created on the UI thread, so the browser raises its events there
         var hosted = new HostedWindow(this, sessionWindows, client,
-            hostedWindow => new FacetBrowserWidgetViewModel(_store, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _actionResolver, _loggerFactory, _appPreferences,
+            hostedWindow => new FacetBrowserWidgetViewModel(_graph, _casingResolver, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _actionResolver, _loggerFactory, _appPreferences,
                 hostedWindow, hostedWindow),
             _loggerFactory);
         var window = hosted.Window;
@@ -215,7 +216,7 @@ public sealed class SessionWindowHost
                 location = HomePath;
             history = new NavigationHistory([], location, []);
         }
-        _logger.LogInformation("Opened window {WindowId} of session {SessionName} at {Placement}, showing {NodePath}", client.Id, session.Name, placement, history.Current);
+        _logger.LogInformation("Opened window {WindowId} of session {SessionName} at {Placement}, showing {Path}", client.Id, session.Name, placement, history.Current);
         _ = hosted.ViewModel.Browser.RestoreHistoryAsync(history);
     }
 
@@ -233,7 +234,9 @@ public sealed class SessionWindowHost
         _openSessions.Remove(sessionWindows);
     }
 
-    private static readonly NodePath HomePath = VFSPaths.TryFromNativePath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), out var path) ? path : VFSPaths.RootPath;
+    private static readonly NodePath HomePath = VFSPath.TryFromNativePath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), out var path)
+        ? VFSNodePaths.ToNodePath(path)
+        : NodePath.Root;
 
     private static void CopyPreferences(IUserPreferences source, IUserPreferences target)
     {
@@ -284,7 +287,8 @@ public sealed class SessionWindowHost
     private readonly SessionSettings _sessionSettings;
     private readonly IUserPreferences _appPreferences;
     private readonly AppearanceSettings _appearance;
-    private readonly INodeStore _store;
+    private readonly INodeGraph _graph;
+    private readonly INodePathCasingResolver _casingResolver;
     private readonly List<SessionWindows> _openSessions = [];
     private readonly HashSet<SessionWindows> _closingSessions = [];
     private readonly List<HostedWindow> _windows = [];

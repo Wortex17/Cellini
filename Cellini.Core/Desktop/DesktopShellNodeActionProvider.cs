@@ -1,6 +1,6 @@
 using Cellini.Core.Actions;
-using Cellini.Core.Nodes;
-using Cellini.Core.VFS;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 
 namespace Cellini.Core.Desktop;
 
@@ -18,21 +18,21 @@ public sealed class DesktopShellNodeActionProvider : INodeActionProvider
 
     public string Name => "DesktopShell";
 
-    public async ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken)
     {
         var nativeNodes = nodes
-            .Select(node => (Node: node, NativePath: VFSPaths.ToNativePath(node.Path)))
+            .Select(node => (Node: node, NativePath: FsNodes.GetNativePath(node)))
             .Where(entry => entry.NativePath is not null)
             .Select(entry => (entry.Node, NativePath: entry.NativePath!))
             .ToList();
         var actions = new List<NodeAction>();
 
-        var files = nativeNodes.Where(entry => !entry.Node.Attributes.IsContainer).ToList();
+        var files = nativeNodes.Where(entry => !FsNodes.IsContainer(entry.Node)).ToList();
         if (files.Count > 0)
             actions.Add(await CreateOpenActionAsync(files, cancellationToken));
 
         // The root has no folder to show it in
-        var revealable = nativeNodes.Where(entry => entry.Node.Parent is not null).ToList();
+        var revealable = nativeNodes.Where(entry => !entry.Node.Path.IsRoot).ToList();
         if (revealable.Count > 0)
         {
             actions.Add(new NodeAction(NodeActionIds.Reveal, _shell.RevealLabel, [.. revealable.Select(entry => entry.Node)],
@@ -45,7 +45,7 @@ public sealed class DesktopShellNodeActionProvider : INodeActionProvider
         return actions;
     }
 
-    private async Task<NodeAction> CreateOpenActionAsync(List<(Node Node, string NativePath)> files, CancellationToken cancellationToken)
+    private async Task<NodeAction> CreateOpenActionAsync(List<(INode Node, string NativePath)> files, CancellationToken cancellationToken)
     {
         var applications = new List<DesktopApplication?>();
         foreach (var file in files)
@@ -67,7 +67,7 @@ public sealed class DesktopShellNodeActionProvider : INodeActionProvider
         };
     }
 
-    private static IReadOnlyList<string> ToNativePaths(IReadOnlyList<Node> nodes) => [.. nodes.Select(node => VFSPaths.ToNativePath(node.Path)).OfType<string>()];
+    private static IReadOnlyList<string> ToNativePaths(IReadOnlyList<INode> nodes) => [.. nodes.Select(FsNodes.GetNativePath).OfType<string>()];
 
     private readonly IDesktopShell _shell;
 }

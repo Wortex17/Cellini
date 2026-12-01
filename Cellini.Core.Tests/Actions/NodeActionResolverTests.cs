@@ -1,5 +1,5 @@
 using Cellini.Core.Actions;
-using Cellini.Core.Nodes;
+using Cellini.Core.NodeGraphR2;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
@@ -51,6 +51,21 @@ public class NodeActionResolverTests
     }
 
     [Fact]
+    public async Task GetActions_ResolvesAgainWhenFacetDataWasReplaced()
+    {
+        using var nodes = new NodeActionTestNodes("a.txt");
+        var node = await nodes.GetAsync("a.txt");
+        var provider = new CountingProvider("action");
+        var resolver = new NodeActionResolver([provider], NullLogger<NodeActionResolver>.Instance);
+
+        await resolver.GetActionsAsync([node], NodeActionContext.Empty);
+        await nodes.Graph.RematerializeAsync(node.Path);
+        await resolver.GetActionsAsync([node], NodeActionContext.Empty);
+
+        Assert.Equal(2, provider.CallCount);
+    }
+
+    [Fact]
     public async Task GetActions_ResolvesAgainAfterCacheLifetime()
     {
         using var nodes = new NodeActionTestNodes("a.txt");
@@ -84,7 +99,7 @@ public class NodeActionResolverTests
 
         public string Name => id;
 
-        public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken)
+        public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken)
         {
             CallCount++;
             return ValueTask.FromResult<IReadOnlyList<NodeAction>>([new NodeAction(id, id, nodes, (_, _) => Task.CompletedTask) { Order = order }]);
@@ -95,7 +110,7 @@ public class NodeActionResolverTests
     {
         public string Name => "Failing";
 
-        public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<Node> nodes, NodeActionContext context, CancellationToken cancellationToken)
+        public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken)
             => throw new InvalidOperationException("Provider failure for the test");
     }
 }

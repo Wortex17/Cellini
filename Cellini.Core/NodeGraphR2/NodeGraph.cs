@@ -19,6 +19,8 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
 {
     public ICNode Root => _root;
 
+    public string RootDisplayName => _canonicalProvider.RootDisplayName;
+
     public NodeGraph(ICanonicalNodeProvider canonicalProvider, IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
     {
         _options = options ?? NodeGraphOptions.Default;
@@ -136,9 +138,18 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
 
         // The target cnode, with the Facets of the filter it does not have yet
         var knownCnode = TryGetNode(path) as ICNode;
-        var facets = filter.SelectFrom(_providerLocator.Facets).Where(facet => knownCnode?.GetFNode(facet) is null).ToList();
+        var allFacets = filter.SelectFrom(_providerLocator.Facets).ToList();
+        var facets = allFacets.Where(facet => knownCnode?.GetFNode(facet) is null).ToList();
         var attempts = await AttemptAllAsync(path, facets, vfsProbe, cancellationToken);
-        return LogResult(path, await RunUpdateAsync(() => ApplyCNode(path, filter, attempts, area)));
+        var cnodeResult = await RunUpdateAsync(() => ApplyCNode(path, filter, attempts, area));
+        if (!cnodeResult.IsSuccess && facets.Count < allFacets.Count && TryGetNode(path) is null)
+        {
+            // The known cnode was discarded before the result was applied, eg. by a cleanup, so the Facets it had are attempted as well
+            _logger.LogDebug("{Path} was discarded while it was materialized, attempting all Facets again", path);
+            attempts = await AttemptAllAsync(path, allFacets, vfsProbe, cancellationToken);
+            cnodeResult = await RunUpdateAsync(() => ApplyCNode(path, filter, attempts, area));
+        }
+        return LogResult(path, cnodeResult);
     }
 
     /// <summary>
