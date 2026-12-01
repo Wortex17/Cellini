@@ -13,6 +13,8 @@
   <Project Path="Cellini.Core/Cellini.Core.csproj" />
   <Project Path="Cellini.GUILib.Tests/Cellini.GUILib.Tests.csproj" />
   <Project Path="Cellini.GUILib/Cellini.GUILib.csproj" />
+  <Project Path="Cellini.Lapidary.Archive.Tests/Cellini.Lapidary.Archive.Tests.csproj" />
+  <Project Path="Cellini.Lapidary.Archive/Cellini.Lapidary.Archive.csproj" />
   <Project Path="Cellini.RT.Tests/Cellini.RT.Tests.csproj" />
   <Project Path="Cellini.RT/Cellini.RT.csproj" />
   <Project Path="Cellini.Testkit/Cellini.Testkit.csproj" />

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cellini core module (Lapidary) for archives: the "archive" Facet of zip files, with their contents as private trees. References Cellini.Core only, see design/Modules.md. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Cellini.Core\Cellini.Core.csproj" />
+  </ItemGroup>
+
+</Project>
