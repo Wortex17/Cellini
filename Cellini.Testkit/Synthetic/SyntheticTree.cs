@@ -8,7 +8,6 @@ namespace Cellini.Testkit.Synthetic;
 /// <remarks>
 /// Listings are generated on first use and kept, so later uses are cheap and return the same entries.
 /// Names, sizes, dates and types are random, but the same for every run. Folders are addressed by the names from the root down.
-/// Generates like <see cref="SyntheticNodeProvider"/>, which it replaces once the old node store is gone.
 /// </remarks>
 internal sealed class SyntheticTree(SyntheticFolder root)
 {

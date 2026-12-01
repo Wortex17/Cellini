@@ -31,7 +31,7 @@ Each step of a scenario records:
 - **UI stall**: the longest time the UI thread was blocked during the step, ie. about the worst input lag. A background thread posts a job every 5 ms and measures how late it runs.
 - **Frame** (window mode only): the longest time between two rendered frames.
 
-Durations include the app's own delays, eg. the store's 150 ms debounce of observed changes.
+Durations include the app's own delays, if any. The node graph applies changesets without a debounce, unlike the old node store, which waited 150 ms.
 
 ## Records
 
@@ -47,7 +47,7 @@ Timings only compare on the same machine, so each machine has its own baseline r
 
 | Project | Purpose |
 |---|---|
-| `Cellini.Testkit` | Client independent: the synthetic tree (`Synthetic.SyntheticNodeProvider`, `SyntheticFolder`), the scenarios (`Perf.PerfScenarios`), the runner and the records. The runner creates a `Cellini.RT.CoreServices` per scenario run over the synthetic tree, without a desktop shell, and hands it to the client. References `Cellini.Core`, `Cellini.GUILib` and `Cellini.RT` only. |
+| `Cellini.Testkit` | Client independent: the synthetic tree (`Synthetic.SyntheticCanonicalNodeProvider`, `SyntheticFolder`), the scenarios (`Perf.PerfScenarios`), the runner and the records. The runner creates a `Cellini.RT.CoreServices` per scenario run over the synthetic tree, without a desktop shell, and hands it to the client. References `Cellini.Core`, `Cellini.GUILib` and `Cellini.RT` only. |
 | `Cellini.AvaloniaPerfCheck` | Runs the scenarios on Avalonia: implements `IPerfClient` with a `MainWindow` per scenario run, preferences in memory. |
 
 A later client, eg. the web GUI, gets its own perf check project implementing `IPerfClient` and reuses the scenarios.
@@ -73,7 +73,7 @@ private static async Task RenameInHugeFolderAsync(PerfScenarioRun run)
 
 - Prefer changing view models directly (sorting, view mode, expanding). Add a method to `IPerfClient` for what only a view can do, eg. scrolling, and implement it in every client.
 - The standard tree is `PerfTrees.Standard`: `huge` (50,000 files, 50 folders), `many-folders` (5,000 folders, 100 files) and `small` (20 files). Pass another `SyntheticFolder` tree to the `PerfScenario` constructor for other shapes; scale its counts with `PerfScale.Count`.
-- `SyntheticNodeProvider.ChangeFiles` adds and removes files of an observed folder, like a file system watcher would report them.
+- `SyntheticCanonicalNodeProvider.ChangeFiles` adds and removes files of a folder and reports them as a changeset, like a file system watcher would.
 - Names and step ids are the keys of the records; renaming one starts a new baseline.
 - For a new paradigm, add scenarios that open the paradigm on large data.
 

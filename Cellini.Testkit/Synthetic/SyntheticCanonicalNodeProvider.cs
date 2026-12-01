@@ -11,7 +11,6 @@ namespace Cellini.Testkit.Synthetic;
 /// Delivers <c>fs</c> as immediate Facet, as <see cref="FsFacetData"/> over generated entries, so clients see synthetic files like real ones.
 /// Use <see cref="CreateFsProvider"/> for the <c>fs</c> facet provider of the same tree. Applies <see cref="VFSCanonicalNodeProvider.FoldersOnly"/>.
 /// Changes made with <see cref="ChangeFiles"/> are reported as changesets, like a file watcher would.
-/// Replaces <see cref="SyntheticNodeProvider"/> once the old node store is gone.
 /// </remarks>
 public sealed class SyntheticCanonicalNodeProvider(SyntheticFolder root) : ICanonicalNodeProvider, INodeChangeReporter
 {

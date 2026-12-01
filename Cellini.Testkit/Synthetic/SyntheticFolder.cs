@@ -1,7 +1,7 @@
 namespace Cellini.Testkit.Synthetic;
 
 /// <summary>
-/// Describes a folder of a <see cref="SyntheticNodeProvider"/>: how many files it has and which subfolders.
+/// Describes a folder of a <see cref="SyntheticCanonicalNodeProvider"/>: how many files it has and which subfolders.
 /// The files themselves are generated on first discovery, with stable names, sizes and dates.
 /// </summary>
 /// <param name="Name">The path segment of the folder</param>
