@@ -28,11 +28,7 @@ public sealed partial class NodeGraph
             await RunUpdateAsync(() => ApplyAddsAndRenames(changeset, attemptedAdditions));
 
             foreach (var path in SortParentsFirst(changeset.Dirtied))
-            {
-                await RematerializeAsync(path);
-                // The children of a node count as part of its data, so an expanded node lists them again
-                await RunUpdateAsync(() => RelistIfExpanded(path));
-            }
+                await RefreshAsync(path);
 
             await RunUpdateAsync(() =>
             {
@@ -57,6 +53,13 @@ public sealed partial class NodeGraph
         using var vfsProbe = _vfs.CreateCachingReader(new VFSReason("rematerialize", path.ToString()));
         var attempts = await AttemptAllAsync(cnodePath, facets, vfsProbe, cancellationToken);
         await RunUpdateAsync(() => ApplyRematerialization(cnodePath, attempts));
+    }
+
+    public async Task RefreshAsync(NodePath path, CancellationToken cancellationToken = default)
+    {
+        await RematerializeAsync(path, cancellationToken);
+        // The children of a node count as part of its data, so an expanded node lists them again
+        await RunUpdateAsync(() => RelistIfExpanded(path));
     }
 
     /// <summary>

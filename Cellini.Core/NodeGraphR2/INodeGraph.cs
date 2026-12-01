@@ -88,6 +88,17 @@ public interface INodeGraph
     Task RematerializeAsync(NodePath path, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Refreshes the node at <paramref name="path"/> as if it was dirtied, eg. when the user asks for it:
+    /// rematerializes it, and if it is expanded lists its children again.
+    /// </summary>
+    /// <remarks>
+    /// Does nothing for unknown paths. A listing in progress runs again once it is done.
+    /// Completes once the node is rematerialized and the listing started, not when the listing is done.
+    /// </remarks>
+    /// <exception cref="ArgumentException">When <paramref name="path"/> is no <c>node://</c> path.</exception>
+    Task RefreshAsync(NodePath path, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Walks upwards from <paramref name="node"/> to the source behind it, eg. from a track or its lyrics to the mp3 file.
     /// </summary>
     /// <remarks>

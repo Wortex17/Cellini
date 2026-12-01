@@ -1,6 +1,7 @@
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.Desktop;
 using Cellini.Core.Development;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.Core.Nodes;
 using Cellini.Core.Paths;
 using Cellini.Core.Store;
@@ -78,6 +79,31 @@ public class CoreServicesTests
             Assert.IsType<VFSNodeProvider>(services.RootProvider);
             Assert.True(result.IsSuccess, result.IsSuccess ? null : $"{result.Error.Kind} {result.Error.Message}");
             Assert.Equal(5, result.Node.Attributes.Size);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Defaults_NodeGraphMaterializesTheRealFileSystem()
+    {
+        var folder = Directory.CreateTempSubdirectory("cellini-tests-");
+        try
+        {
+            var nativePath = Path.Combine(folder.FullName, "b.txt");
+            File.WriteAllText(nativePath, "12345");
+            using var services = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
+
+            Assert.True(VFSPath.TryFromNativePath(nativePath, out var vfsPath));
+            var path = await services.PathCasingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(vfsPath));
+            // The old model still owns the plain names, eg. NodePath, until it is removed
+            var (pin, result) = await services.NodeGraph.PinAndMaterializeAsync(path, Cellini.Core.NodeGraphR2.FacetFilter.Of(FsFacetData.Facet));
+            using var _ = pin;
+
+            Assert.True(result.IsSuccess, result.IsSuccess ? null : $"{result.Error.Kind} {result.Error.Message}");
+            Assert.Equal(5, ((FsFacetData)((Cellini.Core.NodeGraphR2.ICNode)result.Node).GetFNode(FsFacetData.Facet)!.Data).Entry.Size);
         }
         finally
         {

@@ -351,7 +351,7 @@ public sealed partial class NodeGraph
         var query = expansion.ListedQuery ?? expansion.FailedQuery;
         if (query is null)
             return false;
-        _logger.LogDebug("Listing {Path} again, as it was dirtied", path);
+        _logger.LogDebug("Listing {Path} again, as it was dirtied or refreshed", path);
         StartListing(expansion, query);
         return true;
     }

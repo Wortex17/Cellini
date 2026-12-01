@@ -1,5 +1,7 @@
 using Cellini.Core.Actions;
 using Cellini.Core.Desktop;
+using Cellini.Core.NodeGraphR2;
+using Cellini.Core.NodeGraphR2.FileSystem;
 using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging;
@@ -7,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Cellini.RT;
 
 /// <summary>
-/// The client independent objects of a Cellini process: the VFS, the root provider, the node store, the desktop shell and the action resolver.
+/// The client independent objects of a Cellini process: the VFS, the root provider, the node store, the node graph, the desktop shell and the action resolver.
 /// Creates and owns them, and disposes them as one.
 /// </summary>
 /// <remarks>
@@ -24,6 +26,15 @@ public sealed class CoreServices : IDisposable
 
     /// <returns>The node store shared by all visitors. Owned by these services, so visitors never dispose it.</returns>
     public INodeStore Store { get; }
+
+    /// <returns>
+    /// The node graph over the VFS backed cnode provider with <c>fs</c>. Owned by these services, so browsers never dispose it.
+    /// Exists next to <see cref="Store"/> until the clients switch over, see design/Refactoring.md, step 5.
+    /// </returns>
+    public INodeGraph NodeGraph { get; }
+
+    /// <returns>Looks up the actual casing of paths users enter, before browsers navigate to them</returns>
+    public INodePathCasingResolver PathCasingResolver { get; }
 
     /// <returns>The shell that opens and reveals files, <c>null</c> if there is none</returns>
     public IDesktopShell? DesktopShell { get; }
@@ -57,6 +68,15 @@ public sealed class CoreServices : IDisposable
             var store = new NodeStore(RootProvider, loggerFactory.CreateLogger<NodeStore>());
             AddOwned("node store", store);
             Store = store;
+
+            var nodeGraph = new NodeGraph(
+                new VFSCanonicalNodeProvider(virtualFileSystem, loggerFactory.CreateLogger<VFSCanonicalNodeProvider>()),
+                new FacetProviderLocator([new FsFacetProvider(loggerFactory.CreateLogger<FsFacetProvider>())]),
+                virtualFileSystem,
+                loggerFactory.CreateLogger<NodeGraph>());
+            AddOwned("node graph", nodeGraph);
+            NodeGraph = nodeGraph;
+            PathCasingResolver = new VFSNodePathCasingResolver(virtualFileSystem, loggerFactory.CreateLogger<VFSNodePathCasingResolver>());
 
             DesktopShell = options.CreateDesktopShell(loggerFactory);
             AddOwned("desktop shell", DesktopShell);
