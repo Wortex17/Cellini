@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging;
 
@@ -263,7 +264,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
             data.Dispose();
             return MaterializationResult.Failure(CreateParentRemovedError(fnodePath));
         }
-        var fnode = AddFNode(subject, fnodePath.Facet!, data, attempt.Error);
+        var fnode = AddFNode(subject, fnodePath.Facet!, data, attempt.Error, attempt.References);
         area.Add(fnode);
         return MaterializationResult.Success(fnode);
     }
@@ -292,7 +293,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
         foreach (var (facet, result) in successes)
         {
             if (cnode.GetFNode(facet) is null)
-                area.Add(AddFNode(cnode, facet, result.Data!, result.Error));
+                area.Add(AddFNode(cnode, facet, result.Data!, result.Error, result.References));
             else
                 result.Data!.Dispose(); // Another operation materialized it meanwhile
         }
@@ -343,10 +344,11 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     }
 
     /// <remarks>Runs in the update loop.</remarks>
-    private FNode AddFNode(CNode subject, string facet, IFacetNodeData data, NodeError? error)
+    private FNode AddFNode(CNode subject, string facet, IFacetNodeData data, NodeError? error, ImmutableArray<NodeReference> references)
     {
-        var fnode = new FNode(subject.Path.SwitchContext(facet), subject, data, error);
+        var fnode = new FNode(subject.Path.SwitchContext(facet), subject, data, error, references);
         _nodesByPath[fnode.Path] = fnode;
+        IndexReferences(fnode);
         subject.AddFNode(fnode);
         MarkChanged(subject, NodeChangeKinds.FNodes);
         _logger.LogTrace("Created fnode {Path}", fnode.Path);
@@ -426,6 +428,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
             }
         }
         RetainExpansionChildren(retained);
+        RetainReferenceTargets(retained);
         return retained;
     }
 
@@ -457,6 +460,12 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
                 continue;
             if (Discard(node) is { } next)
                 candidates.Enqueue(next);
+            // The targets of its active references are no longer retained by it
+            if (node is FNode discardedFnode)
+            {
+                foreach (var target in GetActiveTargetNodes(discardedFnode))
+                    candidates.Enqueue(target);
+            }
             discardedCount++;
         }
         if (discardedCount > 0)
@@ -486,6 +495,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
         switch (node)
         {
             case FNode fnode:
+                UnindexReferences(fnode);
                 var subject = (CNode)fnode.Subject;
                 subject.RemoveFNode(fnode);
                 MarkChanged(subject, NodeChangeKinds.FNodes);
@@ -558,6 +568,8 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     private readonly Dictionary<NodePath, List<PinHandle>> _pinsByPath = [];
     // Used in the update loop only
     private readonly Dictionary<NodePath, ExpansionState> _expansionsByPath = [];
+    // Used in the update loop only
+    private readonly Dictionary<NodePath, HashSet<FNode>> _referencesByTarget = [];
     private readonly SemaphoreSlim _changesetLock = new(1, 1);
     private readonly List<INodeChangeReporter> _reporters = [];
     private int _isDisposed;

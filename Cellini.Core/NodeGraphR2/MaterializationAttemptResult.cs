@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Cellini.Core.NodeGraphR2;
 
 /// <summary>
@@ -30,14 +32,19 @@ public sealed record MaterializationAttemptResult
     /// <returns>Why the Facet could not be fully provided, or <c>null</c>.</returns>
     public NodeError? Error { get; }
 
-    private MaterializationAttemptResult(IFacetNodeData? data, NodeError? error)
+    /// <returns>The references of the new fnode, eg. the <c>source</c> reference of a track to its mp3.</returns>
+    public ImmutableArray<NodeReference> References { get; }
+
+    private MaterializationAttemptResult(IFacetNodeData? data, NodeError? error, ImmutableArray<NodeReference> references = default)
     {
         Data = data;
         Error = error;
+        References = references.IsDefault ? [] : references;
     }
 
     /// <param name="error">Why the data is incomplete, eg. unreadable tags. The fnode is created and carries it.</param>
-    public static MaterializationAttemptResult Success(IFacetNodeData data, NodeError? error = null) => new(data, error);
+    /// <param name="references">The references of the fnode, owned by the graph from then on.</param>
+    public static MaterializationAttemptResult Success(IFacetNodeData data, NodeError? error = null, ImmutableArray<NodeReference> references = default) => new(data, error, references);
 
     /// <returns>The Facet is claimed but cannot be provided, eg. the file cannot be read. No fnode is created.</returns>
     public static MaterializationAttemptResult Failure(NodeError error) => new(null, error);

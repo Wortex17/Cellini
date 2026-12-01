@@ -236,7 +236,7 @@ public sealed partial class NodeGraph
             foreach (var (facet, result) in listedChild.Attempts.Result)
             {
                 if (result.Data is { } data)
-                    facets.Add(new ImmediateFacet(facet, data, result.Error));
+                    facets.Add(new ImmediateFacet(facet, data, result.Error, result.References));
             }
 
             // A child without any Facet is not created, nor kept by the expansion if it is known but virtual
@@ -246,7 +246,7 @@ public sealed partial class NodeGraph
             foreach (var facet in facets)
             {
                 if (child.GetFNode(facet.Facet) is null)
-                    AddFNode(child, facet.Facet, facet.Data, facet.Error);
+                    AddFNode(child, facet.Facet, facet.Data, facet.Error, facet.References);
                 else
                     facet.Data.Dispose(); // The known child keeps its fnode, rematerializing refreshes it
             }

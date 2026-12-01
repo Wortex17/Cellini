@@ -150,7 +150,7 @@ public sealed partial class NodeGraph
             foreach (var (facet, result) in successes)
             {
                 if (cnode.GetFNode(facet) is null)
-                    AddFNode(cnode, facet, result.Data!, result.Error);
+                    AddFNode(cnode, facet, result.Data!, result.Error, result.References);
                 else
                     result.Data!.Dispose(); // Known already, rematerializing refreshes it
             }
@@ -212,6 +212,8 @@ public sealed partial class NodeGraph
             MarkChanged(node, NodeChangeKinds.Path);
         }
         AddToExpansionOfParent(cnode);
+        // References to the moved nodes move with them, so they still retain them at the new path
+        RenameReferenceTargets(oldPath, newPath);
         _logger.LogDebug("Renamed {OldPath} to {NewPath}", oldPath, newPath);
 
         // Expansions of the subtree stay with the pins on the old paths, so they stop before retention is checked
@@ -245,23 +247,30 @@ public sealed partial class NodeGraph
     /// Removes a node with everything below it, even if retained. Pins on them stay and wait.
     /// </summary>
     /// <remarks>Runs in the update loop.</remarks>
-    /// <returns>The node it hung off, for the cleanup to check.</returns>
+    /// <returns>The node it hung off and the targets of its active references, for the cleanup to check.</returns>
     private List<Node> Delete(Node node)
     {
         // Children first, so every node is a leaf when it is discarded
+        var area = new List<Node>();
         foreach (var descendant in EnumerateSubtree(node).Reverse().ToList())
         {
             if (descendant is CNode descendantCnode)
                 RemoveFromExpansions(descendantCnode);
+            if (descendant is FNode descendantFnode)
+                area.AddRange(GetActiveTargetNodes(descendantFnode));
             Discard(descendant);
         }
         _logger.LogDebug("Deleted {Path}", node.Path);
-        return node switch
+        switch (node)
         {
-            FNode fnode => [(Node)fnode.Subject],
-            CNode { Parent: Node parent } => [parent],
-            _ => [],
-        };
+            case FNode fnode:
+                area.Add((Node)fnode.Subject);
+                break;
+            case CNode { Parent: Node parent }:
+                area.Add(parent);
+                break;
+        }
+        return area;
     }
 
     /// <summary>
@@ -359,12 +368,14 @@ public sealed partial class NodeGraph
             {
                 if (existing is null)
                 {
-                    AddFNode(cnode, facet, data, result.Error);
+                    AddFNode(cnode, facet, data, result.Error, result.References);
                 }
                 else
                 {
                     existing.ReplaceData(data, result.Error);
                     MarkChanged(existing, NodeChangeKinds.Data);
+                    area.AddRange(GetActiveTargetNodes(existing)); // In case the new references no longer retain them
+                    ReplaceReferences(existing, result.References);
                 }
             }
             else if (existing is not null)

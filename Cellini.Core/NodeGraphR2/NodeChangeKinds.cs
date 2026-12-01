@@ -19,4 +19,6 @@ public enum NodeChangeKinds
     Path = 1 << 4,
     /// <summary>It was discarded or deleted, see <see cref="INode.IsDetached"/>. The last change it reports.</summary>
     Detached = 1 << 5,
+    /// <summary>The references of an fnode, eg. after their target was renamed.</summary>
+    References = 1 << 6,
 }

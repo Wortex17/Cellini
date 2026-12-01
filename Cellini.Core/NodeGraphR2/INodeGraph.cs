@@ -87,6 +87,22 @@ public interface INodeGraph
     Task RematerializeAsync(NodePath path, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Walks upwards from <paramref name="node"/> to the source behind it, eg. from a track or its lyrics to the mp3 file.
+    /// </summary>
+    /// <remarks>
+    /// For an fnode: its own <see cref="NodeReferenceRole.Source"/> references if it has any; else, if its subject lies in the private tree of another Facet,
+    /// the subject's fnode of that Facet; else the fnode the subject hangs off; else the canonical subject itself.
+    /// A cnode in a private tree starts with its fnode of that tree's Facet. Reads the published node state, so it may be called from any thread.
+    /// See design/NodeGraph.md, "Node references".
+    /// </remarks>
+    /// <returns>The source paths, eg. several parts of an episode. The targets may not be known nodes.</returns>
+    IReadOnlyList<NodePath> GetSources(INode node);
+
+    /// <returns>The known fnodes that reference <paramref name="target"/>, from the index of references by target.</returns>
+    /// <exception cref="ArgumentException">When <paramref name="target"/> is no <c>node://</c> path.</exception>
+    Task<IReadOnlyList<IFNode>> FindReferencingAsync(NodePath target);
+
+    /// <summary>
     /// Raised from the update loop after a changeset was applied, with the changeset as reported.
     /// </summary>
     event EventHandler<NodeChangesetEventArgs>? ChangesetApplied;

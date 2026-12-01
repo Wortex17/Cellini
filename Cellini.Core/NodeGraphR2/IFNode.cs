@@ -22,4 +22,7 @@ public interface IFNode : INode
 
     /// <returns>The known private child cnodes.</returns>
     IReadOnlyList<ICNode> Children { get; }
+
+    /// <returns>The references of the fnode. Renamed by the graph with their targets, see <see cref="NodeChangeKinds.References"/>.</returns>
+    IReadOnlyList<NodeReference> References { get; }
 }

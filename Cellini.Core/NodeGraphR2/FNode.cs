@@ -14,14 +14,22 @@ public sealed class FNode : Node, IFNode
 
     public IReadOnlyList<ICNode> Children => _children;
 
+    public IReadOnlyList<NodeReference> References => _references;
+
     /// <exception cref="ArgumentException">When <paramref name="path"/> addresses no fnode.</exception>
-    internal FNode(NodePath path, CNode subject, IFacetNodeData data, NodeError? error) : base(path)
+    internal FNode(NodePath path, CNode subject, IFacetNodeData data, NodeError? error, ImmutableArray<NodeReference> references) : base(path)
     {
         Facet = path.Facet ?? throw new ArgumentException($"'{path}' addresses a cnode, not an fnode.", nameof(path));
         Subject = subject;
         _data = data;
         _error = error;
+        _references = references.IsDefault ? [] : references;
     }
+
+    /// <summary>
+    /// Replaces the references, eg. after their targets were renamed or the fnode was rematerialized.
+    /// </summary>
+    internal void SetReferences(ImmutableArray<NodeReference> references) => _references = references;
 
     internal void AddChild(CNode child) => _children = _children.Add(child);
 
@@ -43,4 +51,5 @@ public sealed class FNode : Node, IFNode
     private volatile NodeError? _error;
     // Single writer, ie. the update loop. Replaced as a whole, so readers on other threads see either the old or the new list
     private ImmutableArray<ICNode> _children = [];
+    private ImmutableArray<NodeReference> _references;
 }

@@ -53,4 +53,8 @@ public sealed record CNodeListEntry(string Name, ImmutableArray<ImmediateFacet> 
 /// An fnode a listing delivers along with a child, so its provider is not asked again.
 /// </summary>
 /// <param name="Error">Why the data is incomplete, as with <see cref="MaterializationAttemptResult.Success"/>.</param>
-public sealed record ImmediateFacet(string Facet, IFacetNodeData Data, NodeError? Error = null);
+/// <param name="References">The references of the fnode, as with <see cref="MaterializationAttemptResult.Success"/>.</param>
+public sealed record ImmediateFacet(string Facet, IFacetNodeData Data, NodeError? Error = null, ImmutableArray<NodeReference> References = default)
+{
+    public ImmutableArray<NodeReference> References { get; init; } = References.IsDefault ? [] : References;
+}
