@@ -129,7 +129,7 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 
 ### Actions
 
-What can be done with nodes comes from the `INodeActionResolver` in Core, see [FacetBrowserDesign.md](FacetBrowserDesign.md#actions). The widgets only show and run the actions.
+What can be done with nodes comes from the `INodeActionResolver` in Core, see [NodeActions.md](NodeActions.md). The widgets only show and run the actions.
 
 - `NodeActions.NodeActionsViewModel` keeps the actions of a set of nodes: one for the selection (`FolderContentViewModel.SelectionActions`), one for the location (`FacetBrowserWidgetViewModel.LocationActions`, shared by the address bar and the folder content). It resolves them in the background whenever the nodes change.
 - Menus list every action, the default ones semi-bold like Explorer's default verb, with details such as the applications as tool tip. Entries come from `NodeActionMenuItemTheme` in `App.axaml`.

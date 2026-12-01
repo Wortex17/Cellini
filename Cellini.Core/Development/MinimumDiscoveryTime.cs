@@ -1,12 +1,12 @@
 using System.Globalization;
 
-namespace Cellini.Core.Store;
+namespace Cellini.Core.Development;
 
 /// <summary>
 /// How long a discovery call should take at least, eg. to see how the app behaves on a slow or busy disk.
 /// Each call picks a duration between <see cref="Shortest"/> and <see cref="Longest"/>.
 /// </summary>
-/// <remarks>Used by <see cref="MinimumDiscoveryTimeProvider"/>. Written as <c>1500ms</c>, <c>2s</c> or a range like <c>500ms-3s</c>.</remarks>
+/// <remarks>Used by <see cref="MinimumListingTimeCanonicalNodeProvider"/>. Written as <c>1500ms</c>, <c>2s</c> or a range like <c>500ms-3s</c>.</remarks>
 public sealed record MinimumDiscoveryTime
 {
     public const string Syntax = "DURATION[-DURATION], eg. 1500ms, 2s or 500ms-3s";

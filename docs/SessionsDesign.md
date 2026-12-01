@@ -3,7 +3,7 @@
 Status: draft from design discussion, 2026-11-24. Implemented for the desktop app, see [Implementation status](#implementation-status).
 
 Describes users, sessions and clients (windows, terminals), where their preferences are kept and how windows are restored.
-The node model is described separately in [FacetBrowserDesign.md](FacetBrowserDesign.md).
+The node model is described separately in `design/NodeGraph.md` of the workspace repository.
 
 ## Implementation status
 
@@ -176,7 +176,7 @@ The placement is then fitted to the current screens, as today.
 | Showing the windows of the open sessions | `Cellini.AvaloniaUI`: `Windowing.SessionWindowHost`, `HostedWindow` | Restoring, new windows, switching and opening sessions, shutdown. |
 | What a terminal stores | `Cellini.CLI` | Not done. |
 
-Session startup, ie. the catalog, moving the old keys and picking the start session, runs in `Cellini.AvaloniaUI`'s `App.StartDesktop`. The client independent objects the windows share, ie. the node store and the action resolver, come from one `Cellini.RT.CoreServices` per process, disposed when the desktop lifetime exits.
+Session startup, ie. the catalog, moving the old keys and picking the start session, runs in `Cellini.AvaloniaUI`'s `App.StartDesktop`. The client independent objects the windows share, ie. the node graph and the action resolver, come from one `Cellini.RT.CoreServices` per process, disposed when the desktop lifetime exits.
 
 `Cellini.Core` knows nothing about sessions. If the store should one day group visitors by session, eg. for discovery priorities, it gets an opaque id, not the session model.
 

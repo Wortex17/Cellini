@@ -1,5 +1,4 @@
 using System.IO.Abstractions;
-using Cellini.Core.Paths;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.VFS;
@@ -8,8 +7,7 @@ namespace Cellini.Core.VFS;
 /// <see cref="IVirtualFileSystem"/> over an <see cref="IFileSystem"/>, ie. the local file system or an in-memory one in tests.
 /// </summary>
 /// <remarks>
-/// Keeps state only for folders that are being read or watched: the shared read, the watcher and the cached listing.
-/// Folders without either are forgotten, so nothing can go stale unnoticed.
+/// Keeps state only for folders that are being watched. Reads are never cached here, see <see cref="CachingVFSReader"/> for that.
 /// </remarks>
 public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
 {
@@ -23,65 +21,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _tracker = new VFSOperationTracker(logger, _timeProvider);
         _logger.LogDebug("Created the VFS over {FileSystem}", fileSystem.GetType().Name);
-    }
-
-    public async Task<IReadOnlyList<VFSEntry>> ListAsync(NodePath folderPath, CancellationToken cancellationToken = default)
-    {
-        var nativePath = ToNativeFolderPath(folderPath);
-        ListingRead read;
-        lock (_lock)
-        {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            var folder = GetOrAddFolder(folderPath, nativePath);
-            if (folder.CachedListing is { } cachedListing)
-            {
-                _logger.LogTrace("Listed {FolderPath} from the cache", folderPath);
-                return cachedListing;
-            }
-
-            if (folder.PendingRead is null)
-                folder.PendingRead = StartRead(folder);
-            else
-                _logger.LogTrace("Joined the pending read of {FolderPath}", folderPath);
-            read = folder.PendingRead;
-            read.WaiterCount++;
-        }
-
-        try
-        {
-            return await read.ListingTask.WaitAsync(cancellationToken);
-        }
-        finally
-        {
-            LeaveRead(read);
-        }
-    }
-
-    public Task<VFSEntry?> GetEntryAsync(NodePath folderPath, string name, CancellationToken cancellationToken = default)
-    {
-        var nativePath = ToNativeFolderPath(folderPath);
-        lock (_lock)
-        {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (_foldersByPath.GetValueOrDefault(folderPath)?.CachedListing is { } cachedListing)
-                return Task.FromResult(cachedListing.FirstOrDefault(entry => string.Equals(entry.Name, name, NameComparison)));
-        }
-        return Task.Run(() => LookUpEntry(nativePath, name), cancellationToken);
-    }
-
-    public IDisposable Watch(NodePath folderPath, Action<VFSChange> handleChange)
-    {
-        var nativePath = ToNativeFolderPath(folderPath);
-        lock (_lock)
-        {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            var folder = GetOrAddFolder(folderPath, nativePath);
-            var subscription = new WatchSubscription(this, folder, handleChange);
-            folder.Subscriptions.Add(subscription);
-            if (folder.Subscriptions.Count == 1)
-                StartWatching(folder);
-            return subscription;
-        }
     }
 
     public Task<IReadOnlyList<VFSEntry>> ListAsync(VFSPath folderPath, VFSReadOptions options = default, CancellationToken cancellationToken = default)
@@ -126,7 +65,21 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
     {
         if (folderPath.Authority.Length > 0)
             throw new ArgumentException($"'{folderPath}' is on a network share, which cannot be watched yet.", nameof(folderPath));
-        return Watch(new NodePath(VFSPaths.Scheme, "", [.. folderPath.Segments.Select(name => new NodePathSegment(name))]), handleChange);
+        var nativePath = ToNativeFolderPath(folderPath);
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (!_foldersByPath.TryGetValue(folderPath, out var folder))
+            {
+                folder = new FolderState(folderPath, nativePath);
+                _foldersByPath.Add(folderPath, folder);
+            }
+            var subscription = new WatchSubscription(this, folder, handleChange);
+            folder.Subscriptions.Add(subscription);
+            if (folder.Subscriptions.Count == 1)
+                StartWatching(folder);
+            return subscription;
+        }
     }
 
     public VFSReader CreateReader(VFSReason reason) => new(this, reason);
@@ -203,96 +156,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
         return buffer.AsMemory(0, readCount);
     }
 
-    /// <returns>The native path, or <c>null</c> for the Windows root, which lists the drives</returns>
-    private static string? ToNativeFolderPath(NodePath folderPath)
-    {
-        if (OperatingSystem.IsWindows() && folderPath.Scheme == VFSPaths.Scheme && folderPath.Authority.Length == 0 && folderPath.IsRoot)
-            return null;
-        return VFSPaths.ToNativePath(folderPath)
-            ?? throw new ArgumentException($"'{folderPath}' is no folder of the VFS. Expected a '{VFSPaths.Scheme}:///' path without authority and Facet steps.", nameof(folderPath));
-    }
-
-    /// <remarks>Must be called under the lock.</remarks>
-    private FolderState GetOrAddFolder(NodePath folderPath, string? nativePath)
-    {
-        if (!_foldersByPath.TryGetValue(folderPath, out var folder))
-        {
-            folder = new FolderState(folderPath, nativePath);
-            _foldersByPath.Add(folderPath, folder);
-        }
-        return folder;
-    }
-
-    /// <remarks>Must be called under the lock.</remarks>
-    private void ForgetFolderIfUnused(FolderState folder)
-    {
-        if (folder.Subscriptions.Count == 0 && folder.PendingRead is null && _foldersByPath.GetValueOrDefault(folder.Path) == folder)
-            _foldersByPath.Remove(folder.Path);
-    }
-
-    /// <summary>
-    /// Drops the cached listing and makes reads that are still running unable to cache their possibly outdated result.
-    /// </summary>
-    /// <remarks>Must be called under the lock.</remarks>
-    private static void InvalidateListing(FolderState folder)
-    {
-        folder.Version++;
-        folder.CachedListing = null;
-        // Callers waiting already keep their read; new callers start a fresh one
-        folder.PendingRead = null;
-    }
-
-    /// <remarks>Must be called under the lock.</remarks>
-    private ListingRead StartRead(FolderState folder)
-    {
-        var read = new ListingRead(folder, folder.Version);
-        var cancellationToken = read.Cancellation.Token;
-        read.ListingTask = Task.Run(() => ReadListing(folder.Path, folder.NativePath, cancellationToken), cancellationToken);
-        _ = read.ListingTask.ContinueWith(_ => CompleteRead(read), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-        return read;
-    }
-
-    private void CompleteRead(ListingRead read)
-    {
-        lock (_lock)
-        {
-            var folder = read.Folder;
-            if (folder.PendingRead == read)
-                folder.PendingRead = null;
-            // Only watched folders learn about changes, so only their listings may be kept
-            if (read.ListingTask.IsCompletedSuccessfully && folder.Version == read.Version && folder.Subscriptions.Count > 0 && !_isDisposed)
-                folder.CachedListing = read.ListingTask.Result;
-            ForgetFolderIfUnused(folder);
-        }
-    }
-
-    private void LeaveRead(ListingRead read)
-    {
-        var isCancelling = false;
-        lock (_lock)
-        {
-            if (--read.WaiterCount == 0 && !read.ListingTask.IsCompleted)
-            {
-                // Nobody waits for the read anymore
-                isCancelling = true;
-                if (read.Folder.PendingRead == read)
-                    read.Folder.PendingRead = null;
-                ForgetFolderIfUnused(read.Folder);
-            }
-        }
-        // Cancel outside the lock, as cancellation runs callbacks synchronously.
-        // The source is never disposed, as it has no timer and could be cancelled here after the read completed.
-        if (isCancelling)
-            read.Cancellation.Cancel();
-    }
-
-    private IReadOnlyList<VFSEntry> ReadListing(NodePath folderPath, string? nativePath, CancellationToken cancellationToken)
-    {
-        var entries = ReadEntries(nativePath, cancellationToken);
-        _logger.LogDebug("Read {EntryCount} entries of {FolderPath}", entries.Count, folderPath);
-        return entries;
-    }
-
     /// <param name="nativePath">The folder, or <c>null</c> for the Windows root, which lists the drives.</param>
     private IReadOnlyList<VFSEntry> ReadEntries(string? nativePath, CancellationToken cancellationToken)
     {
@@ -339,9 +202,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
     /// <remarks>Must be called under the lock.</remarks>
     private void StartWatching(FolderState folder)
     {
-        // Reads started before watching may miss changes, so they must not be cached
-        InvalidateListing(folder);
-
         if (folder.NativePath is null)
         {
             try
@@ -378,7 +238,7 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // Not watchable (vanished, inaccessible, unsupported network share); listings are read anew on every call then
+            // Not watchable, eg. vanished, inaccessible or an unsupported network share
             _logger.LogDebug("Cannot watch {FolderPath} for changes: {ErrorMessage}", folder.Path, exception.Message);
             return;
         }
@@ -389,7 +249,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
     /// <remarks>Must be called under the lock.</remarks>
     private void StopWatching(FolderState folder)
     {
-        InvalidateListing(folder);
         if (folder.Watcher is { } watcher)
         {
             folder.Watcher = null;
@@ -414,7 +273,7 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
             if (folder.Subscriptions.Count == 0)
             {
                 StopWatching(folder);
-                ForgetFolderIfUnused(folder);
+                _foldersByPath.Remove(folder.Path);
             }
         }
     }
@@ -427,7 +286,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
             // Events of a stopped watcher may still arrive
             if (folder.Watcher != watcher)
                 return;
-            InvalidateListing(folder);
             subscriptions = [.. folder.Subscriptions];
         }
         // A watcher only knows names relative to the watched folder, which are plain names without subdirectories
@@ -465,7 +323,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
             if (changes.Count == 0)
                 return;
             folder.KnownDriveNames = driveNames;
-            InvalidateListing(folder);
             subscriptions = [.. folder.Subscriptions];
         }
 
@@ -527,9 +384,9 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
 
     private static string GetDriveName(string driveRoot) => driveRoot.TrimEnd('\\', '/').ToUpperInvariant();
 
-    private sealed class FolderState(NodePath path, string? nativePath)
+    private sealed class FolderState(VFSPath path, string? nativePath)
     {
-        public NodePath Path { get; } = path;
+        public VFSPath Path { get; } = path;
 
         /// <returns>The native path, <c>null</c> for the Windows root</returns>
         public string? NativePath { get; } = nativePath;
@@ -541,29 +398,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
         public ITimer? DrivePollTimer { get; set; }
 
         public HashSet<string> KnownDriveNames { get; set; } = [];
-
-        /// <returns>The listing, kept only while watched and until the next change</returns>
-        public IReadOnlyList<VFSEntry>? CachedListing { get; set; }
-
-        /// <returns>The read new callers join, <c>null</c> if there is none or it may be outdated</returns>
-        public ListingRead? PendingRead { get; set; }
-
-        /// <returns>Counts invalidations, so reads can tell whether their result is still current</returns>
-        public long Version { get; set; }
-    }
-
-    private sealed class ListingRead(FolderState folder, long version)
-    {
-        public FolderState Folder { get; } = folder;
-
-        /// <returns>The <see cref="FolderState.Version"/> when the read started</returns>
-        public long Version { get; } = version;
-
-        public CancellationTokenSource Cancellation { get; } = new();
-
-        public Task<IReadOnlyList<VFSEntry>> ListingTask { get; set; } = null!;
-
-        public int WaiterCount { get; set; }
     }
 
     private sealed class WatchSubscription(VirtualFileSystem fileSystem, FolderState folder, Action<VFSChange> handleChange) : IDisposable
@@ -587,7 +421,7 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly VFSOperationTracker _tracker;
     private readonly Lock _lock = new();
-    private readonly Dictionary<NodePath, FolderState> _foldersByPath = [];
+    private readonly Dictionary<VFSPath, FolderState> _foldersByPath = [];
     private bool _isDisposed;
 
     // Internal, so readers match names like the VFS does

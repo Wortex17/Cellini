@@ -1,10 +1,9 @@
+using System.Diagnostics;
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.Desktop;
 using Cellini.Core.Development;
+using Cellini.Core.NodeGraphR2;
 using Cellini.Core.NodeGraphR2.FileSystem;
-using Cellini.Core.Nodes;
-using Cellini.Core.Paths;
-using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,38 +12,42 @@ namespace Cellini.RT.Tests;
 public class CoreServicesTests
 {
     [Fact]
-    public async Task Dispose_StopsObservingBeforeShellAndProviderAreDisposed()
+    public async Task Dispose_EndsListingsBeforeShellAndProviderAreDisposed()
     {
         var events = new List<string>();
         var services = new CoreServices(new CoreServicesOptions
         {
             FileSystem = new MockFileSystem(),
-            CreateRootProvider = (_, _) => new RecordingRootProvider(events),
+            CreateCanonicalNodeProvider = (_, _) => new RecordingCanonicalNodeProvider(events),
             CreateDesktopShell = _ => new RecordingDesktopShell(events),
         }, NullLoggerFactory.Instance);
-        var folder = (await services.Store.ResolveAsync(NodePath.Parse("rec:///a"))).Node!;
-        services.Store.AcquireViewState(this, folder, NodeViewState.Visited);
+        var root = services.NodeGraph.Root;
+        services.NodeGraph.Pin(root.Path, expansion: new ExpansionQuery(FacetFilter.None));
+        await WaitUntilAsync(() => root.ChildrenState == ChildrenListingState.Listed);
 
         services.Dispose();
 
-        Assert.Equal(["start observing a", "dispose shell", "stop observing a", "dispose provider"], events);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => services.VirtualFileSystem.ListAsync(VFSPaths.RootPath));
+        Assert.Equal(["start listing", "dispose shell", "end listing", "dispose provider"], events);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => services.VirtualFileSystem.ListAsync(VFSPath.Root));
     }
 
     [Fact]
-    public void Constructor_WrapsRootProviderAsDevelopmentOptionsAsk()
+    public async Task Constructor_WrapsCanonicalProviderAsDevelopmentOptionsAsk()
     {
-        INodeRootProvider? createdProvider = null;
         using var services = new CoreServices(new CoreServicesOptions
         {
             FileSystem = new MockFileSystem(),
-            CreateRootProvider = (_, _) => createdProvider = new RecordingRootProvider([]),
-            Development = new DevelopmentOptions(new MinimumDiscoveryTime(TimeSpan.FromMilliseconds(1))),
+            CreateCanonicalNodeProvider = (_, _) => new RecordingCanonicalNodeProvider([]),
+            Development = new DevelopmentOptions(new MinimumDiscoveryTime(TimeSpan.FromMilliseconds(300))),
             CreateDesktopShell = _ => null,
         }, NullLoggerFactory.Instance);
+        var root = services.NodeGraph.Root;
+        var stopwatch = Stopwatch.StartNew();
 
-        var wrapper = Assert.IsType<MinimumDiscoveryTimeProvider>(services.RootProvider);
-        Assert.Same(createdProvider, wrapper.InnerProvider);
+        using var _ = services.NodeGraph.Pin(root.Path, expansion: new ExpansionQuery(FacetFilter.None));
+        await WaitUntilAsync(() => root.ChildrenState == ChildrenListingState.Listed);
+
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(290), $"Listed in {stopwatch.Elapsed}");
         Assert.Null(services.DesktopShell);
     }
 
@@ -56,7 +59,7 @@ public class CoreServicesTests
         Assert.Throws<InvalidOperationException>(() => new CoreServices(new CoreServicesOptions
         {
             FileSystem = new MockFileSystem(),
-            CreateRootProvider = (_, _) => new RecordingRootProvider(events),
+            CreateCanonicalNodeProvider = (_, _) => new RecordingCanonicalNodeProvider(events),
             CreateDesktopShell = _ => throw new InvalidOperationException("No shell"),
         }, NullLoggerFactory.Instance));
 
@@ -64,30 +67,7 @@ public class CoreServicesTests
     }
 
     [Fact]
-    public async Task Defaults_BrowseTheRealFileSystem()
-    {
-        var folder = Directory.CreateTempSubdirectory("cellini-tests-");
-        try
-        {
-            var nativePath = Path.Combine(folder.FullName, "b.txt");
-            File.WriteAllText(nativePath, "12345");
-            using var services = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
-
-            Assert.True(VFSPaths.TryFromNativePath(nativePath, out var path));
-            var result = await services.Store.ResolveAsync(path);
-
-            Assert.IsType<VFSNodeProvider>(services.RootProvider);
-            Assert.True(result.IsSuccess, result.IsSuccess ? null : $"{result.Error.Kind} {result.Error.Message}");
-            Assert.Equal(5, result.Node.Attributes.Size);
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task Defaults_NodeGraphMaterializesTheRealFileSystem()
+    public async Task Defaults_MaterializeTheRealFileSystem()
     {
         var folder = Directory.CreateTempSubdirectory("cellini-tests-");
         try
@@ -98,12 +78,11 @@ public class CoreServicesTests
 
             Assert.True(VFSPath.TryFromNativePath(nativePath, out var vfsPath));
             var path = await services.PathCasingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(vfsPath));
-            // The old model still owns the plain names, eg. NodePath, until it is removed
-            var (pin, result) = await services.NodeGraph.PinAndMaterializeAsync(path, Cellini.Core.NodeGraphR2.FacetFilter.Of(FsFacetData.Facet));
+            var (pin, result) = await services.NodeGraph.PinAndMaterializeAsync(path, FacetFilter.Of(FsFacetData.Facet));
             using var _ = pin;
 
             Assert.True(result.IsSuccess, result.IsSuccess ? null : $"{result.Error.Kind} {result.Error.Message}");
-            Assert.Equal(5, ((FsFacetData)((Cellini.Core.NodeGraphR2.ICNode)result.Node).GetFNode(FsFacetData.Facet)!.Data).Entry.Size);
+            Assert.Equal(5, ((FsFacetData)((ICNode)result.Node).GetFNode(FsFacetData.Facet)!.Data).Entry.Size);
         }
         finally
         {
@@ -111,32 +90,38 @@ public class CoreServicesTests
         }
     }
 
-    /// <summary>
-    /// Root provider with the folder <c>a</c>, recording observation and disposal
-    /// </summary>
-    private sealed class RecordingRootProvider(List<string> events) : INodeRootProvider, IDisposable
+    private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        public string Name => "Recording";
-
-        public string Scheme => "rec";
-
-        public NodeAttributes DescribeRoot() => new("Root", IsContainer: true);
-
-        public ValueTask<NodeDescriptor?> DiscoverChildAsync(Node parent, string segment, CancellationToken cancellationToken)
+        for (var attempt = 0; attempt < 500; attempt++)
         {
-            return ValueTask.FromResult<NodeDescriptor?>(segment == "a" ? new NodeDescriptor("a", new NodeAttributes("a", IsContainer: true)) : null);
+            if (condition())
+                return;
+            await Task.Delay(10);
         }
+        Assert.Fail("The condition was not met in time.");
+    }
 
-        public ValueTask<IReadOnlyList<NodeDescriptor>> DiscoverChildrenAsync(Node parent, CancellationToken cancellationToken)
+    /// <summary>
+    /// Cnode provider with the folder <c>a</c> at the root, recording listings, their end and disposal
+    /// </summary>
+    private sealed class RecordingCanonicalNodeProvider(List<string> events) : ICanonicalNodeProvider, IDisposable
+    {
+        public IReadOnlyCollection<string> ImmediateFacets => [];
+
+        public string RootDisplayName => "Root";
+
+        public ValueTask<CNodeList> ListAsync(NodePath cnodePath, ExpansionQuery query, IVFSReader vfsProbe, CancellationToken cancellationToken)
         {
-            return ValueTask.FromResult<IReadOnlyList<NodeDescriptor>>([]);
+            events.Add("start listing");
+            return ValueTask.FromResult(CNodeList.Create(cnodePath.IsRoot ? [new CNodeListEntry("a")] : [], new Listing(events)));
         }
-
-        public void StartObservingNode(Node node, INodeStore store) => events.Add($"start observing {node.Attributes.DisplayName}");
-
-        public void StopObservingNode(Node node) => events.Add($"stop observing {node.Attributes.DisplayName}");
 
         public void Dispose() => events.Add("dispose provider");
+
+        private sealed class Listing(List<string> events) : IDisposable
+        {
+            public void Dispose() => events.Add("end listing");
+        }
     }
 
     private sealed class RecordingDesktopShell(List<string> events) : IDesktopShell, IDisposable

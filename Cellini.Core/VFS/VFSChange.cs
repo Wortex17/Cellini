@@ -1,5 +1,3 @@
-using Cellini.Core.Paths;
-
 namespace Cellini.Core.VFS;
 
 /// <summary>
@@ -11,4 +9,4 @@ namespace Cellini.Core.VFS;
 /// <remarks>
 /// Watchers do not always report a rename as such, eg. a move out of a watched folder is reported as <see cref="VFSChangeKind.Deleted"/>.
 /// </remarks>
-public sealed record VFSChange(NodePath FolderPath, VFSChangeKind Kind, string? Name, string? OldName = null);
+public sealed record VFSChange(VFSPath FolderPath, VFSChangeKind Kind, string? Name, string? OldName = null);

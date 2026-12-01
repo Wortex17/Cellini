@@ -2,34 +2,27 @@ using Cellini.Core.Actions;
 using Cellini.Core.Desktop;
 using Cellini.Core.NodeGraphR2;
 using Cellini.Core.NodeGraphR2.FileSystem;
-using Cellini.Core.Store;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.RT;
 
 /// <summary>
-/// The client independent objects of a Cellini process: the VFS, the root provider, the node store, the node graph with its providers, the desktop shell and the action resolver.
+/// The client independent objects of a Cellini process: the VFS, the node graph with its providers, the desktop shell and the action resolver.
 /// Creates and owns them, and disposes them as one.
 /// </summary>
 /// <remarks>
 /// One instance per process in the app, shared by all its windows. Tests and perf checks create one per case.
-/// Disposes in reverse order of creation, so the store stops observing before the providers end their watches, and those before the VFS stops its watchers.
+/// Disposes in reverse order of creation, so the graph ends its listings and their watches before the providers go, and those before the VFS stops its watchers.
 /// </remarks>
 public sealed class CoreServices : IDisposable
 {
     /// <returns>The VFS shared by every component that needs file data</returns>
     public IVirtualFileSystem VirtualFileSystem { get; }
 
-    /// <returns>The provider owning the root of <see cref="Store"/>, possibly wrapped by development aids</returns>
-    public INodeRootProvider RootProvider { get; }
-
-    /// <returns>The node store shared by all visitors. Owned by these services, so visitors never dispose it.</returns>
-    public INodeStore Store { get; }
-
     /// <returns>
     /// The node graph, by default over the VFS backed cnode provider with <c>fs</c>. Owned by these services, so browsers never dispose it.
-    /// Browsed by the clients. Exists next to <see cref="Store"/> until the old model is removed, see design/Refactoring.md, step 5.
+    /// Browsed by the clients.
     /// </returns>
     public INodeGraph NodeGraph { get; }
 
@@ -52,22 +45,14 @@ public sealed class CoreServices : IDisposable
     public CoreServices(CoreServicesOptions options, ILoggerFactory loggerFactory)
     {
         _logger = loggerFactory.CreateLogger<CoreServices>();
+        string canonicalProviderName;
+        IReadOnlyList<string> facets;
         try
         {
             // One VFS for the whole process, so every component shares its listings and watchers
             var virtualFileSystem = new VirtualFileSystem(options.FileSystem, loggerFactory.CreateLogger<VirtualFileSystem>());
             AddOwned("VFS", virtualFileSystem);
             VirtualFileSystem = virtualFileSystem;
-
-            var rootProvider = options.CreateRootProvider(virtualFileSystem, loggerFactory);
-            AddOwned("root provider", rootProvider);
-            RootProvider = options.Development.WrapRootProvider(rootProvider, loggerFactory);
-            if (RootProvider != rootProvider)
-                AddOwned("development root provider", RootProvider);
-
-            var store = new NodeStore(RootProvider, loggerFactory.CreateLogger<NodeStore>());
-            AddOwned("node store", store);
-            Store = store;
 
             var canonicalProvider = options.CreateCanonicalNodeProvider(virtualFileSystem, loggerFactory);
             AddOwned("cnode provider", canonicalProvider);
@@ -78,6 +63,8 @@ public sealed class CoreServices : IDisposable
             if (graphCanonicalProvider != canonicalProvider)
                 AddOwned("development cnode provider", graphCanonicalProvider);
 
+            canonicalProviderName = graphCanonicalProvider.GetType().Name;
+            facets = [.. facetProviders.SelectMany(provider => provider.Facets)];
             var nodeGraph = new NodeGraph(graphCanonicalProvider, new FacetProviderLocator(facetProviders), virtualFileSystem, loggerFactory.CreateLogger<NodeGraph>());
             AddOwned("node graph", nodeGraph);
             NodeGraph = nodeGraph;
@@ -95,8 +82,8 @@ public sealed class CoreServices : IDisposable
             Dispose();
             throw;
         }
-        _logger.LogInformation("Created the core services: VFS over {FileSystem}, root provider {RootProvider}, desktop shell {DesktopShell}",
-            options.FileSystem.GetType().Name, RootProvider.GetType().Name, DesktopShell?.GetType().Name ?? "none");
+        _logger.LogInformation("Created the core services: VFS over {FileSystem}, cnode provider {CanonicalProvider}, Facets {Facets}, desktop shell {DesktopShell}",
+            options.FileSystem.GetType().Name, canonicalProviderName, facets, DesktopShell?.GetType().Name ?? "none");
     }
 
     /// <summary>
@@ -104,7 +91,7 @@ public sealed class CoreServices : IDisposable
     /// </summary>
     /// <remarks>
     /// A service that fails to dispose is logged and skipped, so the others are still disposed.
-    /// Visitors, eg. browsers and windows, should be disposed before, so they release their leases on a working store.
+    /// Browsers and windows should be disposed before, so they release their pins on a working graph.
     /// </remarks>
     public void Dispose()
     {

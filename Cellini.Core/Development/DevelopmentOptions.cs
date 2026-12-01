@@ -1,5 +1,4 @@
 using Cellini.Core.NodeGraphR2;
-using Cellini.Core.Store;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Development;
@@ -12,7 +11,7 @@ public sealed record DevelopmentOptions(MinimumDiscoveryTime? MinimumDiscoveryTi
 {
     public const string Usage =
         $"""
-        --dev-min-discovery-time {Store.MinimumDiscoveryTime.Syntax}
+        --dev-min-discovery-time {Development.MinimumDiscoveryTime.Syntax}
                                 Makes every discovery, eg. listing a folder, take at least this long, to see how Cellini behaves on a busy disk.
         """;
 
@@ -35,21 +34,15 @@ public sealed record DevelopmentOptions(MinimumDiscoveryTime? MinimumDiscoveryTi
                 continue;
             if (index + 1 >= args.Count)
             {
-                errors.Add($"{MinimumDiscoveryTimeOption} needs a value: {Store.MinimumDiscoveryTime.Syntax}");
+                errors.Add($"{MinimumDiscoveryTimeOption} needs a value: {Development.MinimumDiscoveryTime.Syntax}");
                 continue;
             }
-            if (Store.MinimumDiscoveryTime.TryParse(args[++index], out var time, out var error))
+            if (Development.MinimumDiscoveryTime.TryParse(args[++index], out var time, out var error))
                 minimumDiscoveryTime = time;
             else
                 errors.Add(error);
         }
         return new DevelopmentOptions(minimumDiscoveryTime);
-    }
-
-    /// <returns><paramref name="rootProvider"/>, wrapped as these options ask, eg. in a <see cref="MinimumDiscoveryTimeProvider"/></returns>
-    public INodeRootProvider WrapRootProvider(INodeRootProvider rootProvider, ILoggerFactory loggerFactory)
-    {
-        return MinimumDiscoveryTime is { } time ? new MinimumDiscoveryTimeProvider(rootProvider, time, loggerFactory.CreateLogger<MinimumDiscoveryTimeProvider>()) : rootProvider;
     }
 
     /// <returns><paramref name="canonicalProvider"/>, wrapped as these options ask, eg. in a <see cref="MinimumListingTimeCanonicalNodeProvider"/></returns>
