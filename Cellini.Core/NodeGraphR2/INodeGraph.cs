@@ -72,7 +72,8 @@ public interface INodeGraph
     /// <remarks>
     /// Providers that implement <see cref="INodeChangeReporter"/> are applied automatically. Changesets are applied one after another.
     /// Deletes remove nodes even if they are retained. Adds are only materialized where they would be retained, ie. pinned or in the range of an expansion.
-    /// A rename after which the node would not be retained is treated as a delete. See design/NodeGraph.md, "Applying a changeset".
+    /// A rename after which the node would not be retained is treated as a delete.
+    /// A dirtied node is rematerialized, and if it is expanded its children are listed again. See design/NodeGraph.md, "Applying a changeset".
     /// </remarks>
     Task ApplyChangesetAsync(NodeChangeset changeset);
 

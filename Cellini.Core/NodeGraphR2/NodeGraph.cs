@@ -22,6 +22,8 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     public NodeGraph(ICanonicalNodeProvider canonicalProvider, IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
     {
         _options = options ?? NodeGraphOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConcurrentAttempts, 1, nameof(options));
+        _attemptSlots = new SemaphoreSlim(_options.MaxConcurrentAttempts);
         _canonicalProvider = canonicalProvider;
         _providerLocator = providerLocator;
         _vfs = vfs;
@@ -191,6 +193,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
             return MaterializationAttemptResult.None;
         }
 
+        await _attemptSlots.WaitAsync(cancellationToken);
         try
         {
             var result = await provider.AttemptMaterializationAsync(cnodePath, facet, vfsProbe, cancellationToken);
@@ -205,6 +208,10 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
         {
             _logger.LogWarning(exception, "The provider of {Facet} failed to attempt {Path}", facet, cnodePath);
             return MaterializationAttemptResult.Failure(NodeError.FromException(exception));
+        }
+        finally
+        {
+            _attemptSlots.Release();
         }
     }
 
@@ -571,6 +578,7 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     // Used in the update loop only
     private readonly Dictionary<NodePath, HashSet<FNode>> _referencesByTarget = [];
     private readonly SemaphoreSlim _changesetLock = new(1, 1);
+    private readonly SemaphoreSlim _attemptSlots;
     private readonly List<INodeChangeReporter> _reporters = [];
     private int _isDisposed;
 }

@@ -122,6 +122,13 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
         }
     }
 
+    public IDisposable Watch(VFSPath folderPath, Action<VFSChange> handleChange)
+    {
+        if (folderPath.Authority.Length > 0)
+            throw new ArgumentException($"'{folderPath}' is on a network share, which cannot be watched yet.", nameof(folderPath));
+        return Watch(new NodePath(VFSPaths.Scheme, "", [.. folderPath.Segments.Select(name => new NodePathSegment(name))]), handleChange);
+    }
+
     public VFSReader CreateReader(VFSReason reason) => new(this, reason);
 
     public CachingVFSReader CreateCachingReader(VFSReason reason) => new(this, reason, _tracker);

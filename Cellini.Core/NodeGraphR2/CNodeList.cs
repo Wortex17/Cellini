@@ -8,11 +8,12 @@ namespace Cellini.Core.NodeGraphR2;
 /// <remarks>
 /// Made to accept an incoming stream later, and to be returned before the stream ends. For now it is only created complete.
 /// The graph takes over the facet data of the immediate Facets, and disposes what it does not use.
+/// It also takes over the <see cref="Handle"/>, see there.
 /// See design/NodeGraph.md, "Keeping provider load low".
 /// </remarks>
 public sealed class CNodeList
 {
-    public static CNodeList Empty { get; } = new([]);
+    public static CNodeList Empty { get; } = new([], null);
 
     /// <returns>The children found so far. All of them once <see cref="IsComplete"/>.</returns>
     public ImmutableArray<CNodeListEntry> Entries { get; }
@@ -20,20 +21,31 @@ public sealed class CNodeList
     /// <returns>Whether the listing has ended. Always <c>true</c> until listings stream.</returns>
     public bool IsComplete => true;
 
-    private CNodeList(ImmutableArray<CNodeListEntry> entries)
+    /// <returns>
+    /// A handle of the provider that keeps the listing up to date, eg. the VFS watch subscription of the listed folder, or <c>null</c>.
+    /// The graph keeps it while the expansion lasts, and disposes it when the expansion stops or a new listing replaces it.
+    /// </returns>
+    public IDisposable? Handle { get; }
+
+    private CNodeList(ImmutableArray<CNodeListEntry> entries, IDisposable? handle)
     {
         Entries = entries;
+        Handle = handle;
     }
 
     /// <returns>A complete list of <paramref name="entries"/>.</returns>
     /// <exception cref="ArgumentException">When two entries have the same name.</exception>
-    public static CNodeList Create(params IEnumerable<CNodeListEntry> entries)
+    public static CNodeList Create(params IEnumerable<CNodeListEntry> entries) => Create(entries, handle: null);
+
+    /// <returns>A complete list of <paramref name="entries"/>, with a <paramref name="handle"/> that keeps it up to date, see <see cref="Handle"/>.</returns>
+    /// <exception cref="ArgumentException">When two entries have the same name.</exception>
+    public static CNodeList Create(IEnumerable<CNodeListEntry> entries, IDisposable? handle)
     {
         var array = entries.ToImmutableArray();
         var duplicate = array.GroupBy(entry => entry.Name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)
             throw new ArgumentException($"The listing has the name '{duplicate.Key}' twice. Every child is listed once.", nameof(entries));
-        return array.IsEmpty ? Empty : new CNodeList(array);
+        return array.IsEmpty && handle is null ? Empty : new CNodeList(array, handle);
     }
 }
 

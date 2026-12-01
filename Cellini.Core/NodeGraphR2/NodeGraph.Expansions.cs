@@ -56,6 +56,7 @@ public sealed partial class NodeGraph
     {
         _expansionsByPath.Remove(expansion.Path);
         CancelListing(expansion);
+        expansion.ReplaceHandle(null);
         foreach (var child in expansion.Children)
         {
             area.Add(child);
@@ -157,6 +158,7 @@ public sealed partial class NodeGraph
                 child.DisposeData();
             foreach (var entry in list.Entries.Skip(children.Count))
                 DisposeData(entry.ImmediateFacets);
+            list.Handle?.Dispose();
             if (cancellationToken.IsCancellationRequested)
                 return;
             throw;
@@ -164,7 +166,7 @@ public sealed partial class NodeGraph
 
         // A private listing delivers the Facet of its fnode with every child, also if the query does not ask for it
         var keptFacets = node is FNode listedFnode ? query.Filter.Union(FacetFilter.Of(listedFnode.Facet)) : query.Filter;
-        await RunUpdateAsync(() => ApplyListing(expansion, query, keptFacets, children));
+        await RunUpdateAsync(() => ApplyListing(expansion, query, keptFacets, children, list.Handle));
     }
 
     private async Task<CNodeList> ListPrivateAsync(FNode fnode, ExpansionQuery query, IVFSReader vfsProbe, CancellationToken cancellationToken)
@@ -201,7 +203,8 @@ public sealed partial class NodeGraph
     /// </summary>
     /// <remarks>Runs in the update loop.</remarks>
     /// <param name="keptFacets">The Facets the children are created and retained with: the filter of the query, and for a private listing the Facet of its fnode.</param>
-    private bool ApplyListing(ExpansionState expansion, ExpansionQuery query, FacetFilter keptFacets, List<ListedChild> listedChildren)
+    /// <param name="handle">The handle of the provider that keeps the listing up to date. Replaces the one of the last listing.</param>
+    private bool ApplyListing(ExpansionState expansion, ExpansionQuery query, FacetFilter keptFacets, List<ListedChild> listedChildren, IDisposable? handle)
     {
         var node = expansion.Node;
         if (expansion.RunningQuery != query || !ReferenceEquals(_expansionsByPath.GetValueOrDefault(expansion.Path), expansion) || node.IsDetached)
@@ -209,8 +212,10 @@ public sealed partial class NodeGraph
             // Replaced or stopped meanwhile
             foreach (var child in listedChildren)
                 child.DisposeData();
+            handle?.Dispose();
             return false;
         }
+        expansion.ReplaceHandle(handle);
         expansion.Cancellation?.Dispose();
         expansion.Cancellation = null;
         expansion.RunningQuery = null;
@@ -323,8 +328,32 @@ public sealed partial class NodeGraph
     private void CancelAllListings()
     {
         foreach (var expansion in _expansionsByPath.Values)
+        {
             CancelListing(expansion);
+            expansion.ReplaceHandle(null);
+        }
         _expansionsByPath.Clear();
+    }
+
+    /// <summary>
+    /// Lists the children of an expanded node again, eg. as it was dirtied. A listing in progress is marked as overtaken instead.
+    /// </summary>
+    /// <remarks>Runs in the update loop.</remarks>
+    private bool RelistIfExpanded(NodePath path)
+    {
+        if (!_expansionsByPath.TryGetValue(path, out var expansion))
+            return false;
+        if (expansion.RunningQuery is not null)
+        {
+            expansion.IsOvertaken = true;
+            return true;
+        }
+        var query = expansion.ListedQuery ?? expansion.FailedQuery;
+        if (query is null)
+            return false;
+        _logger.LogDebug("Listing {Path} again, as it was dirtied", path);
+        StartListing(expansion, query);
+        return true;
     }
 
     /// <summary>
@@ -356,6 +385,19 @@ public sealed partial class NodeGraph
 
         /// <returns>The children of the last listing, retained while the expansion lasts.</returns>
         public HashSet<CNode> Children { get; set; } = [];
+
+        /// <summary>
+        /// Keeps the handle of the last listing, disposing the one it replaces.
+        /// </summary>
+        public void ReplaceHandle(IDisposable? handle)
+        {
+            var oldHandle = _handle;
+            _handle = handle;
+            if (!ReferenceEquals(oldHandle, handle))
+                oldHandle?.Dispose();
+        }
+
+        private IDisposable? _handle;
     }
 
     /// <summary>

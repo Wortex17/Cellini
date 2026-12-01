@@ -28,7 +28,11 @@ public sealed partial class NodeGraph
             await RunUpdateAsync(() => ApplyAddsAndRenames(changeset, attemptedAdditions));
 
             foreach (var path in SortParentsFirst(changeset.Dirtied))
+            {
                 await RematerializeAsync(path);
+                // The children of a node count as part of its data, so an expanded node lists them again
+                await RunUpdateAsync(() => RelistIfExpanded(path));
+            }
 
             await RunUpdateAsync(() =>
             {

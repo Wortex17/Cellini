@@ -51,6 +51,16 @@ public interface IVirtualFileSystem : IVFSReader
     IDisposable Watch(NodePath folderPath, Action<VFSChange> handleChange);
 
     /// <summary>
+    /// Starts watching the folder at <paramref name="folderPath"/> for changes of its direct entries, until the returned subscription is disposed.
+    /// </summary>
+    /// <remarks>
+    /// The same watching as <see cref="Watch(NodePath, Action{VFSChange})"/>, addressed by <see cref="VFSPath"/>.
+    /// <see cref="VFSChange.FolderPath"/> is the old node path of the folder. To be replaced by subscriptions and watchers, see design/VFS.md, "Watching".
+    /// </remarks>
+    /// <exception cref="ArgumentException">When <paramref name="folderPath"/> has no native folder path on this system, eg. a network share for now.</exception>
+    IDisposable Watch(VFSPath folderPath, Action<VFSChange> handleChange);
+
+    /// <summary>
     /// Creates a reader whose operations carry <paramref name="reason"/>. A pure wrapper around the VFS, without a cache.
     /// </summary>
     VFSReader CreateReader(VFSReason reason);
