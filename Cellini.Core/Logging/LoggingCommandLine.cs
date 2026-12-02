@@ -10,7 +10,7 @@ namespace Cellini.Core.Logging;
 /// <remarks>
 /// <list type="bullet">
 /// <item><c>--log-level LEVEL</c> sets the default level, ie. <c>Logging:LogLevel:Default</c>.</item>
-/// <item><c>--Logging:KEY=VALUE</c> or <c>--Logging:KEY VALUE</c> sets any key of the section, eg. <c>--Logging:LogLevel:Cellini.GUILib.Sessions=Debug</c>.</item>
+/// <item><c>--Logging:KEY=VALUE</c> or <c>--Logging:KEY VALUE</c> sets any key of the section, eg. <c>--Logging:LogLevel:Cellini.UI.Sessions=Debug</c>.</item>
 /// </list>
 /// Logs to the console and, while a debugger is attached, to the debugger. The default level is <see cref="LogLevel.Information"/>, unless the client sets another one.
 /// </remarks>
@@ -21,7 +21,7 @@ public static class LoggingCommandLine
         --log-level Trace|Debug|Information|Warning|Error|Critical|None
                                 Logs messages of this level and above. Defaults to Information.
         --Logging:LogLevel:CATEGORY=LEVEL
-                                Sets the level of a log category and those below it, eg. --Logging:LogLevel:Cellini.GUILib.Sessions=Debug
+                                Sets the level of a log category and those below it, eg. --Logging:LogLevel:Cellini.UI.Sessions=Debug
         """;
 
     public const string LogLevelOption = "--log-level";

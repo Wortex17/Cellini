@@ -5,17 +5,17 @@
     <File Path="global.json" />
     <File Path="nuget.config" />
   </Folder>
-  <Project Path="Cellini.AvaloniaPerfCheck/Cellini.AvaloniaPerfCheck.csproj" />
-  <Project Path="Cellini.AvaloniaUI.Tests/Cellini.AvaloniaUI.Tests.csproj" />
-  <Project Path="Cellini.AvaloniaUI/Cellini.AvaloniaUI.csproj" />
-  <Project Path="Cellini.CLI/Cellini.CLI.csproj" />
+  <Project Path="Cellini.Client.AvlGui.PerfCheck/Cellini.Client.AvlGui.PerfCheck.csproj" />
+  <Project Path="Cellini.Client.AvlGui.Tests/Cellini.Client.AvlGui.Tests.csproj" />
+  <Project Path="Cellini.Client.AvlGui/Cellini.Client.AvlGui.csproj" />
+  <Project Path="Cellini.Client.CLI/Cellini.Client.CLI.csproj" />
   <Project Path="Cellini.Core.Tests/Cellini.Core.Tests.csproj" />
   <Project Path="Cellini.Core/Cellini.Core.csproj" />
-  <Project Path="Cellini.GUILib.Tests/Cellini.GUILib.Tests.csproj" />
-  <Project Path="Cellini.GUILib/Cellini.GUILib.csproj" />
   <Project Path="Cellini.Lapidary.Archive.Tests/Cellini.Lapidary.Archive.Tests.csproj" />
   <Project Path="Cellini.Lapidary.Archive/Cellini.Lapidary.Archive.csproj" />
   <Project Path="Cellini.RT.Tests/Cellini.RT.Tests.csproj" />
   <Project Path="Cellini.RT/Cellini.RT.csproj" />
   <Project Path="Cellini.Testkit/Cellini.Testkit.csproj" />
+  <Project Path="Cellini.UI.Tests/Cellini.UI.Tests.csproj" />
+  <Project Path="Cellini.UI/Cellini.UI.csproj" />
 </Solution>

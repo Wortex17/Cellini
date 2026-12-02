@@ -2,8 +2,8 @@
 
 Quick index of the GUI building blocks: what exists, where it lives and what it is built on. Read before adding a widget, to reuse what is there.
 
-- View models live in `Cellini.GUILib` and reference no UI framework, so other clients (CLI, web) can reuse them.
-- Avalonia widgets live in `Cellini.AvaloniaUI`: generic controls in `Controls/`, app widgets in `Widgets/`, shared styles in `App.axaml`.
+- View models live in `Cellini.UI` and reference no UI framework, so other clients (CLI, web) can reuse them.
+- Avalonia widgets live in `Cellini.Client.AvlGui`: generic controls in `Controls/`, app widgets in `Widgets/`, shared styles in `App.axaml`.
 - How the browser widget behaves is described in [FacetBrowserWidget.md](FacetBrowserWidget.md). Avalonia quirks are collected in [AvaloniaQuirks.md](AvaloniaQuirks.md). The look follows FinPress, see `.claude/CLAUDE.md`.
 - To look at a widget, render it with the `cellini-snapshot` skill (`tools/Cellini.Snapshot` in the workspace repo); it can also hover, click and drag.
 
@@ -11,7 +11,7 @@ Quick index of the GUI building blocks: what exists, where it lives and what it 
 
 Reusable as they are, or as base for specialised widgets. Prefer extending these over building alike widgets.
 
-| Widget | View model (`Cellini.GUILib`) | Avalonia (`Cellini.AvaloniaUI`) | What it does |
+| Widget | View model (`Cellini.UI`) | Avalonia (`Cellini.Client.AvlGui`) | What it does |
 |---|---|---|---|
 | Data grid | `Widgets.DataGrids.DataGridViewModel<TRow>` (abstract), `DataGridColumnViewModel<TRow>` | `Controls.DataGridWidget` (subclass of Avalonia's `DataGrid`) | Rows in columns; resizing, showing and hiding columns, sorting by header click (`IsSortingByHeaderEnabled`). Keeps widths, visibility and sort order in user preferences, resets when they are cleared. |
 | Choice menu | `Widgets.ChoiceMenu.ChoiceMenuViewModel`, `ChoiceMenuOptionViewModel` | `Widgets.ChoiceMenuButton` | Soft icon button showing the selected option's icon; opens a menu of all options, the selected one checked. |
@@ -51,22 +51,22 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 
 | Part | Where | Purpose |
 |---|---|---|
-| User preferences | `GUILib.Preferences.IUserPreferences`, `UserPreferences` | Key-value store of GUI settings, saved as JSON, one file per level (app, session, window). Saves lock the file and merge. See [FacetBrowserWidget.md](FacetBrowserWidget.md#user-preferences). |
-| Preference scopes | `GUILib.Preferences.UserPreferencesScope` | The keys of one owner under a prefix; `Clear` only clears those. |
-| Preference contexts | `GUILib.Preferences.UserPreferencesContext` | Stub: where layouts apply. Only `Default` for now; later eg. per paradigm or location. Creates scopes under `context.{Id}.{owner}.`. |
-| Users and sessions | `GUILib.Users` (`HostUser`, `CelliniUser`), `GUILib.Sessions` (`Session`, `ISessionCatalog`, `SessionCatalog`, `SessionSelector`, `SessionNames`, `SessionSettings`, `SessionWindows`, `IWindowSessionCommands`, `LegacyPreferencesMigration`) | Sessions with their window and terminal files, locks, `:last` and `:temp`, which windows a session keeps. See [SessionsDesign.md](SessionsDesign.md). |
-| Session windows | `AvaloniaUI.Windowing.SessionWindowHost`, `HostedWindow` | Shows the windows of the open sessions: restores, opens, switches and closes them. |
-| Session menu | `GUILib.Widgets.SessionMenu.SessionMenuViewModel`, `SessionMenuItemViewModel` | New window and session lists of the settings menu; shown by `StatusBarWidget`. |
-| Window placement | `GUILib.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `AvaloniaUI.Windowing.WindowPlacementTracker` | Stores each window's size, position, maximized state and screen, and the session's last placement; restores them, kept on the current screens; default and cascaded placements; `--session`, `--window` and `--ignore-window-placement` on the command line. |
-| Browser location | `GUILib.Widgets.BrowserLocationTracker` | Stores a browser's location in the window preferences, so a restored window opens there. Locations in the old `vfs://` form are ignored, so such windows open at the home folder once. |
-| Node labels | `GUILib.Nodes.NodeLabels` | Names to show for nodes and paths: the graph's root name, else the display name of the facet data, the entry data for cnodes, eg. `fs` or `archive`. |
-| Entry changes | `GUILib.Nodes.EntryNodeChangeSubscription` | Follows a node and the fnode that describes it as an entry as one, eg. a cnode and its `fs` or `archive` fnode, as the data changes on the fnode. Used by the folder content, folder items and tree items. |
-| Appearance | `GUILib.Appearance.AppearanceSettings`, `ThemeMode` | App-wide theme mode, applied by `App.FollowAppearance`. |
-| UI dispatcher | `GUILib.Threading.IUIDispatcher`, `AvaloniaUI.Threading.AvaloniaUIDispatcher` | Marshals node graph events to the UI thread. |
-| Collection sync | `GUILib.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
-| Natural sorting | `GUILib.Text.NaturalStringComparer` | Explorer-like name order, `file2` before `file10`. |
-| Icon names | `AvaloniaUI.Converters.MaterialIconKindConverter` | Maps icon names from view models (eg. `WeatherNight`) to Material icons. |
-| Images | `AvaloniaUI.Converters.EncodedImageBitmapConverter` | Turns `EncodedImage`s from view models, eg. application icons, into bitmaps; one per image. |
+| User preferences | `UI.Preferences.IUserPreferences`, `UserPreferences` | Key-value store of GUI settings, saved as JSON, one file per level (app, session, window). Saves lock the file and merge. See [FacetBrowserWidget.md](FacetBrowserWidget.md#user-preferences). |
+| Preference scopes | `UI.Preferences.UserPreferencesScope` | The keys of one owner under a prefix; `Clear` only clears those. |
+| Preference contexts | `UI.Preferences.UserPreferencesContext` | Stub: where layouts apply. Only `Default` for now; later eg. per paradigm or location. Creates scopes under `context.{Id}.{owner}.`. |
+| Users and sessions | `UI.Users` (`HostUser`, `CelliniUser`), `UI.Sessions` (`Session`, `ISessionCatalog`, `SessionCatalog`, `SessionSelector`, `SessionNames`, `SessionSettings`, `SessionWindows`, `IWindowSessionCommands`, `LegacyPreferencesMigration`) | Sessions with their window and terminal files, locks, `:last` and `:temp`, which windows a session keeps. See [SessionsDesign.md](SessionsDesign.md). |
+| Session windows | `Client.AvlGui.Windowing.SessionWindowHost`, `HostedWindow` | Shows the windows of the open sessions: restores, opens, switches and closes them. |
+| Session menu | `UI.Widgets.SessionMenu.SessionMenuViewModel`, `SessionMenuItemViewModel` | New window and session lists of the settings menu; shown by `StatusBarWidget`. |
+| Window placement | `UI.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `Client.AvlGui.Windowing.WindowPlacementTracker` | Stores each window's size, position, maximized state and screen, and the session's last placement; restores them, kept on the current screens; default and cascaded placements; `--session`, `--window` and `--ignore-window-placement` on the command line. |
+| Browser location | `UI.Widgets.BrowserLocationTracker` | Stores a browser's location in the window preferences, so a restored window opens there. Locations in the old `vfs://` form are ignored, so such windows open at the home folder once. |
+| Node labels | `UI.Nodes.NodeLabels` | Names to show for nodes and paths: the graph's root name, else the display name of the facet data, the entry data for cnodes, eg. `fs` or `archive`. |
+| Entry changes | `UI.Nodes.EntryNodeChangeSubscription` | Follows a node and the fnode that describes it as an entry as one, eg. a cnode and its `fs` or `archive` fnode, as the data changes on the fnode. Used by the folder content, folder items and tree items. |
+| Appearance | `UI.Appearance.AppearanceSettings`, `ThemeMode` | App-wide theme mode, applied by `App.FollowAppearance`. |
+| UI dispatcher | `UI.Threading.IUIDispatcher`, `Client.AvlGui.Threading.AvaloniaUIDispatcher` | Marshals node graph events to the UI thread. |
+| Collection sync | `UI.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
+| Natural sorting | `UI.Text.NaturalStringComparer` | Explorer-like name order, `file2` before `file10`. |
+| Icon names | `Client.AvlGui.Converters.MaterialIconKindConverter` | Maps icon names from view models (eg. `WeatherNight`) to Material icons. |
+| Images | `Client.AvlGui.Converters.EncodedImageBitmapConverter` | Turns `EncodedImage`s from view models, eg. application icons, into bitmaps; one per image. |
 
 ## Shared styles (`App.axaml`)
 
@@ -83,11 +83,11 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 
 ## Tests
 
-Widgets are tested in `Cellini.AvaloniaUI.Tests` on Avalonia's headless platform, with the app's styles and resources:
+Widgets are tested in `Cellini.Client.AvlGui.Tests` on Avalonia's headless platform, with the app's styles and resources:
 show a widget with `Headless.Show`, drive it with `window.Click(control)`, `Headless.Click(control, button)` or `window.Press(key, physicalKey)`, then check view model state and layout.
 Popups (menus, flyouts) are shown within their window (`OverlayPopups`), so tests find their entries with `FindVisible` on the window and click them like other controls.
 Tests that wait for the app, eg. a delayed save or a folder loading, use `Headless.Run(async () => ...)` and `Headless.WaitUntilAsync`.
-Nothing is drawn; use the `cellini-snapshot` skill to look at the GUI. View models are tested in `Cellini.GUILib.Tests`.
+Nothing is drawn; use the `cellini-snapshot` skill to look at the GUI. View models are tested in `Cellini.UI.Tests`.
 Add a test when adding or fixing a widget's behaviour; keep them about behaviour, not the exact visual tree.
 
 Performance on mass data, eg. a folder of 50,000 files, is checked by the perf checks, not by these tests: see [PerfChecks.md](PerfChecks.md).

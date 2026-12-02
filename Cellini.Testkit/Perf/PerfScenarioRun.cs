@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Cellini.Core.Graph;
-using Cellini.GUILib.Threading;
-using Cellini.GUILib.Widgets;
+using Cellini.UI.Threading;
+using Cellini.UI.Widgets;
 using Cellini.Testkit.Synthetic;
 
 namespace Cellini.Testkit.Perf;

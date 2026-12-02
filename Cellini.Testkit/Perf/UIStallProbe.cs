@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Cellini.GUILib.Threading;
+using Cellini.UI.Threading;
 
 namespace Cellini.Testkit.Perf;
 

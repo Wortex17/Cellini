@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.UI.Widgets.StatusBar"
+             xmlns:sessionMenu="using:Cellini.UI.Widgets.SessionMenu"
+             xmlns:widgets="using:Cellini.Client.AvlGui.Widgets"
+             xmlns:converters="using:Cellini.Client.AvlGui.Converters"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cellini.Client.AvlGui.Widgets.StatusBarWidget"
+             x:DataType="vm:StatusBarViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Entries of the session lists: one per session, the window's own checked, or a separator -->
+        <Style Selector="MenuItem.sessionList">
+            <Setter Property="ItemContainerTheme">
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="sessionMenu:SessionMenuItemViewModel">
+                    <Setter Property="Header" Value="{Binding Label}" />
+                    <Setter Property="ToggleType" Value="Radio" />
+                    <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}" />
+                    <Setter Property="Command" Value="{Binding Command}" />
+                </ControlTheme>
+            </Setter>
+        </Style>
+        <!-- The default action's label in the selection button is not highlighted like in menus -->
+        <Style Selector="TextBlock.default-action">
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="RadioButton">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="4,0,0,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Padding="8,2,4,2"
+            BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource TextControlBorderBrush}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <RadioButton GroupName="FolderContentViewMode" Content="Details" IsChecked="{Binding IsDetailsView}" Margin="0,0,10,0" />
+                <RadioButton GroupName="FolderContentViewMode" Content="Icons" IsChecked="{Binding IsIconsView}" Margin="0,0,8,0" />
+
+                <widgets:ChoiceMenuButton DataContext="{Binding ThemeModeMenu}" />
+
+                <Button x:Name="SettingsButton" Classes="soft" ToolTip.Tip="Settings">
+                    <materialIcons:MaterialIcon Kind="CogOutline" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedRight">
+                            <MenuItem Header="New window"
+                                      InputGesture="Ctrl+N"
+                                      IsVisible="{Binding HasSessionMenu}"
+                                      Command="{Binding SessionMenu.NewWindowCommand, FallbackValue={x:Null}}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=OpenInNew}" />
+                            <MenuItem Header="Switch session"
+                                      Classes="sessionList"
+                                      ToolTip.Tip="Closes the windows of this session, keeping them for later, and opens another session"
+                                      IsVisible="{Binding HasSessionMenu}"
+                                      ItemsSource="{Binding SessionMenu.SwitchItems, FallbackValue={x:Null}}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=SwapHorizontal}" />
+                            <MenuItem Header="Open session"
+                                      Classes="sessionList"
+                                      ToolTip.Tip="Opens another session next to the open ones"
+                                      IsVisible="{Binding HasSessionMenu}"
+                                      ItemsSource="{Binding SessionMenu.OpenItems, FallbackValue={x:Null}}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=PlusBoxMultipleOutline}" />
+                            <Separator IsVisible="{Binding HasSessionMenu}" />
+                            <MenuItem Header="Clear user preferences"
+                                      ToolTip.Tip="Resets the theme and every other stored setting to its default"
+                                      Command="{Binding ClearPreferencesCommand}"
+                                      Icon="{materialIcons:MaterialIconExt Kind=Restore}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock Text="{Binding ItemCountText}" />
+                <TextBlock Text="{Binding SelectedCountText}" />
+                <!-- The selection's default action, ie. what Enter does, and a menu of all its actions, like its context menu -->
+                <StackPanel Orientation="Horizontal" Margin="-12,0,0,0" IsVisible="{Binding SelectionActions.HasNodes}">
+                    <Button Classes="soft"
+                            Command="{Binding SelectionActions.RunDefaultActionsCommand}"
+                            IsEnabled="{Binding SelectionActions.HasDefaultAction}"
+                            ToolTip.Tip="{Binding SelectionActions.DefaultActionDescription}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <materialIcons:MaterialIcon Kind="{Binding SelectionActions.DefaultActionDisplay.IconName, FallbackValue={x:Null}, Converter={x:Static converters:MaterialIconKindConverter.Instance}}"
+                                                        IsVisible="{Binding SelectionActions.HasDefaultAction}" />
+                            <ContentControl Content="{Binding SelectionActions.DefaultActionDisplay}" ContentTemplate="{StaticResource NodeActionLabelTemplate}" MaxWidth="280" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SelectionActionsButton" Classes="soft" Padding="2,3" ToolTip.Tip="All actions for the selection">
+                        <materialIcons:MaterialIcon Kind="ChevronUp" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="TopEdgeAlignedLeft"
+                                        ItemsSource="{Binding SelectionActions.MenuItems}"
+                                        ItemContainerTheme="{StaticResource NodeActionMenuItemTheme}" />
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon Classes="spinner" Width="14" Height="14" IsVisible="{Binding IsLoading}" />
+                    <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" Opacity="0.7" />
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

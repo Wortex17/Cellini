@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.UI.Widgets.ChoiceSwitch"
+             xmlns:converters="using:Cellini.Client.AvlGui.Converters"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cellini.Client.AvlGui.Widgets.ChoiceSwitchWidget"
+             x:DataType="vm:ChoiceSwitchViewModel"
+             ContextRequested="HandleContextRequested">
+    <UserControl.Styles>
+        <Style Selector="Button.soft">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+    </UserControl.Styles>
+
+    <!--
+    Clicking the icon selects the next option. The arrow, or a right-click anywhere, opens the list of all options.
+    -->
+    <Border Classes="segmented" ToolTip.Tip="{Binding ToolTip}">
+        <StackPanel Orientation="Horizontal">
+            <Button Classes="soft" Width="28" Command="{Binding SelectNextCommand}">
+                <materialIcons:MaterialIcon Width="16" Height="16"
+                                            Kind="{Binding SelectedOption.IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+            </Button>
+            <Border Width="1" Margin="1,4" Background="{DynamicResource TextControlBorderBrush}" />
+            <Button x:Name="OptionsButton" Classes="soft" Width="16">
+                <materialIcons:MaterialIcon Kind="ChevronDown" Width="12" Height="12" />
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedRight">
+                        <StackPanel MinWidth="200" Spacing="4">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Opacity="0.7" Margin="12,2,12,0" />
+                            <ListBox ItemsSource="{Binding Options}"
+                                     SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                     Background="Transparent"
+                                     Tapped="HandleOptionTapped">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChoiceSwitchOptionViewModel">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <materialIcons:MaterialIcon Width="16" Height="16"
+                                                                        Kind="{Binding IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

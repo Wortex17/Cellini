@@ -7,7 +7,7 @@ namespace Cellini.Testkit.Perf;
 /// </summary>
 /// <remarks>
 /// Add one whenever something is slow or might get slow, eg. a new paradigm on a large folder, and list it in <see cref="PerfScenarios.All"/>.
-/// Scenarios are client independent: they work on GUILib view models and <see cref="IPerfClient"/>, so every client can run them.
+/// Scenarios are client independent: they work on Cellini.UI view models and <see cref="IPerfClient"/>, so every client can run them.
 /// See docs/PerfChecks.md.
 /// </remarks>
 /// <param name="name">Stable id for reports and baselines, eg. <c>folder-content/open</c>. Renaming it starts a new baseline. No commas.</param>

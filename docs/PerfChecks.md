@@ -21,7 +21,7 @@ Failed checks do fail, eg. a list that does not virtualize, a step that times ou
 | `-UpdateBaseline` | Stores this run as the new baseline, see below. |
 | `-NoRecords` | Neither compares with nor adds to `perf/`, eg. while writing a scenario. |
 
-The script builds `Cellini.AvaloniaPerfCheck` in Release and runs it once per mode. It can also be run directly; an invalid option prints its usage.
+The script builds `Cellini.Client.AvlGui.PerfCheck` in Release and runs it once per mode. It can also be run directly; an invalid option prints its usage.
 
 ## What is measured
 
@@ -47,8 +47,8 @@ Timings only compare on the same machine, so each machine has its own baseline r
 
 | Project | Purpose |
 |---|---|
-| `Cellini.Testkit` | Client independent: the synthetic tree (`Synthetic.SyntheticCanonicalNodeProvider`, `SyntheticFolder`), the scenarios (`Perf.PerfScenarios`), the runner and the records. The runner creates a `Cellini.RT.CoreServices` per scenario run over the synthetic tree, without a desktop shell, and hands it to the client. References `Cellini.Core`, `Cellini.GUILib` and `Cellini.RT` only. |
-| `Cellini.AvaloniaPerfCheck` | Runs the scenarios on Avalonia: implements `IPerfClient` with a `MainWindow` per scenario run, preferences in memory. |
+| `Cellini.Testkit` | Client independent: the synthetic tree (`Synthetic.SyntheticCanonicalNodeProvider`, `SyntheticFolder`), the scenarios (`Perf.PerfScenarios`), the runner and the records. The runner creates a `Cellini.RT.CoreServices` per scenario run over the synthetic tree, without a desktop shell, and hands it to the client. References `Cellini.Core`, `Cellini.UI` and `Cellini.RT` only. |
+| `Cellini.Client.AvlGui.PerfCheck` | Runs the scenarios on Avalonia: implements `IPerfClient` with a `MainWindow` per scenario run, preferences in memory. |
 
 A later client, eg. the web GUI, gets its own perf check project implementing `IPerfClient` and reuses the scenarios.
 

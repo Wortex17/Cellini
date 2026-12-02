@@ -1,5 +1,5 @@
-using Cellini.GUILib.Threading;
-using Cellini.GUILib.Widgets;
+using Cellini.UI.Threading;
+using Cellini.UI.Widgets;
 using Cellini.RT;
 
 namespace Cellini.Testkit.Perf;

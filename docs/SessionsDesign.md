@@ -7,7 +7,7 @@ The node model is described separately in `design/NodeGraph.md` of the workspace
 
 ## Implementation status
 
-Implemented in `Cellini.GUILib` and `Cellini.AvaloniaUI` as described below, see [Placement in the code](#placement-in-the-code).
+Implemented in `Cellini.UI` and `Cellini.Client.AvlGui` as described below, see [Placement in the code](#placement-in-the-code).
 
 Verified on the real desktop (Windows 10, Win32 and UI Automation from PowerShell, with the settings folder backed up and restored):
 
@@ -165,18 +165,18 @@ The placement is then fitted to the current screens, as today.
 
 | Part | Where | Notes |
 |---|---|---|
-| Host user and Cellini user | `Cellini.GUILib`: `Users.HostUser`, `Users.CelliniUser` | Paths only. |
-| Sessions | `Cellini.GUILib`: `Sessions.Session`, `ISessionCatalog`, `SessionCatalog`, `SessionSelector`, `SessionNames`, `SessionClientKind` | Shared by the Avalonia client and, later, the CLI. One `Session` instance per session and process. |
-| Which windows a session keeps | `Cellini.GUILib`: `Sessions.SessionWindows` | Holds the windows lock; forgets, keeps and deletes as described in [Lifecycle](#lifecycle). |
-| App preferences about sessions | `Cellini.GUILib`: `Sessions.SessionSettings` | `sessions.startWith`, `sessions.last`. |
-| Moving the old keys | `Cellini.GUILib`: `Sessions.LegacyPreferencesMigration` | Run at every start, only acts if old keys are found. |
-| Preferences file with lock and merge on save | `Cellini.GUILib`: `Preferences.UserPreferences` | Opened once per file and level. |
-| Window placement and location | `Cellini.GUILib`: `Windowing.WindowPlacementStore`, `WindowPlacementResolver`, `Widgets.BrowserLocationTracker` | `window.placement` and `browser.location` in the window preferences, `windows.last` in the session's. |
-| Session menu | `Cellini.GUILib`: `Sessions.IWindowSessionCommands`, `Widgets.SessionMenu.SessionMenuViewModel` | The commands are implemented by the client, one instance per window. |
-| Showing the windows of the open sessions | `Cellini.AvaloniaUI`: `Windowing.SessionWindowHost`, `HostedWindow` | Restoring, new windows, switching and opening sessions, shutdown. |
-| What a terminal stores | `Cellini.CLI` | Not done. |
+| Host user and Cellini user | `Cellini.UI`: `Users.HostUser`, `Users.CelliniUser` | Paths only. |
+| Sessions | `Cellini.UI`: `Sessions.Session`, `ISessionCatalog`, `SessionCatalog`, `SessionSelector`, `SessionNames`, `SessionClientKind` | Shared by the Avalonia client and, later, the CLI. One `Session` instance per session and process. |
+| Which windows a session keeps | `Cellini.UI`: `Sessions.SessionWindows` | Holds the windows lock; forgets, keeps and deletes as described in [Lifecycle](#lifecycle). |
+| App preferences about sessions | `Cellini.UI`: `Sessions.SessionSettings` | `sessions.startWith`, `sessions.last`. |
+| Moving the old keys | `Cellini.UI`: `Sessions.LegacyPreferencesMigration` | Run at every start, only acts if old keys are found. |
+| Preferences file with lock and merge on save | `Cellini.UI`: `Preferences.UserPreferences` | Opened once per file and level. |
+| Window placement and location | `Cellini.UI`: `Windowing.WindowPlacementStore`, `WindowPlacementResolver`, `Widgets.BrowserLocationTracker` | `window.placement` and `browser.location` in the window preferences, `windows.last` in the session's. |
+| Session menu | `Cellini.UI`: `Sessions.IWindowSessionCommands`, `Widgets.SessionMenu.SessionMenuViewModel` | The commands are implemented by the client, one instance per window. |
+| Showing the windows of the open sessions | `Cellini.Client.AvlGui`: `Windowing.SessionWindowHost`, `HostedWindow` | Restoring, new windows, switching and opening sessions, shutdown. |
+| What a terminal stores | `Cellini.Client.CLI` | Not done. |
 
-Session startup, ie. the catalog, moving the old keys and picking the start session, runs in `Cellini.AvaloniaUI`'s `App.StartDesktop`. The client independent objects the windows share, ie. the node graph and the action resolver, come from one `Cellini.RT.CoreServices` per process, disposed when the desktop lifetime exits.
+Session startup, ie. the catalog, moving the old keys and picking the start session, runs in `Cellini.Client.AvlGui`'s `App.StartDesktop`. The client independent objects the windows share, ie. the node graph and the action resolver, come from one `Cellini.RT.CoreServices` per process, disposed when the desktop lifetime exits.
 
 `Cellini.Core` knows nothing about sessions. If the store should one day group visitors by session, eg. for discovery priorities, it gets an opaque id, not the session model.
 

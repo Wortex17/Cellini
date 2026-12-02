@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using Cellini.GUILib.Widgets.DataGrids;
-using Cellini.GUILib.Widgets.FolderContent;
+using Cellini.UI.Widgets.DataGrids;
+using Cellini.UI.Widgets.FolderContent;
 
 namespace Cellini.Testkit.Perf;
 

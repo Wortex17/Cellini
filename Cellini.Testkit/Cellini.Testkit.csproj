@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Cellini.Core\Cellini.Core.csproj" />
-    <ProjectReference Include="..\Cellini.GUILib\Cellini.GUILib.csproj" />
+    <ProjectReference Include="..\Cellini.UI\Cellini.UI.csproj" />
     <ProjectReference Include="..\Cellini.RT\Cellini.RT.csproj" />
   </ItemGroup>
 

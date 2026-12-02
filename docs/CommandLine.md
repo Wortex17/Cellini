@@ -1,15 +1,15 @@
 # Command line
 
-Options of the Cellini desktop app (`Cellini.AvaloniaUI`). Unknown options are ignored.
+Options of the Cellini desktop app (`Cellini.Client.AvlGui`). Unknown options are ignored.
 
 ```
-Cellini.AvaloniaUI [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement] [--log-level LEVEL] [--Logging:KEY=VALUE]... [--dev-min-discovery-time DURATION]
+Cellini.Client.AvlGui [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement] [--log-level LEVEL] [--Logging:KEY=VALUE]... [--dev-min-discovery-time DURATION]
 ```
 
 From the source folder, put the options after `--`:
 
 ```powershell
-dotnet run --project Cellini.AvaloniaUI -- --window 1200x800+100+50
+dotnet run --project Cellini.Client.AvlGui -- --window 1200x800+100+50
 ```
 
 ## Sessions
@@ -77,9 +77,9 @@ Use it if a window opens somewhere you cannot reach or use it. The windows keep 
 ## Logging
 
 Cellini writes what it does to its standard output, eg. which session it opened and which windows it opened or closed. Errors go to the standard error stream.
-On Windows the desktop app is a GUI program: to keep its log, redirect its output, eg. `Cellini.AvaloniaUI.exe > cellini.log`.
+On Windows the desktop app is a GUI program: to keep its log, redirect its output, eg. `Cellini.Client.AvlGui.exe > cellini.log`.
 
-The options follow the `Logging` settings of ASP.NET Core. They also work for `Cellini.CLI`, which logs to the standard error stream only and shows only warnings by default.
+The options follow the `Logging` settings of ASP.NET Core. They also work for `Cellini.Client.CLI`, which logs to the standard error stream only and shows only warnings by default.
 
 ### `--log-level LEVEL`
 
@@ -102,7 +102,7 @@ Most useful is the level of a single category: a namespace or class name, which 
 
 | Option | Logs |
 |---|---|
-| `--Logging:LogLevel:Cellini.GUILib.Sessions=Trace` | Everything about sessions |
+| `--Logging:LogLevel:Cellini.UI.Sessions=Trace` | Everything about sessions |
 | `--Logging:LogLevel:Cellini.Core=Warning` | Only problems of the core, eg. no folder listings |
 | `--Logging:LogLevel:Avalonia=Information` | More of Avalonia's own messages. They are kept at `Warning` by default, as Avalonia logs a lot. |
 | `--Logging:Console:FormatterOptions:SingleLine=false` | Each message with its category on a line of its own |

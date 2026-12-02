@@ -38,7 +38,7 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 
 ## Panes
 
-| Pane | View model (`Cellini.GUILib.Widgets`) | Avalonia widget (`Cellini.AvaloniaUI.Widgets`) |
+| Pane | View model (`Cellini.UI.Widgets`) | Avalonia widget (`Cellini.Client.AvlGui.Widgets`) |
 |---|---|---|
 | Whole browser | `FacetBrowserWidgetViewModel` | `FacetBrowserWidget` |
 | Address bar | `AddressBar.AddressBarViewModel` | `AddressBarWidget` |
@@ -47,7 +47,7 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 | Error page | `FolderContent.ErrorPageViewModel` | `ErrorPageWidget` |
 | Status bar | `StatusBar.StatusBarViewModel` | `StatusBarWidget` |
 
-- View models live in `Cellini.GUILib` and reference no UI framework. Panes only share the `INodeGraphBrowser` (and its graph), not each other, except the status bar, which summarises the folder content.
+- View models live in `Cellini.UI` and reference no UI framework. Panes only share the `INodeGraphBrowser` (and its graph), not each other, except the status bar, which summarises the folder content.
 - Node graph events arrive on the graph's update loop. View models marshal them via `IUIDispatcher`; the Avalonia client implements it with `Dispatcher.UIThread`.
 - `FacetBrowserWidgetViewModel` must be created on the UI thread, so the browser raises its events there.
 
@@ -161,7 +161,7 @@ A compact pick of one out of a few options, used for the theme. View model `Choi
 
 ## User preferences
 
-GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.GUILib`), key-value stores at three levels: app, session and window. Every setting lives at exactly one level, see [SessionsDesign.md](SessionsDesign.md#preference-levels).
+GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.UI`), key-value stores at three levels: app, session and window. Every setting lives at exactly one level, see [SessionsDesign.md](SessionsDesign.md#preference-levels).
 
 - `UserPreferences` keeps them in memory and saves them as JSON on every change, one file per level: the app preferences in `%APPDATA%\Cellini\preferences.json` on Windows and `~/.config/Cellini/preferences.json` on Linux, the others in the session's folder next to it.
 - A file may be shared by several processes. Every save locks it, reads it again and only applies the keys this instance changed; values other processes saved meanwhile are taken over and raise `Changed`.

@@ -1,0 +1,208 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:nodeActions="using:Cellini.UI.Widgets.NodeActions"
+             xmlns:converters="using:Cellini.Client.AvlGui.Converters"
+             x:Class="Cellini.Client.AvlGui.App"
+             RequestedThemeVariant="Default">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- Input fields a bit lighter than the dark background, instead of Fluent's near-black -->
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#282828" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#282828" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#282828" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <StreamGeometry x:Key="FolderIconGeometry">M2,5 C2,4.4 2.4,4 3,4 L9,4 L11,6 L21,6 C21.6,6 22,6.4 22,7 L22,19 C22,19.6 21.6,20 21,20 L3,20 C2.4,20 2,19.6 2,19 Z</StreamGeometry>
+            <StreamGeometry x:Key="FileIconGeometry">M6,2 L14,2 L20,8 L20,21 C20,21.6 19.6,22 19,22 L6,22 C5.4,22 5,21.6 5,21 L5,3 C5,2.4 5.4,2 6,2 Z</StreamGeometry>
+            <SolidColorBrush x:Key="FolderIconBrush" Color="#E3B341" />
+            <SolidColorBrush x:Key="FileIconBrush" Color="#8A8F98" />
+
+            <!-- The label of a node action, with the target's icon in front of the target's name, eg. "Open with [icon] VLC media player" -->
+            <DataTemplate x:Key="NodeActionLabelTemplate" x:DataType="nodeActions:NodeActionMenuItemViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding LabelBeforeTarget}" Classes.default-action="{Binding IsDefault}" VerticalAlignment="Center" />
+                    <Image Width="16"
+                           Height="16"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding HasTargetIcon}"
+                           Source="{Binding TargetIcon, Converter={x:Static converters:EncodedImageBitmapConverter.Instance}}" />
+                    <TextBlock Text="{Binding TargetName}"
+                               IsVisible="{Binding HasTarget}"
+                               Classes.default-action="{Binding IsDefault}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+
+            <!--
+            Entries of node action menus (NodeActionsViewModel.MenuItems), eg. context menus of items: icon, label with the target's icon, the default actions in semi-bold like Explorer's default verb.
+            Set as ItemContainerTheme on the MenuFlyout itself, see docs/AvaloniaQuirks.md.
+            -->
+            <ControlTheme x:Key="NodeActionMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="nodeActions:NodeActionMenuItemViewModel">
+                <Setter Property="Header" Value="{Binding}" />
+                <Setter Property="HeaderTemplate" Value="{StaticResource NodeActionLabelTemplate}" />
+                <Setter Property="ToolTip.Tip" Value="{Binding Detail}" />
+                <Setter Property="Command" Value="{Binding Command}" />
+                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                <Setter Property="Icon">
+                    <Template>
+                        <materialIcons:MaterialIcon x:DataType="nodeActions:NodeActionMenuItemViewModel"
+                                                    IsVisible="{Binding HasIcon}"
+                                                    Kind="{Binding IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+                    </Template>
+                </Setter>
+            </ControlTheme>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <!-- Fluent's dark mode has a pure black background; a softer near-black is easier on the eyes -->
+                <ColorPaletteResources x:Key="Dark" RegionColor="#19191C" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+        <materialIcons:MaterialIconStyles />
+
+        <!--
+        Soft buttons: chrome-less icon buttons, eg. back, forward, up and the settings cog.
+        Only an enabled button shows a background, on hover and press. A disabled one only fades its content,
+        as Fluent's grey disabled background drew more attention than the enabled buttons next to it.
+        -->
+        <Style Selector="Button.soft">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.soft materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+        </Style>
+        <Style Selector="Button.soft:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+            <Setter Property="Opacity" Value="0.3" />
+        </Style>
+
+        <!--
+        Grids of DataGridViewModels (DataGridWidget): about as dense as Explorer's details view in Windows 10,
+        no grid lines, whole rows selected without an outline around the current cell.
+        Sorting is shown by the widget's own chevron in the header content, so the grid's sort arrow is hidden.
+        -->
+        <Style Selector="DataGrid.widget-grid">
+            <Setter Property="RowHeight" Value="22" />
+            <Setter Property="ColumnHeaderHeight" Value="26" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridRow">
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <!-- The grid's theme gives cells a larger font than other controls; use the same size as eg. the folder tree -->
+        <Style Selector="DataGrid.widget-grid DataGridCell">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridCell /template/ Rectangle#CurrencyVisual">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridCell /template/ Grid#FocusVisual">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid TextBlock.cell">
+            <Setter Property="Margin" Value="8,0" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid TextBlock.secondary">
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridColumnHeader">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <!-- Stretched, so the sort chevron can sit at the top edge above the title -->
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="DataGrid.widget-grid DataGridColumnHeader /template/ Path#SortIcon">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!-- The default actions of node action menus, see NodeActionMenuItemTheme -->
+        <Style Selector="TextBlock.default-action">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- Badges of NodeIcon: plain glyphs without tile or outline; links in the accent colour, hidden items in the text colour -->
+        <Style Selector="materialIcons|MaterialIcon.node-icon-badge.link">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundAccentBrush}" />
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.node-icon-badge.hidden">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+
+        <!-- Segmented switch: radio buttons drawn as adjacent icon buttons inside a Border.segmented, the checked one highlighted -->
+        <Style Selector="Border.segmented">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="1" />
+        </Style>
+        <Style Selector="RadioButton.segment">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="5,2" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Opacity="0.55" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.segment materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+        </Style>
+        <Style Selector="RadioButton.segment:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="RadioButton.segment:checked">
+            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPressed}" />
+        </Style>
+        <Style Selector="RadioButton.segment:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
+        <!--
+        Loading spinner: <materialIcons:MaterialIcon Kind="Loading" Classes="spinner" IsVisible="{Binding IsLoading}" />.
+        Bind IsVisible of the icon itself: the animation only runs while it is visible, so hidden spinners cost no frames.
+        -->
+        <Style Selector="materialIcons|MaterialIcon.spinner">
+            <Setter Property="Kind" Value="Loading" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.spinner[IsVisible=True]">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </Application.Styles>
+</Application>

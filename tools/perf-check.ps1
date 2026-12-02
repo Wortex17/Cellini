@@ -3,7 +3,7 @@
 Runs the perf checks of the Avalonia client and compares them with the baseline in perf/. See docs/PerfChecks.md.
 
 .DESCRIPTION
-Builds Cellini.AvaloniaPerfCheck in Release, runs the scenarios of Cellini.Testkit headless, in real windows or both,
+Builds Cellini.Client.AvlGui.PerfCheck in Release, runs the scenarios of Cellini.Testkit headless, in real windows or both,
 prints every step next to its baseline and warns about slower steps. Every run is added to perf/results.csv.
 Exit code 0 when all checks held (slower steps only warn), 1 for invalid options, 2 for failed checks, timeouts or crashes.
 
@@ -32,7 +32,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $sourceFolder = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $sourceFolder 'Cellini.AvaloniaPerfCheck'
+$project = Join-Path $sourceFolder 'Cellini.Client.AvlGui.PerfCheck'
 $recordsFolder = Join-Path $sourceFolder 'perf'
 
 dotnet build $project -c Release --nologo -v quiet

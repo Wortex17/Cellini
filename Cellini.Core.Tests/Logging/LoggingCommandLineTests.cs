@@ -26,12 +26,12 @@ public sealed class LoggingCommandLineTests
     public void ReadConfiguration_LoggingKeys_SetCategoryLevels()
     {
         var configuration = LoggingCommandLine.ReadConfiguration(
-            ["--Logging:LogLevel:Cellini.GUILib.Sessions=Trace", "--ignore-window-placement", "--Logging:LogLevel:Avalonia", "Error"],
+            ["--Logging:LogLevel:Cellini.UI.Sessions=Trace", "--ignore-window-placement", "--Logging:LogLevel:Avalonia", "Error"],
             new Dictionary<string, string?> { ["LogLevel:Avalonia"] = "Warning" },
             out var errors);
 
         Assert.Empty(errors);
-        Assert.Equal("Trace", configuration["LogLevel:Cellini.GUILib.Sessions"]);
+        Assert.Equal("Trace", configuration["LogLevel:Cellini.UI.Sessions"]);
         Assert.Equal("Error", configuration["LogLevel:Avalonia"]);
     }
 

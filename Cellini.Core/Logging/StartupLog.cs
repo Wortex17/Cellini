@@ -13,7 +13,7 @@ public static class StartupLog
     /// Logs the client, the versions of it and of <c>Cellini.Core</c>, the runtime and the operating system at <see cref="LogLevel.Information"/>,
     /// and process details like the command line at <see cref="LogLevel.Debug"/>
     /// </summary>
-    /// <param name="clientAssembly">The client's entry assembly, eg. <c>Cellini.AvaloniaUI</c></param>
+    /// <param name="clientAssembly">The client's entry assembly, eg. <c>Cellini.Client.AvlGui</c></param>
     public static void LogProcessStart(ILogger logger, Assembly clientAssembly, IReadOnlyList<string> args)
     {
         logger.LogInformation("Starting {ClientName} {ClientVersion} with Cellini.Core {CoreVersion}",

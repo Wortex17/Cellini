@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cellini.UI.Widgets.ChoiceMenu"
+             xmlns:converters="using:Cellini.Client.AvlGui.Converters"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Cellini.Client.AvlGui.Widgets.ChoiceMenuButton"
+             x:DataType="vm:ChoiceMenuViewModel">
+    <!-- Shows the selected option; clicking opens a menu of all options, the selected one checked -->
+    <Button Classes="soft" ToolTip.Tip="{Binding ToolTip}">
+        <materialIcons:MaterialIcon Kind="{Binding SelectedOption.IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+        <Button.Flyout>
+            <MenuFlyout Placement="TopEdgeAlignedRight" ItemsSource="{Binding Options}">
+                <MenuFlyout.ItemContainerTheme>
+                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ChoiceMenuOptionViewModel">
+                        <Setter Property="Header" Value="{Binding Label}" />
+                        <Setter Property="ToggleType" Value="Radio" />
+                        <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
+                        <Setter Property="Command" Value="{Binding SelectCommand}" />
+                        <Setter Property="Icon">
+                            <Template>
+                                <materialIcons:MaterialIcon x:DataType="vm:ChoiceMenuOptionViewModel"
+                                                            Kind="{Binding IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+                            </Template>
+                        </Setter>
+                    </ControlTheme>
+                </MenuFlyout.ItemContainerTheme>
+            </MenuFlyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

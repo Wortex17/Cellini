@@ -13,7 +13,7 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Cause**: Setting `WindowState = Maximized` before the window is shown leaves the platform (Windows) without normal bounds; it only records them while the window is shown normally.
 - **Failed fix**: Applying the stored `Position`, `Width` and `Height` again on the first switch back to `WindowState.Normal`. Setting the properties to the values they already had changes nothing, so no resize happens.
 - **Fix**: Show the window at its normal bounds and maximize it in its `Opened` event. The platform then knows the bounds to restore to.
-- **Where**: `Cellini.AvaloniaUI.Windowing.WindowPlacementTracker.Apply`.
+- **Where**: `Cellini.Client.AvlGui.Windowing.WindowPlacementTracker.Apply`.
 - **Second cause**: That fix was verified with a placement written straight into the preferences, so it still failed when maximizing through the window.
   See the next entry: the stored normal bounds were already the maximized size.
 
@@ -48,14 +48,14 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Symptom**: Reordering the rows `ObservableCollection` (`Move`) leaves the grid in the old order.
 - **Cause**: The grid's internal `DataGridCollectionView` does not apply moves of its source.
 - **Fix**: Give the grid an own `DataGridCollectionView` and `Refresh` it after the view model re-sorted (`RowsSorted`).
-- **Where**: `Cellini.AvaloniaUI.Controls.DataGridWidget`.
+- **Where**: `Cellini.Client.AvlGui.Controls.DataGridWidget`.
 
 ### Header clicks only raise `Sorting` for sortable columns
 
 - **Symptom**: Template columns ignore header clicks.
 - **Cause**: The grid only treats a column as sortable with `CanUserSort` and a `SortMemberPath` or `CustomSortComparer`.
 - **Fix**: Give sortable columns a dummy `CustomSortComparer` and handle `Sorting` (`e.Handled = true`), so the view model sorts and the grid never does.
-- **Where**: `Cellini.AvaloniaUI.Controls.DataGridWidget`.
+- **Where**: `Cellini.Client.AvlGui.Controls.DataGridWidget`.
 
 ### The column header keeps room for its sort arrow even when hidden
 
@@ -83,7 +83,7 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Symptom**: Entries of a bound `MenuFlyout` show their view model's `ToString()` instead of the header set by an `ItemContainerTheme` in a `MenuFlyoutPresenter` style (`FlyoutPresenterClasses`).
 - **Cause**: The flyout hands its own `ItemContainerTheme`, `null` if unset, to the presenter, which overrides the style.
 - **Fix**: Set `ItemContainerTheme` on the `MenuFlyout` itself, eg. from a keyed `ControlTheme` resource shared by several flyouts.
-- **Where**: `Cellini.AvaloniaUI.Widgets.AddressBarWidget` (history menus).
+- **Where**: `Cellini.Client.AvlGui.Widgets.AddressBarWidget` (history menus).
 
 ### A menu closes on any button's release, before handlers of the entry run
 
@@ -91,14 +91,14 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Cause**: The menu handles the release of any button and closes first. Closing detaches the entry, which clears its data context and with it the bound command. Bubbling handlers, also with `handledEventsToo`, run only after that.
 - **Failed fix**: Handling `PointerReleased` bubbling with `handledEventsToo`.
 - **Fix**: Handle the release in the tunnel phase, which runs before the entry's own handling, then close the menu and run the command.
-- **Where**: `Cellini.AvaloniaUI.Controls.MiddleClick`.
+- **Where**: `Cellini.Client.AvlGui.Controls.MiddleClick`.
 
 ### `PathIcon` does not stretch
 
 - **Symptom**: A `PathIcon` without explicit size stays small inside a larger control.
 - **Cause**: The theme gives `PathIcon` a fixed default size.
 - **Fix**: Set its `Width` and `Height`, eg. to the bounds of its container.
-- **Where**: `Cellini.AvaloniaUI.Controls.NodeIcon`.
+- **Where**: `Cellini.Client.AvlGui.Controls.NodeIcon`.
 
 ### Bindings next to a `DataContext` on the same element resolve against the new data context
 
@@ -132,25 +132,25 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Symptom**: In a headless widget test, a `DispatcherTimer` never ticks, eg. the grid's delayed column width save, although the test runs `Dispatcher.UIThread.RunJobs()` in a loop for seconds.
 - **Cause**: `RunJobs` only runs posted jobs. Timers are fired by the headless session's dispatcher loop, which cannot run while the test holds the UI thread.
 - **Fix**: Await while waiting (`await Task.Delay`), so the session's loop runs, timers included: `Headless.Run(async () => ...)` with `Headless.WaitUntilAsync`.
-- **Where**: `Cellini.AvaloniaUI.Tests/Headless.cs`.
+- **Where**: `Cellini.Client.AvlGui.Tests/Headless.cs`.
 
 ### Popups are separate top levels, out of reach of the test window
 
 - **Symptom**: A widget test opens a context menu (`IsOpen` is `true`), but finds no `MenuItem` among the descendants of the window or the button, and clicks via the window miss it.
 - **Cause**: By default the headless platform shows popups in their own top level, not in the window, and they are not in the logical tree of their target either.
 - **Fix**: Start the headless app with `OverlayPopups = true`, like the snapshot tool, so popups are drawn within the window's overlay layer.
-- **Where**: `Cellini.AvaloniaUI.Tests/Headless.cs`.
+- **Where**: `Cellini.Client.AvlGui.Tests/Headless.cs`.
 
 ### Bitmaps are not decoded in widget tests
 
 - **Symptom**: A `Bitmap` created from a valid 2x1 PNG in a widget test has a size of 1x1; created from invalid bytes, it does not throw.
 - **Cause**: The widget tests use headless drawing, which stubs bitmaps instead of decoding them.
 - **Fix**: Tests check only what the converter keeps and hands out; decoding is checked with the snapshot tool, which renders with Skia.
-- **Where**: `Cellini.AvaloniaUI.Tests/Controls/EncodedImageBitmapConverterTests.cs`.
+- **Where**: `Cellini.Client.AvlGui.Tests/Controls/EncodedImageBitmapConverterTests.cs`.
 
 ### Layout rounds sizes to whole pixels
 
 - **Symptom**: A `NodeIcon` badge computed as 14.4 pixels wide is laid out 15 pixels wide.
 - **Cause**: `UseLayoutRounding` is on by default and snaps bounds to device pixels.
 - **Fix**: Tests compare laid-out sizes with a tolerance of one pixel.
-- **Where**: `Cellini.AvaloniaUI.Tests/Controls/NodeIconTests.cs`.
+- **Where**: `Cellini.Client.AvlGui.Tests/Controls/NodeIconTests.cs`.
