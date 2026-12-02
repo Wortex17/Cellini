@@ -27,7 +27,7 @@ public sealed class DesktopShellNodeActionProvider : INodeActionProvider
             .ToList();
         var actions = new List<NodeAction>();
 
-        var files = nativeNodes.Where(entry => !FsNodes.IsContainer(entry.Node)).ToList();
+        var files = nativeNodes.Where(entry => !EntryNodes.IsContainer(entry.Node)).ToList();
         if (files.Count > 0)
             actions.Add(await CreateOpenActionAsync(files, cancellationToken));
 

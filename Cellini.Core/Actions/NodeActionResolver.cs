@@ -8,6 +8,8 @@ namespace Cellini.Core.Actions;
 /// Caches the last results, so a selection that is asked for repeatedly, eg. by the status bar and then a context menu, resolves once.
 /// </summary>
 /// <remarks>
+/// A node gets at most one default action: a default action is kept only if none of its nodes is covered by a default action ordered before it.
+/// So Enter on a zip file browses into it, and opening it with its application stays a further action.
 /// A cached result is used while the nodes keep their paths and the facet data of their fnodes, the context is the same and the result is younger than <see cref="CacheLifetime"/>.
 /// The lifetime covers what the resolver cannot see, eg. the user picking another default application in the system.
 /// </remarks>
@@ -49,7 +51,7 @@ public sealed class NodeActionResolver : INodeActionResolver
                 _logger.LogWarning(exception, "The action provider {ActionProviderName} failed for {NodeCount} nodes, going on without its actions", provider.Name, nodes.Count);
             }
         }
-        IReadOnlyList<NodeAction> sortedActions = [.. actions.OrderBy(action => action.Order)];
+        IReadOnlyList<NodeAction> sortedActions = KeepOneDefaultPerNode([.. actions.OrderBy(action => action.Order)]);
         _logger.LogTrace("Resolved {ActionCount} actions for {NodeCount} nodes: {ActionIds}", sortedActions.Count, nodes.Count, sortedActions.Select(action => action.Id));
 
         lock (_lock)
@@ -65,6 +67,30 @@ public sealed class NodeActionResolver : INodeActionResolver
             }
         }
         return sortedActions;
+    }
+
+    private IReadOnlyList<NodeAction> KeepOneDefaultPerNode(IReadOnlyList<NodeAction> sortedActions)
+    {
+        var coveredNodes = new HashSet<INode>(ReferenceEqualityComparer.Instance);
+        var result = new List<NodeAction>(sortedActions.Count);
+        foreach (var action in sortedActions)
+        {
+            if (!action.IsDefault)
+            {
+                result.Add(action);
+            }
+            else if (action.Nodes.Any(coveredNodes.Contains))
+            {
+                _logger.LogTrace("{ActionId} is no default action, as an earlier one covers its nodes", action.Id);
+                result.Add(action.AsNonDefault());
+            }
+            else
+            {
+                coveredNodes.UnionWith(action.Nodes);
+                result.Add(action);
+            }
+        }
+        return result;
     }
 
     /// <summary>

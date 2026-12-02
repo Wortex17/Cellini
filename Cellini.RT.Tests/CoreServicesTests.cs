@@ -52,6 +52,14 @@ public class CoreServicesTests
     }
 
     [Fact]
+    public void Defaults_ComposeFsAndArchive()
+    {
+        using var services = new CoreServices(new CoreServicesOptions { FileSystem = new MockFileSystem(), CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
+
+        Assert.Equal(["archive"], services.NodeGraph.PrivateTreeFacets);
+    }
+
+    [Fact]
     public void Constructor_DisposesWhatItCreatedWhenFailing()
     {
         var events = new List<string>();

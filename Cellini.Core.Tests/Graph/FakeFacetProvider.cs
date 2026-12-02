@@ -10,6 +10,8 @@ internal sealed class FakeFacetProvider(string facet, Func<NodePath, Materializa
 {
     public IReadOnlyCollection<string> Facets { get; } = [facet];
 
+    public IReadOnlyCollection<string> PrivateTreeFacets { get; } = [facet];
+
     /// <returns>The cnode paths of all materialization attempts so far.</returns>
     public List<NodePath> Attempts { get; } = [];
 

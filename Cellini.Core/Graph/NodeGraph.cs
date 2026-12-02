@@ -21,6 +21,8 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
 
     public string RootDisplayName => _canonicalProvider.RootDisplayName;
 
+    public IReadOnlyCollection<string> PrivateTreeFacets => _providerLocator.PrivateTreeFacets;
+
     public NodeGraph(ICanonicalNodeProvider canonicalProvider, IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
     {
         _options = options ?? NodeGraphOptions.Default;

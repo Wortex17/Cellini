@@ -1,5 +1,6 @@
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.Graph;
+using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -214,6 +215,22 @@ public sealed class NodeGraphMaterializeTests : IDisposable
     }
 
     [Fact]
+    public void Locator_CollectsPrivateTreeFacets()
+    {
+        var locator = new FacetProviderLocator([FakeFacetProvider.ForPaths("music"), FakeFacetProvider.ForPaths("archive"), new FsFacetProvider(NullLogger<FsFacetProvider>.Instance)]);
+
+        Assert.Equal(["archive", "music"], locator.PrivateTreeFacets);
+    }
+
+    [Fact]
+    public void Locator_RejectsPrivateTreeOfAFacetTheProviderDoesNotProvide()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => new FacetProviderLocator([new ForeignTreeProvider()]));
+
+        Assert.Contains("lyrics", exception.Message);
+    }
+
+    [Fact]
     public void FacetFilter_MergesAndComparesByValue()
     {
         Assert.Equal(FacetFilter.Of("fs", "music"), FacetFilter.Of("fs").Union(FacetFilter.Of("music")));
@@ -235,4 +252,21 @@ public sealed class NodeGraphMaterializeTests : IDisposable
     private static NodePath Path(string path) => NodePath.Parse("node:///" + path);
 
     private readonly VirtualFileSystem _vfs = new(new MockFileSystem(), NullLogger<VirtualFileSystem>.Instance);
+
+    /// <summary>
+    /// Provides music, but declares a private tree for lyrics
+    /// </summary>
+    private sealed class ForeignTreeProvider : IFacetProvider
+    {
+        public IReadOnlyCollection<string> Facets { get; } = ["music"];
+
+        public IReadOnlyCollection<string> PrivateTreeFacets { get; } = ["lyrics"];
+
+        public ValueTask<bool> ProbeAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+        public ValueTask<MaterializationAttemptResult> AttemptMaterializationAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken)
+            => ValueTask.FromResult(MaterializationAttemptResult.None);
+
+        public ValueTask<CNodeList> ListPrivateAsync(IFNode fnode, ExpansionQuery query, IVFSReader vfsProbe, CancellationToken cancellationToken) => ValueTask.FromResult(CNodeList.Empty);
+    }
 }

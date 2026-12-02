@@ -21,7 +21,7 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
     /// </summary>
     public string SortName => Node.Name;
 
-    public bool IsContainer => FsNodes.IsContainer(Node);
+    public bool IsContainer => EntryNodes.IsContainer(Node);
 
     public bool IsHidden => FsData?.IsHidden ?? false;
 

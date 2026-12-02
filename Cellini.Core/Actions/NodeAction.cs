@@ -95,6 +95,20 @@ public sealed class NodeAction
 
     public override string ToString() => $"{Id} ({Nodes.Count} nodes)";
 
+    /// <returns>A copy of this action that is no default action, eg. when an earlier default action covers its nodes already</returns>
+    internal NodeAction AsNonDefault()
+    {
+        return new NodeAction(Id, Label, Nodes, _execute)
+        {
+            Target = Target,
+            Detail = Detail,
+            IconName = IconName,
+            IsDefault = false,
+            Order = Order,
+            ConfirmationQuestion = ConfirmationQuestion,
+        };
+    }
+
     private readonly Func<IReadOnlyList<INode>, CancellationToken, Task> _execute;
     private readonly NodeActionTarget? _target;
 }

@@ -20,6 +20,8 @@ public sealed class ArchiveFacetProvider(IVirtualFileSystem vfs, ILogger<Archive
 {
     public IReadOnlyCollection<string> Facets { get; } = [ArchiveEntryData.Facet];
 
+    public IReadOnlyCollection<string> PrivateTreeFacets { get; } = [ArchiveEntryData.Facet];
+
     public event EventHandler<NodeChangeset>? ChangesetReported;
 
     public async ValueTask<bool> ProbeAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken)

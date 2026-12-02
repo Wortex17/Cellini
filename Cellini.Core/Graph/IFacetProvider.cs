@@ -17,6 +17,12 @@ public interface IFacetProvider
     /// <returns>The facet identifiers this provider provides fnodes for.</returns>
     IReadOnlyCollection<string> Facets { get; }
 
+    /// <returns>
+    /// The Facets of <see cref="Facets"/> whose fnodes may have private trees, eg. <c>archive</c>, declared up front.
+    /// Browsers offer to browse into these, eg. "Browse as archive". Empty for Facets that only describe their cnode, eg. <c>fs</c>.
+    /// </returns>
+    IReadOnlyCollection<string> PrivateTreeFacets { get; }
+
     /// <summary>
     /// Facet probe: could the cnode at <paramref name="cnodePath"/> have the Facet <paramref name="facet"/>? Creates nothing.
     /// </summary>

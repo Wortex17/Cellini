@@ -21,12 +21,6 @@ public static class FsNodes
         };
     }
 
-    /// <returns>Whether the node is a directory or drive, or the root <c>node:///</c>, which lists the drives on Windows and is <c>/</c> elsewhere.</returns>
-    public static bool IsContainer(INode node)
-    {
-        return GetFsData(node)?.IsContainer ?? node is ICNode { Path.IsRoot: true };
-    }
-
     /// <returns>Whether the node is a canonical cnode or its <c>fs</c> fnode, with the VFS path of the cnode.</returns>
     public static bool TryGetVFSPath(INode node, [NotNullWhen(true)] out VFSPath? vfsPath)
     {

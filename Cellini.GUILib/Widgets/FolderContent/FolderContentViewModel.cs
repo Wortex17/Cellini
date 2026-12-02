@@ -205,7 +205,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     private void Expand(INode? node)
     {
         _expansionPin?.Dispose();
-        _expansionPin = node is ICNode && FsNodes.IsContainer(node)
+        _expansionPin = node is ICNode && EntryNodes.IsContainer(node)
             ? _browser.Graph.Pin(node.Path, _fsFilter, new ExpansionQuery(_fsFilter))
             : null;
     }
@@ -213,7 +213,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     private void Refresh()
     {
         var node = _node as ICNode;
-        var isContainer = node is not null && FsNodes.IsContainer(node);
+        var isContainer = node is not null && EntryNodes.IsContainer(node);
         IsLoading = _browser.IsMaterializingLocation
             || (isContainer && node!.ChildrenState is ChildrenListingState.NotListed or ChildrenListingState.Listing or ChildrenListingState.Relisting or ChildrenListingState.PartiallyListed);
 

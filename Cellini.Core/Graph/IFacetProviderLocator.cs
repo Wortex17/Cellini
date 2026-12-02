@@ -11,6 +11,9 @@ public interface IFacetProviderLocator
     /// <returns>The facet identifiers of all known providers.</returns>
     IReadOnlyCollection<string> Facets { get; }
 
+    /// <returns>The Facets whose fnodes may have private trees, see <see cref="IFacetProvider.PrivateTreeFacets"/>.</returns>
+    IReadOnlyCollection<string> PrivateTreeFacets { get; }
+
     /// <returns>The provider of <paramref name="facet"/>, or <c>null</c> if there is none.</returns>
     IFacetProvider? GetProvider(string facet);
 }

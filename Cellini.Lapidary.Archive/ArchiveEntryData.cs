@@ -9,7 +9,11 @@ namespace Cellini.Lapidary.Archive;
 /// <param name="isDirectory">Whether it may contain further entries. Always <c>true</c> for the archive itself.</param>
 /// <param name="size">The uncompressed size of a file entry, <c>null</c> for directories.</param>
 /// <param name="modifiedTime">The write time stored for the entry, <c>null</c> for implicit directories and the archive itself.</param>
-public sealed class ArchiveEntryData(string displayName, string entryPath, bool isDirectory, long? size = null, DateTimeOffset? modifiedTime = null) : FacetNodeData(displayName)
+/// <remarks>
+/// The archive itself is described like a folder, as it is browsed like one. Entries carry no hidden or link flags.
+/// </remarks>
+public sealed class ArchiveEntryData(string displayName, string entryPath, bool isDirectory, long? size = null, DateTimeOffset? modifiedTime = null)
+    : FacetNodeData(displayName), IEntryFacetData
 {
     public const string Facet = "archive";
 
@@ -23,4 +27,15 @@ public sealed class ArchiveEntryData(string displayName, string entryPath, bool 
 
     /// <returns>Whether this is the archive itself rather than an entry in it.</returns>
     public bool IsArchiveRoot => EntryPath.Length == 0;
+
+    bool IEntryFacetData.IsContainer => IsDirectory;
+
+    /// <returns><c>Compressed Folder</c> for the archive itself, else like files and folders on disk, eg. <c>TXT File</c>.</returns>
+    public string TypeDescription { get; } = isDirectory
+        ? entryPath.Length == 0 ? "Compressed Folder" : EntryTypeDescriptions.Folder
+        : EntryTypeDescriptions.DescribeFile(entryPath);
+
+    bool IEntryFacetData.IsHidden => false;
+
+    bool IEntryFacetData.IsLink => false;
 }

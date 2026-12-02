@@ -54,7 +54,7 @@ public static class PerfRunner
     {
         var provider = new SyntheticCanonicalNodeProvider(scenario.CreateTree(scale));
         // Browsing actions only, so no check opens files or file manager windows
-        using var coreServices = new CoreServices(new CoreServicesOptions { CreateCanonicalNodeProvider = (_, _) => provider, CreateFacetProviders = (_, _) => [provider.CreateFsProvider()], CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
+        using var coreServices = new CoreServices(new CoreServicesOptions { CreateCanonicalNodeProvider = (_, _) => provider, CreateFacetProviders = (_, _, _) => [provider.CreateFsProvider()], CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
         // Disposed before the services, as declared after them
         using var client = await clientFactory.CreateAsync(coreServices);
         var run = new PerfScenarioRun(scenario, client, provider, coreServices.NodeGraph, scale, clientFactory.Dispatcher) { Timeout = timeout };

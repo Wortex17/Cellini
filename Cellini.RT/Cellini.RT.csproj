@@ -3,6 +3,7 @@
   <!-- Runtime: client independent composition of the Core objects, shared by every client, the perf checks and tests. References no UI framework. -->
   <ItemGroup>
     <ProjectReference Include="..\Cellini.Core\Cellini.Core.csproj" />
+    <ProjectReference Include="..\Cellini.Lapidary.Archive\Cellini.Lapidary.Archive.csproj" />
   </ItemGroup>
 
 </Project>

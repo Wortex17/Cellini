@@ -79,7 +79,7 @@ public sealed class FolderTreeViewModel : ObservableObject, IDisposable
 
     private void SyncRootItems()
     {
-        var desiredItems = NodeOrdering.OrderForDisplay(_browser.Graph.Root.Children.Where(FsNodes.IsContainer))
+        var desiredItems = NodeOrdering.OrderForDisplay(_browser.Graph.Root.Children.Where(EntryNodes.IsContainer))
             .Select(GetOrCreateRootItem)
             .ToList();
         foreach (var removedItem in RootItems.SyncTo(desiredItems))

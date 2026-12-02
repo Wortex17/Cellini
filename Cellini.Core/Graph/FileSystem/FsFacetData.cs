@@ -9,7 +9,7 @@ namespace Cellini.Core.Graph.FileSystem;
 /// A snapshot. A changed file is reported as dirtied, and rematerializing replaces the data.
 /// The display name is the entry name, except for drives, eg. <c>Data (D:)</c> with their volume label or <c>Local Disk (C:)</c> without.
 /// </remarks>
-public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayName(entry))
+public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayName(entry)), IEntryFacetData
 {
     public const string Facet = "fs";
 
@@ -19,10 +19,13 @@ public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayN
     /// <returns>Whether it may contain further entries, ie. it is a directory or a drive.</returns>
     public bool IsContainer => Entry.IsContainer;
 
+    public long? Size => Entry.Size;
+
+    public DateTimeOffset? ModifiedTime => Entry.ModifiedTime;
+
     /// <returns>Whether it is hidden. Dot files count as hidden on Unix.</returns>
     public bool IsHidden => Entry.Attributes.HasFlag(FileAttributes.Hidden);
 
-    /// <returns>Whether it is a link to another location, eg. a symbolic link or junction.</returns>
     public bool IsLink => Entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     /// <returns>A short, human readable kind, eg. <c>File folder</c>, <c>TXT File</c> or <c>Local Disk</c>. <c>null</c> for a drive of unknown type.</returns>
@@ -40,7 +43,7 @@ public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayN
     {
         return entry.Kind switch
         {
-            VFSEntryKind.Directory => "File folder",
+            VFSEntryKind.Directory => EntryTypeDescriptions.Folder,
             VFSEntryKind.Drive => entry.DriveType switch
             {
                 null => null,
@@ -51,7 +54,7 @@ public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayN
                 DriveType.Ram => "RAM Disk",
                 _ => "Drive",
             },
-            _ => Path.GetExtension(entry.Name) is { Length: > 1 } extension ? $"{extension[1..].ToUpperInvariant()} File" : "File",
+            _ => EntryTypeDescriptions.DescribeFile(entry.Name),
         };
     }
 }

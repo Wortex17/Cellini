@@ -104,9 +104,9 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
         {
             case ChildrenListingState.Listed or ChildrenListingState.Relisting or ChildrenListingState.PartiallyListed:
                 // The expansion of the folder content may list files too
-                desiredChildren = [.. NodeOrdering.OrderForDisplay(node.Children.Where(FsNodes.IsContainer)).Select(GetOrCreateChild)];
+                desiredChildren = [.. NodeOrdering.OrderForDisplay(node.Children.Where(EntryNodes.IsContainer)).Select(GetOrCreateChild)];
                 break;
-            case ChildrenListingState.NotListed or ChildrenListingState.Listing when FsNodes.IsContainer(node):
+            case ChildrenListingState.NotListed or ChildrenListingState.Listing when EntryNodes.IsContainer(node):
                 // Show an expander until we know whether there are subfolders
                 _placeholder ??= new FolderTreeItemViewModel(null, _tree);
                 desiredChildren = [_placeholder];

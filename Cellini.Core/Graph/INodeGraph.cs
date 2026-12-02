@@ -17,6 +17,9 @@ public interface INodeGraph
     /// <returns>A name to show for <see cref="Root"/>, eg. <c>This PC</c>, given by the cnode provider.</returns>
     string RootDisplayName { get; }
 
+    /// <returns>The Facets whose fnodes may have private trees, eg. <c>archive</c>, as declared by their providers.</returns>
+    IReadOnlyCollection<string> PrivateTreeFacets { get; }
+
     /// <returns>The known cnode or fnode at <paramref name="path"/>, or <c>null</c>. Never discovers anything.</returns>
     INode? TryGetNode(NodePath path);
 

@@ -11,6 +11,8 @@ internal sealed class SyntheticFsFacetProvider(SyntheticTree tree) : IFacetProvi
 {
     public IReadOnlyCollection<string> Facets { get; } = [FsFacetData.Facet];
 
+    public IReadOnlyCollection<string> PrivateTreeFacets { get; } = [];
+
     public ValueTask<bool> ProbeAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken)
     {
         return ValueTask.FromResult(TryGetEntry(cnodePath) is not null);

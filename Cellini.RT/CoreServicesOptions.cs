@@ -4,6 +4,7 @@ using Cellini.Core.Development;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.VFS;
+using Cellini.Lapidary.Archive;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.RT;
@@ -30,11 +31,18 @@ public sealed class CoreServicesOptions
         (virtualFileSystem, loggerFactory) => new VFSCanonicalNodeProvider(virtualFileSystem, loggerFactory.CreateLogger<VFSCanonicalNodeProvider>());
 
     /// <summary>
-    /// Creates the facet providers of the node graph. Defaults to the <c>fs</c> provider, see <see cref="FsFacetProvider"/>.
+    /// Creates the facet providers of the node graph. Defaults to <c>fs</c> (<see cref="FsFacetProvider"/>) and <c>archive</c> (<see cref="ArchiveFacetProvider"/>).
     /// </summary>
-    /// <remarks>Gets the cnode provider created by <see cref="CreateCanonicalNodeProvider"/>, before development aids wrap it, eg. to create the matching <c>fs</c> provider.</remarks>
-    public Func<ICanonicalNodeProvider, ILoggerFactory, IReadOnlyList<IFacetProvider>> CreateFacetProviders { get; init; } =
-        (_, loggerFactory) => [new FsFacetProvider(loggerFactory.CreateLogger<FsFacetProvider>())];
+    /// <remarks>
+    /// Gets the VFS and the cnode provider created by <see cref="CreateCanonicalNodeProvider"/>, before development aids wrap it, eg. to create the matching <c>fs</c> provider.
+    /// Registered by hand until modules are composed with the Generic Host, see design/Modules.md.
+    /// </remarks>
+    public Func<IVirtualFileSystem, ICanonicalNodeProvider, ILoggerFactory, IReadOnlyList<IFacetProvider>> CreateFacetProviders { get; init; } =
+        (virtualFileSystem, _, loggerFactory) =>
+        [
+            new FsFacetProvider(loggerFactory.CreateLogger<FsFacetProvider>()),
+            new ArchiveFacetProvider(virtualFileSystem, loggerFactory.CreateLogger<ArchiveFacetProvider>()),
+        ];
 
     /// <summary>
     /// Development aids applied to the cnode provider, eg. slowing down listings. Defaults to none.

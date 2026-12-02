@@ -20,6 +20,39 @@ public class NodeActionResolverTests
     }
 
     [Fact]
+    public async Task GetActions_KeepsOneDefaultActionPerNode()
+    {
+        using var nodes = new NodeActionTestNodes("a.txt", "b.txt");
+        var a = await nodes.GetAsync("a.txt");
+        var b = await nodes.GetAsync("b.txt");
+        var resolver = new NodeActionResolver(
+            [new CountingProvider("late", order: 10, isDefault: true), new CountingProvider("early", order: 1, isDefault: true, onlyFirstNode: true)],
+            NullLogger<NodeActionResolver>.Instance);
+
+        var forBoth = await resolver.GetActionsAsync([a, b], NodeActionContext.Empty);
+        var forB = await resolver.GetActionsAsync([b, a], NodeActionContext.Empty);
+
+        // "early" covers the first node, so "late" for both nodes is no default, in either order
+        Assert.Equal([("early", true), ("late", false)], forBoth.Select(action => (action.Id, action.IsDefault)));
+        Assert.Equal([("early", true), ("late", false)], forB.Select(action => (action.Id, action.IsDefault)));
+    }
+
+    [Fact]
+    public async Task GetActions_KeepsDefaultsOfDisjointNodes()
+    {
+        using var nodes = new NodeActionTestNodes("a.txt", "b.txt");
+        var a = await nodes.GetAsync("a.txt");
+        var b = await nodes.GetAsync("b.txt");
+        var resolver = new NodeActionResolver(
+            [new CountingProvider("first", order: 1, isDefault: true, onlyFirstNode: true), new CountingProvider("last", order: 2, isDefault: true, onlyLastNode: true)],
+            NullLogger<NodeActionResolver>.Instance);
+
+        var actions = await resolver.GetActionsAsync([a, b], NodeActionContext.Empty);
+
+        Assert.All(actions, action => Assert.True(action.IsDefault));
+    }
+
+    [Fact]
     public async Task GetActions_SkipsFailingProvider()
     {
         using var nodes = new NodeActionTestNodes("a.txt");
@@ -93,7 +126,7 @@ public class NodeActionResolverTests
         Assert.Equal(0, provider.CallCount);
     }
 
-    private sealed class CountingProvider(string id, int order = 0) : INodeActionProvider
+    private sealed class CountingProvider(string id, int order = 0, bool isDefault = false, bool onlyFirstNode = false, bool onlyLastNode = false) : INodeActionProvider
     {
         public int CallCount { get; private set; }
 
@@ -102,7 +135,8 @@ public class NodeActionResolverTests
         public ValueTask<IReadOnlyList<NodeAction>> GetActionsAsync(IReadOnlyList<INode> nodes, NodeActionContext context, CancellationToken cancellationToken)
         {
             CallCount++;
-            return ValueTask.FromResult<IReadOnlyList<NodeAction>>([new NodeAction(id, id, nodes, (_, _) => Task.CompletedTask) { Order = order }]);
+            IReadOnlyList<INode> actionNodes = onlyFirstNode ? [nodes[0]] : onlyLastNode ? [nodes[^1]] : nodes;
+            return ValueTask.FromResult<IReadOnlyList<NodeAction>>([new NodeAction(id, id, actionNodes, (_, _) => Task.CompletedTask) { Order = order, IsDefault = isDefault }]);
         }
     }
 

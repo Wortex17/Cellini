@@ -56,7 +56,7 @@ public sealed class CoreServices : IDisposable
 
             var canonicalProvider = options.CreateCanonicalNodeProvider(virtualFileSystem, loggerFactory);
             AddOwned("cnode provider", canonicalProvider);
-            var facetProviders = options.CreateFacetProviders(canonicalProvider, loggerFactory);
+            var facetProviders = options.CreateFacetProviders(virtualFileSystem, canonicalProvider, loggerFactory);
             foreach (var facetProvider in facetProviders)
                 AddOwned("facet provider", facetProvider);
             var graphCanonicalProvider = options.Development.WrapCanonicalNodeProvider(canonicalProvider, loggerFactory);

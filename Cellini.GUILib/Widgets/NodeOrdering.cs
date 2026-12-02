@@ -12,7 +12,7 @@ public static class NodeOrdering
     public static IEnumerable<T> OrderForDisplay<T>(IEnumerable<T> nodes) where T : INode
     {
         return nodes
-            .OrderByDescending(node => FsNodes.IsContainer(node))
+            .OrderByDescending(node => EntryNodes.IsContainer(node))
             .ThenBy(node => node.Name, StringComparer.OrdinalIgnoreCase);
     }
 }

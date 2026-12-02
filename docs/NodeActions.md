@@ -12,7 +12,16 @@ Actions work on the nodes of the node graph (`INode`, see design/NodeGraph.md in
 - Providers are registered explicitly (`NodeActionResolvers.CreateDefault`, called by `CoreServices`), as extension discovery is not decided yet. A failing provider is logged and left out.
 - The resolver caches the last results while the nodes keep their paths and the facet data of their fnodes and the context is the same, at most 30 s, as it cannot see eg. a new default application chosen in the system.
 - Several actions of a set may be default actions, each for its part, eg. entering the folder and opening the files of a mixed selection. Enter runs all of them.
+- A node gets at most one default action: the resolver keeps an action default only if none of its nodes is covered by a default action ordered before it. So Enter on a zip file browses into it, and "Open with …" stays a further action.
 - An action may ask before running on several nodes (`ConfirmationQuestion`). Asking is up to the client, which may run the action on single nodes too.
+
+## Browsing
+
+`BrowsingNodeActionProvider` reads nodes as entries (`EntryNodes`, over `IEntryFacetData`), so folders on disk and folders in private trees, eg. in archives, are browsed alike.
+
+- Enter (`cellini.enter`) navigates into a single container. A cnode in a private tree is entered as its fnode of that tree's Facet, eg. `a.zip:archive:/sub`, which lists its children.
+- Several containers open in new browsers (`cellini.open-in-new-browsers`), after asking.
+- A single node that is no container is offered "Browse as <Facet>" (`cellini.browse-as.<facet>`) for every Facet with a private tree it has or could have, eg. "Browse as archive" for a zip file. Facets with private trees are declared by their providers (`IFacetProvider.PrivateTreeFacets`), and probed through the graph. The first of them is a default action.
 
 ## Desktop shell
 

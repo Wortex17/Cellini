@@ -15,6 +15,8 @@ public sealed class FsFacetProvider(ILogger<FsFacetProvider> logger) : IFacetPro
 {
     public IReadOnlyCollection<string> Facets { get; } = [FsFacetData.Facet];
 
+    public IReadOnlyCollection<string> PrivateTreeFacets { get; } = [];
+
     public async ValueTask<bool> ProbeAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken)
     {
         return await GetEntryAsync(cnodePath, vfsProbe, cancellationToken) is not null;
