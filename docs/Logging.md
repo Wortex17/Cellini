@@ -5,21 +5,21 @@ How to set the levels from the command line is described for users in [CommandLi
 
 ## Setup
 
-Every process creates one `ILoggerFactory` at the very start of `Main`, before anything else, and disposes it last:
+The host of the runtime owns logging, see design/Modules.md in the workspace repository. Every process builds its host at the very start of `Main`, before anything else, and disposes it last:
 
 ```csharp
-using var loggerFactory = LoggingCommandLine.CreateLoggerFactory(args, defaultValues, LogLevel.Error, out var optionErrors);
-var logger = loggerFactory.CreateLogger(typeof(Program));
+using var host = CelliniRT.CreateCommonBuilder(args, new CelliniHostSettings(defaultValues, LogLevel.Error)).Build();
+var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Program));
 StartupLog.LogProcessStart(logger, typeof(Program).Assembly, args);
-StartupLog.LogOptionErrors(logger, optionErrors);
 ```
 
-- `LoggingCommandLine` (`Cellini.Core.Logging`) reads the logging options from the command line into the `Logging` section and builds the factory. Other options are left to the client.
+- `CelliniHostBuilder` (`Cellini.Core.Hosting`) configures the host's logging from the command line, through `LoggingCommandLine` (`Cellini.Core.Logging`), which reads the logging options into the `Logging` section. Other options are left to the client.
+- Until the host is built, the builder logs to a small bootstrap logger on the console: invalid options and modules that fail to configure.
 - `StartupLog` logs which client and Core version run on which runtime and OS, and, at `Debug`, the process id, folders and command line.
 - Clients pass defaults for the section, eg. the desktop app keeps Avalonia's categories at `Warning`, the CLI logs only warnings by default.
 - The CLI logs everything to the standard error stream, as its standard output is its result. The desktop app only sends errors there.
 - The desktop app hands Avalonia's own messages to the factory as well, one category per area, eg. `Avalonia.Binding` (`AvaloniaLogSink`).
-- There is no DI container (yet): the factory is passed down by constructors, like a container would.
+- Services get their loggers from the container. What the clients create themselves, eg. view models, gets the `ILoggerFactory` of the host passed down by constructors.
 
 ## Writing log calls
 

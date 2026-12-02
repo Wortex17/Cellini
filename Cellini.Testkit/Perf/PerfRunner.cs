@@ -1,6 +1,8 @@
-using Cellini.RT;
+using Cellini.Core.Graph;
+using Cellini.Testkit.Hosting;
 using Cellini.Testkit.Synthetic;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Cellini.Testkit.Perf;
 
@@ -54,19 +56,27 @@ public static class PerfRunner
     {
         var provider = new SyntheticCanonicalNodeProvider(scenario.CreateTree(scale));
         // Browsing actions only, so no check opens files or file manager windows
-        using var coreServices = new CoreServices(new CoreServicesOptions { CreateCanonicalNodeProvider = (_, _) => provider, CreateFacetProviders = (_, _, _) => [provider.CreateFsProvider()], CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
-        // Disposed before the services, as declared after them
-        using var client = await clientFactory.CreateAsync(coreServices);
-        var run = new PerfScenarioRun(scenario, client, provider, coreServices.NodeGraph, scale, clientFactory.Dispatcher) { Timeout = timeout };
+        using var host = TestHosts.CreateSyntheticBuilder(provider).Build();
+        await host.StartAsync();
         try
         {
-            await scenario.RunAsync(run);
+            // Disposed before the runtime stops, as declared after it
+            using var client = await clientFactory.CreateAsync(host.Services);
+            var run = new PerfScenarioRun(scenario, client, provider, host.Services.GetRequiredService<INodeGraph>(), scale, clientFactory.Dispatcher) { Timeout = timeout };
+            try
+            {
+                await scenario.RunAsync(run);
+            }
+            catch (Exception exception)
+            {
+                run.Check(false, $"crashed: {exception}");
+            }
+            return run;
         }
-        catch (Exception exception)
+        finally
         {
-            run.Check(false, $"crashed: {exception}");
+            await host.StopAsync();
         }
-        return run;
     }
 
     private static PerfReportRow Summarize(string scenarioName, string stepName, List<PerfStepResult> results)

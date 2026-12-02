@@ -1,6 +1,5 @@
 using Cellini.UI.Threading;
 using Cellini.UI.Widgets;
-using Cellini.RT;
 
 namespace Cellini.Testkit.Perf;
 
@@ -65,10 +64,10 @@ public interface IPerfClientFactory
     IUIDispatcher Dispatcher { get; }
 
     /// <summary>
-    /// Creates and shows a client browsing the node graph of <paramref name="coreServices"/>, with its actions
+    /// Creates and shows a client browsing the node graph of the started runtime of <paramref name="services"/>, with its actions
     /// </summary>
-    /// <remarks>The services are owned by the caller and outlive the client.</remarks>
-    Task<IPerfClient> CreateAsync(CoreServices coreServices);
+    /// <remarks>The runtime is owned by the caller and outlives the client.</remarks>
+    Task<IPerfClient> CreateAsync(IServiceProvider services);
 }
 
 /// <summary>

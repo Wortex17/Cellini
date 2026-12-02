@@ -26,7 +26,7 @@ public static class StartupLog
     }
 
     /// <summary>
-    /// Logs the messages of options that could not be read, eg. from <see cref="LoggingCommandLine.CreateLoggerFactory"/>, as warnings
+    /// Logs the messages of options that could not be read, eg. from <see cref="LoggingCommandLine.ReadConfiguration"/>, as warnings
     /// </summary>
     public static void LogOptionErrors(ILogger logger, IEnumerable<string> errors)
     {

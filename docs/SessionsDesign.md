@@ -176,7 +176,7 @@ The placement is then fitted to the current screens, as today.
 | Showing the windows of the open sessions | `Cellini.Client.AvlGui`: `Windowing.SessionWindowHost`, `HostedWindow` | Restoring, new windows, switching and opening sessions, shutdown. |
 | What a terminal stores | `Cellini.Client.CLI` | Not done. |
 
-Session startup, ie. the catalog, moving the old keys and picking the start session, runs in `Cellini.Client.AvlGui`'s `App.StartDesktop`. The client independent objects the windows share, ie. the node graph and the action resolver, come from one `Cellini.RT.CoreServices` per process, disposed when the desktop lifetime exits.
+Session startup, ie. the catalog, moving the old keys and picking the start session, runs in `Cellini.Client.AvlGui`'s `App.StartDesktop`. The client independent objects the windows share, ie. the node graph and the action resolver, come from the one runtime of the process, which `Main` builds with `Cellini.RT.CelliniRT` and starts before Avalonia, and stops after Avalonia exits.
 
 `Cellini.Core` knows nothing about sessions. If the store should one day group visitors by session, eg. for discovery priorities, it gets an opaque id, not the session model.
 

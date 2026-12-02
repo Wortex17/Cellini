@@ -7,7 +7,9 @@ using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.VFS;
 using Cellini.UI.Sessions;
 using Cellini.UI.Widgets.AddressBar;
-using Cellini.RT;
+using Cellini.Testkit.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.Client.AvlGui.Tests.Widgets;
@@ -29,13 +31,15 @@ public sealed class AddressBarWidgetTests : IDisposable
     [Fact]
     public Task BackHistoryMenu_ClickGoesBackAndMiddleClickOpensNewWindow() => Headless.Run(async () =>
     {
-        using var coreServices = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => null }, NullLoggerFactory.Instance);
+        using var host = TestHosts.CreateBuilder().Build();
+        var graph = host.Services.GetRequiredService<INodeGraph>();
+        var casingResolver = host.Services.GetRequiredService<INodePathCasingResolver>();
         // The graph is strict about casing, and the temp folder may be given in another casing than the actual one
         Assert.True(VFSPath.TryFromNativePath(_folder.FullName, out var folderPath));
-        _folderPath = await coreServices.PathCasingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
-        using var browser = new FacetBrowser(coreServices.NodeGraph, NullLogger<FacetBrowser>.Instance);
+        _folderPath = await casingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
+        using var browser = new FacetBrowser(graph, NullLogger<FacetBrowser>.Instance);
         var commands = new RecordingCommands();
-        using var viewModel = new AddressBarViewModel(browser, coreServices.PathCasingResolver, new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
+        using var viewModel = new AddressBarViewModel(browser, casingResolver, new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
         var widget = new AddressBarWidget { DataContext = viewModel };
         var window = Headless.Show(widget, height: 300);
         await browser.NavigateAsync(PathOf(""));

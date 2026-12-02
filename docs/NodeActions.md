@@ -9,7 +9,7 @@ Actions work on the nodes of the node graph (`INode`, see design/NodeGraph.md in
 - Actions are resolved for a set of nodes at once, eg. a selection, as some depend on the whole set: files of one application open together, several folders open in new windows instead of being entered.
 - `INodeActionResolver` is the only thing clients talk to. `NodeActionResolver` is a composite of `INodeActionProvider`s, eg. browsing, the desktop shell and later Facet modules, so clients do not know where actions come from.
   A web client would make it one request, eg. `POST /actions`.
-- Providers are registered explicitly (`NodeActionResolvers.CreateDefault`, called by `CoreServices`), as extension discovery is not decided yet. A failing provider is logged and left out.
+- Providers are services of the runtime: the barebones setup (`CelliniHostBuilder`) adds the browsing provider, and the desktop shell's provider if there is a shell. Modules add their own. A failing provider is logged and left out.
 - The resolver caches the last results while the nodes keep their paths and the facet data of their fnodes and the context is the same, at most 30 s, as it cannot see eg. a new default application chosen in the system.
 - Several actions of a set may be default actions, each for its part, eg. entering the folder and opening the files of a mixed selection. Enter runs all of them.
 - A node gets at most one default action: the resolver keeps an action default only if none of its nodes is covered by a default action ordered before it. So Enter on a zip file browses into it, and "Open with …" stays a further action.

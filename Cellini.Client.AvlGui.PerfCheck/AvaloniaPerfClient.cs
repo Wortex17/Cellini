@@ -9,8 +9,10 @@ using Cellini.UI.Appearance;
 using Cellini.UI.Preferences;
 using Cellini.UI.Threading;
 using Cellini.UI.Widgets;
-using Cellini.RT;
+using Cellini.Core.Actions;
+using Cellini.Core.Graph;
 using Cellini.Testkit.Perf;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.Client.AvlGui.PerfCheck;
@@ -25,9 +27,9 @@ internal sealed class AvaloniaPerfClientFactory(bool isHeadless) : IPerfClientFa
 
     public IUIDispatcher Dispatcher { get; } = new AvaloniaUIDispatcher();
 
-    public async Task<IPerfClient> CreateAsync(CoreServices coreServices)
+    public async Task<IPerfClient> CreateAsync(IServiceProvider services)
     {
-        var client = new AvaloniaPerfClient(coreServices, Dispatcher, isHeadless);
+        var client = new AvaloniaPerfClient(services, Dispatcher, isHeadless);
         await client.ShowAsync();
         return client;
     }
@@ -40,13 +42,15 @@ internal sealed class AvaloniaPerfClient : IPerfClient
 {
     public FacetBrowserWidgetViewModel Browser { get; }
 
-    public AvaloniaPerfClient(CoreServices coreServices, IUIDispatcher dispatcher, bool isHeadless)
+    /// <param name="services">The services of the started runtime, owned by the caller</param>
+    public AvaloniaPerfClient(IServiceProvider services, IUIDispatcher dispatcher, bool isHeadless)
     {
         _isHeadless = isHeadless;
         // Preferences stay in memory, so the user's own files are neither read nor changed
         _preferences = new UserPreferences();
         _appearance = new AppearanceSettings(_preferences);
-        Browser = new FacetBrowserWidgetViewModel(coreServices.NodeGraph, coreServices.PathCasingResolver, dispatcher, _preferences, _appearance, coreServices.ActionResolver, NullLoggerFactory.Instance);
+        Browser = new FacetBrowserWidgetViewModel(services.GetRequiredService<INodeGraph>(), services.GetRequiredService<INodePathCasingResolver>(), dispatcher, _preferences, _appearance,
+            services.GetRequiredService<INodeActionResolver>(), NullLoggerFactory.Instance);
         _window = new MainWindow
         {
             DataContext = Browser,

@@ -12,7 +12,9 @@ using Cellini.Core.VFS;
 using Cellini.UI.Preferences;
 using Cellini.UI.Widgets.FolderContent;
 using Cellini.UI.Widgets.NodeActions;
-using Cellini.RT;
+using Cellini.Testkit.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.Client.AvlGui.Tests.Widgets;
@@ -27,9 +29,12 @@ public sealed class FolderContentWidgetTests : IDisposable
         _folder = Directory.CreateTempSubdirectory("cellini-tests-");
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "alpha"));
         File.WriteAllText(Path.Combine(_folder.FullName, "beta.txt"), "");
-        _coreServices = new CoreServices(new CoreServicesOptions { CreateDesktopShell = _ => _shell }, NullLoggerFactory.Instance);
-        _browser = new FacetBrowser(_coreServices.NodeGraph, NullLogger<FacetBrowser>.Instance, FacetFilter.Of(FsFacetData.Facet));
-        var resolver = _coreServices.ActionResolver;
+        var builder = TestHosts.CreateBuilder();
+        // Opens and reveals into the recording shell, not the real one
+        builder.Services.AddSingleton<IDesktopShell>(_shell);
+        _host = builder.Build();
+        _browser = new FacetBrowser(_host.Services.GetRequiredService<INodeGraph>(), NullLogger<FacetBrowser>.Instance, FacetFilter.Of(FsFacetData.Facet));
+        var resolver = _host.Services.GetRequiredService<INodeActionResolver>();
         var context = new NodeActionContext(_browser, null);
         var runner = new NodeActionRunner(null, NullLogger<NodeActionRunner>.Instance);
         _selectionActions = new NodeActionsViewModel(resolver, context, runner, new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
@@ -42,7 +47,7 @@ public sealed class FolderContentWidgetTests : IDisposable
         _selectionActions.Dispose();
         _locationActions.Dispose();
         _browser.Dispose();
-        _coreServices.Dispose();
+        _host.Dispose();
         _folder.Delete(recursive: true);
     }
 
@@ -118,7 +123,7 @@ public sealed class FolderContentWidgetTests : IDisposable
         window.Closed += (_, _) => viewModel.Dispose();
         // The graph is strict about casing, and the temp folder may be given in another casing than the actual one
         Assert.True(VFSPath.TryFromNativePath(_folder.FullName, out var folderPath));
-        _folderPath = await _coreServices.PathCasingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
+        _folderPath = await _host.Services.GetRequiredService<INodePathCasingResolver>().ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
         _ = _browser.NavigateAsync(_folderPath);
         Assert.True(await Headless.WaitUntilAsync(() => _browser.LocationNode is not null && !viewModel.IsLoading && viewModel.Items.Count == 2));
         return (window, widget, viewModel);
@@ -176,7 +181,7 @@ public sealed class FolderContentWidgetTests : IDisposable
     private readonly DirectoryInfo _folder;
     private NodePath _folderPath = NodePath.Root;
     private readonly RecordingDesktopShell _shell = new();
-    private readonly CoreServices _coreServices;
+    private readonly IHost _host;
     private readonly FacetBrowser _browser;
     private readonly NodeActionsViewModel _selectionActions;
     private readonly NodeActionsViewModel _locationActions;

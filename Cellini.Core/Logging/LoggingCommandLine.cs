@@ -63,33 +63,6 @@ public static class LoggingCommandLine
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    /// <summary>
-    /// Creates the logger factory of a Cellini process, configured by the logging options in <paramref name="args"/>
-    /// </summary>
-    /// <param name="defaultValues">See <see cref="ReadConfiguration"/></param>
-    /// <param name="standardErrorThreshold">
-    /// Messages of this level and above go to the standard error stream, the others to the standard output.
-    /// <see cref="LogLevel.Trace"/> for command line tools, whose standard output is their result.
-    /// </param>
-    /// <param name="errors">One message per invalid option; log them once the factory is created</param>
-    /// <remarks>Dispose the factory when the process ends, so the console logger writes out all queued messages.</remarks>
-    public static ILoggerFactory CreateLoggerFactory(IReadOnlyList<string> args, IReadOnlyDictionary<string, string?>? defaultValues, LogLevel standardErrorThreshold,
-        out List<string> errors)
-    {
-        var clientValues = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Console:LogToStandardErrorThreshold"] = standardErrorThreshold.ToString(),
-        };
-        foreach (var (key, value) in defaultValues ?? new Dictionary<string, string?>())
-            clientValues[key] = value;
-        var configuration = ReadConfiguration(args, clientValues, out errors);
-        // The console options come from the configuration, so the command line may change them
-        return LoggerFactory.Create(builder => builder
-            .AddConfiguration(configuration)
-            .AddConsole()
-            .AddDebug());
-    }
-
     private const string SectionPrefix = "--Logging:";
     private const string DefaultLevelKey = "LogLevel:Default";
 

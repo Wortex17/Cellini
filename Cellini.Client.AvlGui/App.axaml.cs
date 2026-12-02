@@ -5,14 +5,16 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Cellini.Client.AvlGui.Windowing;
+using Cellini.Core.Actions;
 using Cellini.Core.Development;
+using Cellini.Core.Graph;
 using Cellini.Core.Logging;
 using Cellini.UI.Appearance;
 using Cellini.UI.Preferences;
 using Cellini.UI.Sessions;
 using Cellini.UI.Users;
 using Cellini.UI.Windowing;
-using Cellini.RT;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -21,16 +23,18 @@ namespace Cellini.Client.AvlGui;
 public partial class App : Application
 {
     /// <summary>
-    /// Logs nothing, eg. for the visual designer and headless tests
+    /// Logs nothing and has no runtime, eg. for the visual designer and headless tests
     /// </summary>
-    public App() : this(NullLoggerFactory.Instance)
+    public App() : this(NullLoggerFactory.Instance, null)
     {
     }
 
     /// <param name="loggerFactory">Creates the loggers of everything the app creates. Owned by the caller, which disposes it after the app exited.</param>
-    public App(ILoggerFactory loggerFactory)
+    /// <param name="services">The services of the started runtime, owned by the caller; <c>null</c> without a runtime, which shows no windows</param>
+    public App(ILoggerFactory loggerFactory, IServiceProvider? services)
     {
         _loggerFactory = loggerFactory;
+        _services = services;
         _logger = loggerFactory.CreateLogger<App>();
     }
 
@@ -42,8 +46,8 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         _logger.LogDebug("Avalonia is initialized, lifetime {Lifetime}", ApplicationLifetime?.GetType().Name);
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            StartDesktop(desktop);
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && _services is not null)
+            StartDesktop(desktop, _services);
 
         base.OnFrameworkInitializationCompleted();
     }
@@ -62,7 +66,7 @@ public partial class App : Application
     /// Opens the session the command line or the app preferences pick, and restores its windows; see docs/SessionsDesign.md
     /// </summary>
     /// <remarks>Quits if the session is open in another process, as the session's windows are only hosted by one.</remarks>
-    private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop)
+    private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop, IServiceProvider services)
     {
         var launchOptions = LaunchOptions.Parse(desktop.Args ?? [], out var errors);
         StartupLog.LogOptionErrors(_logger, errors);
@@ -88,20 +92,16 @@ public partial class App : Application
         var session = catalog.Open(sessionSelector, sessionSettings.LastSessionName);
         _logger.LogInformation("Starting with session {SessionName}, picked by {SessionSelector} from the {SelectorSource}",
             session.Name, sessionSelector.ToString(), launchOptions.Session is null ? "app preferences" : "command line");
-        var developmentOptions = DevelopmentOptions.Parse(desktop.Args ?? [], out var developmentErrors);
-        StartupLog.LogOptionErrors(_logger, developmentErrors);
-        if (developmentOptions.MinimumDiscoveryTime is { } minimumDiscoveryTime)
+        if (services.GetRequiredService<DevelopmentOptions>().MinimumDiscoveryTime is { } minimumDiscoveryTime)
             _logger.LogWarning("Every discovery takes at least {MinimumDiscoveryTime}, as asked by {OptionName}", minimumDiscoveryTime.ToString(), DevelopmentOptions.MinimumDiscoveryTimeOption);
-        // One for the whole app, so every window shares the VFS, the node graph and their watchers
-        var coreServices = new CoreServices(new CoreServicesOptions { Development = developmentOptions }, _loggerFactory);
-        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, coreServices.NodeGraph, coreServices.PathCasingResolver, coreServices.ActionResolver,
-            _loggerFactory);
+        // One runtime for the whole app, so every window shares the VFS, the node graph and their watchers
+        var host = new SessionWindowHost(desktop, catalog, sessionSettings, appPreferences, appearance, services.GetRequiredService<INodeGraph>(),
+            services.GetRequiredService<INodePathCasingResolver>(), services.GetRequiredService<INodeActionResolver>(), _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
         desktop.Exit += (_, e) =>
         {
             _logger.LogInformation("The desktop lifetime exits with code {ExitCode}", e.ApplicationExitCode);
             appearance.Dispose();
-            coreServices.Dispose();
         };
         if (!host.TryOpenStartSession(session, launchOptions, out var startError))
         {
@@ -130,5 +130,6 @@ public partial class App : Application
     }
 
     private readonly ILoggerFactory _loggerFactory;
+    private readonly IServiceProvider? _services;
     private readonly ILogger<App> _logger;
 }
