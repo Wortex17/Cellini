@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Cellini.RT\Cellini.RT.csproj" />
+    <ProjectReference Include="..\Cellini.Testkit\Cellini.Testkit.csproj" />
   </ItemGroup>
 
 </Project>
