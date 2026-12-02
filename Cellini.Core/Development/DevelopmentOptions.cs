@@ -1,4 +1,4 @@
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Development;

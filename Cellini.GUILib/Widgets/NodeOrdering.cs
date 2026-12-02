@@ -1,5 +1,5 @@
-using Cellini.Core.NodeGraphR2;
-using Cellini.Core.NodeGraphR2.FileSystem;
+using Cellini.Core.Graph;
+using Cellini.Core.Graph.FileSystem;
 
 namespace Cellini.GUILib.Widgets;
 

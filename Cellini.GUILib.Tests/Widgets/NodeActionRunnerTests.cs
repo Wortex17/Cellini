@@ -1,5 +1,5 @@
 using Cellini.Core.Actions;
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.GUILib.Widgets.NodeActions;
 using Microsoft.Extensions.Logging.Abstractions;
 

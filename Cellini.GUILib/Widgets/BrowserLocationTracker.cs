@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.GUILib.Preferences;
 
 namespace Cellini.GUILib.Widgets;

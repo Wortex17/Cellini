@@ -1,4 +1,4 @@
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.Testkit.Synthetic;
 
 namespace Cellini.Testkit.Perf;

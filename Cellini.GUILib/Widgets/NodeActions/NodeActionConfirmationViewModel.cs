@@ -1,5 +1,5 @@
 using Cellini.Core.Actions;
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 

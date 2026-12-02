@@ -1,5 +1,5 @@
-using Cellini.Core.NodeGraphR2;
-using Cellini.Core.NodeGraphR2.FileSystem;
+using Cellini.Core.Graph;
+using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.VFS;
 
 namespace Cellini.Testkit.Synthetic;

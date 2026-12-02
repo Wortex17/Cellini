@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using Cellini.Core.Actions;
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.GUILib.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;

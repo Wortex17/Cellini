@@ -1,4 +1,4 @@
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Cellini.GUILib.Widgets.FolderContent;

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.GUILib.Threading;
 using Cellini.GUILib.Widgets;
 using Cellini.Testkit.Synthetic;

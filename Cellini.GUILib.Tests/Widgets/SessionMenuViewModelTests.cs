@@ -1,4 +1,4 @@
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Users;
 using Cellini.GUILib.Widgets.SessionMenu;

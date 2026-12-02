@@ -1,5 +1,5 @@
 using Cellini.AvaloniaUI.Widgets;
-using Cellini.Core.NodeGraphR2;
+using Cellini.Core.Graph;
 using Cellini.GUILib.Sessions;
 using Cellini.GUILib.Widgets;
 using Cellini.GUILib.Widgets.NodeActions;
