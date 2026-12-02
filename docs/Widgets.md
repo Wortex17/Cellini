@@ -34,7 +34,7 @@ Reusable as they are, or as base for specialised widgets. Prefer extending these
 
 Built for the facet browser; see [FacetBrowserWidget.md](FacetBrowserWidget.md) for behaviour.
 
-They share one `INodeGraphBrowser`, which pins and materializes the location with `fs`. Each widget pins what it shows with its own expansion: the folder content expands the location with `fs`, the folder tree its root and every expanded item with `fs` and `folders-only`, and shows only containers. Collapsing a tree item removes its pin, so the graph discards the children.
+They share one `INodeGraphBrowser`, which pins and materializes the location with `fs`. Each widget pins what it shows with its own expansion: the folder content expands the location, a cnode with `fs` and an fnode with its own Facet, eg. `a.zip:archive:` with `archive`; the folder tree its root and every expanded item with `fs` and `folders-only`, and shows only containers. Collapsing a tree item removes its pin, so the graph discards the children. Entries are read through `EntryNodes` (Core), so files and folders in archives get the same columns as on disk. The tree does not show archives as expandable yet.
 
 | Widget | View model | Avalonia | Built on |
 |---|---|---|---|
@@ -59,8 +59,8 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 | Session menu | `GUILib.Widgets.SessionMenu.SessionMenuViewModel`, `SessionMenuItemViewModel` | New window and session lists of the settings menu; shown by `StatusBarWidget`. |
 | Window placement | `GUILib.Windowing` (`WindowPlacement`, `WindowPlacementStore`, `WindowPlacementResolver`, `LaunchOptions`, `WindowLaunchSpec`), `AvaloniaUI.Windowing.WindowPlacementTracker` | Stores each window's size, position, maximized state and screen, and the session's last placement; restores them, kept on the current screens; default and cascaded placements; `--session`, `--window` and `--ignore-window-placement` on the command line. |
 | Browser location | `GUILib.Widgets.BrowserLocationTracker` | Stores a browser's location in the window preferences, so a restored window opens there. Locations in the old `vfs://` form are ignored, so such windows open at the home folder once. |
-| Node labels | `GUILib.Nodes.NodeLabels` | Names to show for nodes and paths: the graph's root name, else the display name of the facet data, `fs` for cnodes. |
-| `fs` changes | `GUILib.Nodes.FsNodeChangeSubscription` | Follows a cnode and its `fs` fnode as one, as `fs` data changes on the fnode. Used by folder items and tree items. |
+| Node labels | `GUILib.Nodes.NodeLabels` | Names to show for nodes and paths: the graph's root name, else the display name of the facet data, the entry data for cnodes, eg. `fs` or `archive`. |
+| Entry changes | `GUILib.Nodes.EntryNodeChangeSubscription` | Follows a node and the fnode that describes it as an entry as one, eg. a cnode and its `fs` or `archive` fnode, as the data changes on the fnode. Used by the folder content, folder items and tree items. |
 | Appearance | `GUILib.Appearance.AppearanceSettings`, `ThemeMode` | App-wide theme mode, applied by `App.FollowAppearance`. |
 | UI dispatcher | `GUILib.Threading.IUIDispatcher`, `AvaloniaUI.Threading.AvaloniaUIDispatcher` | Marshals node graph events to the UI thread. |
 | Collection sync | `GUILib.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |

@@ -15,7 +15,7 @@ public static class EntryNodes
         return node switch
         {
             IFNode fnode => fnode.Data as IEntryFacetData,
-            ICNode cnode => cnode.GetFNode(GetTreeFacet(cnode))?.Data as IEntryFacetData,
+            ICNode cnode => cnode.GetFNode(GetEntryFacet(cnode))?.Data as IEntryFacetData,
             _ => null,
         };
     }
@@ -36,5 +36,5 @@ public static class EntryNodes
     }
 
     /// <returns>The Facet whose fnode describes the cnode as an entry: the Facet of the private tree it is in, else <c>fs</c>.</returns>
-    private static string GetTreeFacet(ICNode cnode) => cnode.Parent is IFNode tree ? tree.Facet : FsFacetData.Facet;
+    public static string GetEntryFacet(ICNode cnode) => cnode.Parent is IFNode tree ? tree.Facet : FsFacetData.Facet;
 }

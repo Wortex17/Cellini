@@ -13,7 +13,10 @@ namespace Cellini.GUILib.Widgets.FolderContent;
 /// <summary>
 /// The content of the browser's location: its children as details list or icon grid, or an error page.
 /// </summary>
-/// <remarks>Expands a container location with <c>fs</c> while it shows it, so the graph lists its children and keeps them up to date.</remarks>
+/// <remarks>
+/// Expands a container location while it shows it, so the graph lists its children and keeps them up to date:
+/// a cnode with <c>fs</c>, an fnode with its own Facet, eg. <c>a.zip:archive:</c> with <c>archive</c>, which lists its private tree.
+/// </remarks>
 public sealed class FolderContentViewModel : ObservableObject, IDisposable
 {
     /// <summary>
@@ -194,9 +197,8 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
         _nodeChanges?.Dispose();
         _nodeChanges = null;
         _node = node;
-        // Fnode locations, eg. a.zip:archive:, are not shown yet
-        if (_node is ICNode cnode)
-            _nodeChanges = new FsNodeChangeSubscription(cnode, HandleNodeChanged);
+        if (_node is not null)
+            _nodeChanges = new EntryNodeChangeSubscription(_node, HandleNodeChanged);
     }
 
     /// <summary>
@@ -205,14 +207,17 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     private void Expand(INode? node)
     {
         _expansionPin?.Dispose();
-        _expansionPin = node is ICNode && EntryNodes.IsContainer(node)
-            ? _browser.Graph.Pin(node.Path, _fsFilter, new ExpansionQuery(_fsFilter))
-            : null;
+        _expansionPin = null;
+        if (node is null || !EntryNodes.IsContainer(node))
+            return;
+        // The children of an fnode are its private tree, described by its own Facet
+        var filter = node is IFNode fnode ? FacetFilter.Of(fnode.Facet) : _fsFilter;
+        _expansionPin = _browser.Graph.Pin(node.Path, filter, new ExpansionQuery(filter));
     }
 
     private void Refresh()
     {
-        var node = _node as ICNode;
+        var node = _node;
         var isContainer = node is not null && EntryNodes.IsContainer(node);
         IsLoading = _browser.IsMaterializingLocation
             || (isContainer && node!.ChildrenState is ChildrenListingState.NotListed or ChildrenListingState.Listing or ChildrenListingState.Relisting or ChildrenListingState.PartiallyListed);
@@ -221,8 +226,8 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
             ErrorPage = ErrorPageViewModel.ForError(locationError, _browser.LocationPath, _browser);
         else if (node is { ChildrenState: ChildrenListingState.Failed, ChildrenError: { } childrenError })
             ErrorPage = ErrorPageViewModel.ForError(childrenError, node.Path, _browser);
-        else if (_node is { } location && !isContainer)
-            ErrorPage = ErrorPageViewModel.ForFile(location.Path, _browser);
+        else if (node is not null && !isContainer)
+            ErrorPage = ErrorPageViewModel.ForFile(node.Path, _browser);
         else if (ErrorPage is not null)
             ErrorPage = null;
 
@@ -232,7 +237,13 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
             return;
         }
 
-        foreach (var removedItem in Grid.SetRows(node.Children.Select(GetOrCreateItem)))
+        IReadOnlyList<ICNode> children = node switch
+        {
+            ICNode cnode => cnode.Children,
+            IFNode fnode => fnode.Children,
+            _ => [],
+        };
+        foreach (var removedItem in Grid.SetRows(children.Select(GetOrCreateItem)))
         {
             _itemsByNodeId.Remove(removedItem.Node.Id);
             removedItem.Dispose();
@@ -263,7 +274,7 @@ public sealed class FolderContentViewModel : ObservableObject, IDisposable
     private readonly UserPreferencesScope _gridPreferences;
     private readonly Dictionary<Guid, FolderItemViewModel> _itemsByNodeId = [];
     private INode? _node;
-    private FsNodeChangeSubscription? _nodeChanges;
+    private EntryNodeChangeSubscription? _nodeChanges;
     private PinHandle? _expansionPin;
     private FolderContentViewMode _viewMode;
     private bool _isLoading;

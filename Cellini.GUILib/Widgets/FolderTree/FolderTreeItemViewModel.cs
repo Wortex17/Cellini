@@ -20,12 +20,12 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
 
     public string Name => Node is null ? "Loading…" : NodeLabels.GetDataDisplayName(Node);
 
-    public bool IsHidden => FsData?.IsHidden ?? false;
+    public bool IsHidden => EntryData?.IsHidden ?? false;
 
     /// <summary>
     /// Whether the folder is a link to another location, eg. a symbolic link or a junction
     /// </summary>
-    public bool IsLink => FsData?.IsLink ?? false;
+    public bool IsLink => EntryData?.IsLink ?? false;
 
     public double Opacity => IsHidden || IsPlaceholder ? 0.55 : 1.0;
 
@@ -60,7 +60,7 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
         _tree = tree;
         if (node is null)
             return;
-        _changes = new FsNodeChangeSubscription(node, HandleNodeChanged);
+        _changes = new EntryNodeChangeSubscription(node, HandleNodeChanged);
         SyncChildren();
     }
 
@@ -74,7 +74,7 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
         Children.Clear();
     }
 
-    private FsFacetData? FsData => Node is null ? null : FsNodes.GetFsData(Node);
+    private IEntryFacetData? EntryData => Node is null ? null : EntryNodes.GetEntryData(Node);
 
     /// <remarks>Raised from the graph's update loop.</remarks>
     private void HandleNodeChanged(NodeChangeKinds kinds)
@@ -137,7 +137,7 @@ public sealed class FolderTreeItemViewModel : ObservableObject, IDisposable
     }
 
     private readonly FolderTreeViewModel _tree;
-    private readonly FsNodeChangeSubscription? _changes;
+    private readonly EntryNodeChangeSubscription? _changes;
     private readonly Dictionary<Guid, FolderTreeItemViewModel> _childrenByNodeId = [];
     private FolderTreeItemViewModel? _placeholder;
     private PinHandle? _expansionPin;

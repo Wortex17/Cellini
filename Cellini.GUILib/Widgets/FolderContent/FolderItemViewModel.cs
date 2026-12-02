@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Cellini.GUILib.Widgets.FolderContent;
 
 /// <summary>
-/// One entry of the <see cref="FolderContentViewModel"/>: a child cnode, shown by its <c>fs</c> data. Follows changes of the cnode and its data.
+/// One entry of the <see cref="FolderContentViewModel"/>: a child cnode, shown by its entry data, eg. <c>fs</c> or <c>archive</c>. Follows changes of the cnode and its data.
 /// </summary>
 public sealed class FolderItemViewModel : ObservableObject, IDisposable
 {
@@ -23,23 +23,23 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
 
     public bool IsContainer => EntryNodes.IsContainer(Node);
 
-    public bool IsHidden => FsData?.IsHidden ?? false;
+    public bool IsHidden => EntryData?.IsHidden ?? false;
 
     /// <summary>
     /// Whether the item is a link to another location, eg. a symbolic link or a junction
     /// </summary>
-    public bool IsLink => FsData?.IsLink ?? false;
+    public bool IsLink => EntryData?.IsLink ?? false;
 
     /// <returns>Hidden items are shown, but faded</returns>
     public double Opacity => IsHidden ? 0.55 : 1.0;
 
-    public DateTimeOffset? ModifiedTime => FsData?.Entry.ModifiedTime;
+    public DateTimeOffset? ModifiedTime => EntryData?.ModifiedTime;
 
-    public long? Size => FsData?.Entry.Size;
+    public long? Size => EntryData?.Size;
 
     public string ModifiedText => ModifiedTime?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "";
 
-    public string TypeText => FsData?.TypeDescription ?? "";
+    public string TypeText => EntryData?.TypeDescription ?? "";
 
     public string SizeText => Size is { } size ? FormatSize(size) : "";
 
@@ -47,7 +47,7 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
     {
         Node = node;
         _dispatcher = dispatcher;
-        _changes = new FsNodeChangeSubscription(node, HandleNodeChanged);
+        _changes = new EntryNodeChangeSubscription(node, HandleNodeChanged);
     }
 
     public void Dispose()
@@ -62,7 +62,7 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
         return string.Create(CultureInfo.CurrentCulture, $"{kilobytes:N0} KB");
     }
 
-    private FsFacetData? FsData => FsNodes.GetFsData(Node);
+    private IEntryFacetData? EntryData => EntryNodes.GetEntryData(Node);
 
     private void HandleNodeChanged(NodeChangeKinds kinds)
     {
@@ -72,5 +72,5 @@ public sealed class FolderItemViewModel : ObservableObject, IDisposable
     }
 
     private readonly IUIDispatcher _dispatcher;
-    private readonly FsNodeChangeSubscription _changes;
+    private readonly EntryNodeChangeSubscription _changes;
 }
