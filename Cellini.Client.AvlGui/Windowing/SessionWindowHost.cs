@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Cellini.Client.AvlGui.Threading;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Sessions;
@@ -33,8 +34,9 @@ public sealed class SessionWindowHost
     /// <param name="appPreferences">The AppPreferences, of which the status bar clears the appearance</param>
     public SessionWindowHost(IClassicDesktopStyleApplicationLifetime desktop, IUserSessionCatalog catalog, RuntimePreferences runtimePreferences,
         IUserPreferences appPreferences, AppearanceSettings appearance, INodeGraph graph, INodePathCasingResolver casingResolver, INodeActionResolver actionResolver,
-        ILoggerFactory loggerFactory)
+        IAssetProvider assetProvider, ILoggerFactory loggerFactory)
     {
+        _assetProvider = assetProvider;
         _actionResolver = actionResolver;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<SessionWindowHost>();
@@ -194,7 +196,7 @@ public sealed class SessionWindowHost
         var session = sessionWindows.Session;
         // Created on the UI thread, so the browser raises its events there
         var hosted = new HostedWindow(this, sessionWindows, client,
-            hostedWindow => new FacetBrowserWidgetViewModel(_graph, _casingResolver, _dispatcher, sessionWindows.ClientPreferences, _appearance, _actionResolver, _loggerFactory,
+            hostedWindow => new FacetBrowserWidgetViewModel(_graph, _casingResolver, _dispatcher, sessionWindows.ClientPreferences, _appearance, _actionResolver, _assetProvider, _loggerFactory,
                 [_appearancePreferences, hostedWindow.LayoutPreferences], hostedWindow, hostedWindow),
             _loggerFactory);
         var window = hosted.Window;
@@ -290,6 +292,7 @@ public sealed class SessionWindowHost
     }
 
     private readonly INodeActionResolver _actionResolver;
+    private readonly IAssetProvider _assetProvider;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<SessionWindowHost> _logger;
     private readonly ILogger<SessionWindows> _sessionWindowsLogger;

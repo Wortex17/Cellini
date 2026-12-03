@@ -1,8 +1,8 @@
 using System.IO.Abstractions.TestingHelpers;
+using Cellini.Core.Assets;
 using Cellini.Core.Desktop;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
-using Cellini.Core.Imaging;
 using Cellini.Core.Tests.VFS;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -97,7 +97,7 @@ internal sealed class RecordingDesktopShell : IDesktopShell
             _ => null,
         });
 
-    public static EncodedImage EditorIcon { get; } = PngEncoder.EncodeBgra(1, 1, [0, 0, 0, 255]);
+    public static AssetRef EditorIcon { get; } = AssetRef.FromAlias("test/editor-icon");
 
     public Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
     {

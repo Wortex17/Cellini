@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Cellini.Client.AvlGui.Threading;
 using Cellini.Client.AvlGui.Windowing;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Development;
 using Cellini.Core.Graph;
 using Cellini.Core.Logging;
@@ -92,7 +93,8 @@ public partial class App : Application
             _logger.LogWarning("Every discovery takes at least {MinimumDiscoveryTime}, as asked by {OptionName}", minimumDiscoveryTime.ToString(), DevelopmentOptions.MinimumDiscoveryTimeOption);
         // One runtime for the whole app, so every window shares the VFS, the node graph and their watchers
         var host = new SessionWindowHost(desktop, catalog, runtimePreferences, appPreferences, appearance, services.GetRequiredService<INodeGraph>(),
-            services.GetRequiredService<INodePathCasingResolver>(), services.GetRequiredService<INodeActionResolver>(), _loggerFactory);
+            services.GetRequiredService<INodePathCasingResolver>(), services.GetRequiredService<INodeActionResolver>(),
+            services.GetRequiredService<IAssetProvider>(), _loggerFactory);
         desktop.Startup += (_, _) => _logger.LogDebug("The desktop lifetime started");
         desktop.Exit += (_, e) =>
         {

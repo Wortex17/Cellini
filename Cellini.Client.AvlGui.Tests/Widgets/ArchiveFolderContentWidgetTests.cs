@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Cellini.Client.AvlGui.Threading;
 using Cellini.Client.AvlGui.Widgets;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.VFS;
@@ -37,8 +38,8 @@ public sealed class ArchiveFolderContentWidgetTests : IDisposable
         _browser = new FacetBrowser(_host.Services.GetRequiredService<INodeGraph>(), NullLogger<FacetBrowser>.Instance, FacetFilter.Of(FsFacetData.Facet));
         var context = new NodeActionContext(_browser, null);
         var runner = new NodeActionRunner(null, NullLogger<NodeActionRunner>.Instance);
-        _selectionActions = new NodeActionsViewModel(_host.Services.GetRequiredService<INodeActionResolver>(), context, runner, new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
-        _locationActions = new NodeActionsViewModel(_host.Services.GetRequiredService<INodeActionResolver>(), context, runner, new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
+        _selectionActions = new NodeActionsViewModel(_host.Services.GetRequiredService<INodeActionResolver>(), context, runner, _host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
+        _locationActions = new NodeActionsViewModel(_host.Services.GetRequiredService<INodeActionResolver>(), context, runner, _host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
     }
 
     public void Dispose()

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:nodeActions="using:Cellini.UI.Widgets.NodeActions"
+             xmlns:assets="using:Cellini.UI.Assets"
              xmlns:converters="using:Cellini.Client.AvlGui.Converters"
              x:Class="Cellini.Client.AvlGui.App"
              RequestedThemeVariant="Default">
@@ -25,12 +26,18 @@
             <DataTemplate x:Key="NodeActionLabelTemplate" x:DataType="nodeActions:NodeActionMenuItemViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Text="{Binding LabelBeforeTarget}" Classes.default-action="{Binding IsDefault}" VerticalAlignment="Center" />
-                    <Image Width="16"
-                           Height="16"
-                           VerticalAlignment="Center"
-                           RenderOptions.BitmapInterpolationMode="HighQuality"
-                           IsVisible="{Binding HasTargetIcon}"
-                           Source="{Binding TargetIcon, Converter={x:Static converters:EncodedImageBitmapConverter.Instance}}" />
+                    <!-- Through the content, as the icon is an asset that may be missing, or still loading -->
+                    <ContentControl Content="{Binding TargetIcon}" IsVisible="{Binding HasTargetIcon}" VerticalAlignment="Center">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="assets:AssetViewModel">
+                                <Image Width="16"
+                                       Height="16"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                                       IsVisible="{Binding HasData}"
+                                       Source="{Binding Data, Converter={x:Static converters:EncodedImageBitmapConverter.Instance}}" />
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
                     <TextBlock Text="{Binding TargetName}"
                                IsVisible="{Binding HasTarget}"
                                Classes.default-action="{Binding IsDefault}"

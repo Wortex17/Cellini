@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using Cellini.Core.Assets;
 using Cellini.Core.Imaging;
 using Microsoft.Extensions.Logging;
 using static Cellini.Core.Desktop.Windows.WindowsShellInterop;
@@ -15,15 +16,18 @@ namespace Cellini.Core.Desktop.Windows;
 /// <remarks>
 /// The default verb's handler, possibly a third-party shell extension, runs inside Cellini. Each call gets its own STA thread,
 /// so a slow handler never blocks the UI. The context menu is queried for the default verb only, so other extensions are not loaded.
+/// Application icons are assets, read when first fetched; disposing the shell deletes them.
 /// </remarks>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsDesktopShell : IDesktopShell
+public sealed class WindowsDesktopShell : IDesktopShell, IDisposable
 {
+    /// <param name="assetHost">Holds the icons of the applications</param>
     /// <param name="timeProvider">Measures the age of cached applications; <c>null</c> for the system time</param>
-    public WindowsDesktopShell(ILogger<WindowsDesktopShell> logger, TimeProvider? timeProvider = null)
+    public WindowsDesktopShell(ILogger<WindowsDesktopShell> logger, IAssetHost assetHost, TimeProvider? timeProvider = null)
     {
         _logger = logger;
         _applications = new DesktopShellCache<DesktopApplication?>(timeProvider ?? TimeProvider.System);
+        _icons = new DesktopApplicationIcons(assetHost, logger);
     }
 
     public string RevealLabel => "Reveal in Explorer";
@@ -35,12 +39,13 @@ public sealed class WindowsDesktopShell : IDesktopShell
             return null;
         if (_applications.TryGetValue(extension, out var application))
             return application;
-        // Reading the icon may load the application's file, so it runs in the background
         application = await RunOnShellThreadAsync("look up the default application", () => QueryApplication(extension));
         _logger.LogTrace("Files of type {FileExtension} open with {ApplicationName}, icon {Icon}", extension, application?.Name ?? "(unknown)", application?.Icon);
         _applications.SetValue(extension, application);
         return application;
     }
+
+    public void Dispose() => _icons.Dispose();
 
     public Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
     {
@@ -213,20 +218,23 @@ public sealed class WindowsDesktopShell : IDesktopShell
         if (command is not null && (command.StartsWith("\"%1\"", StringComparison.Ordinal) || command.StartsWith("%1", StringComparison.Ordinal)))
             return null;
         var name = QueryAssociationString(AssociationStringFriendlyApplicationName, extension);
-        return string.IsNullOrWhiteSpace(name) ? null : new DesktopApplication(name, ReadApplicationIcon(extension));
-    }
-
-    /// <returns>The icon of the application opening <paramref name="extension"/>, <c>null</c> if there is none</returns>
-    /// <remarks>
-    /// Asks the shell for the icon it shows for the application: packaged apps (eg. Photos) by their app id in the apps folder, as they have no program file of their own,
-    /// others by their program file.
-    /// </remarks>
-    private EncodedImage? ReadApplicationIcon(string extension)
-    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+        // Packaged apps (eg. Photos) by their app id in the apps folder, as they have no program file of their own, others by their program file
         var applicationId = QueryAssociationString(AssociationStringApplicationId, extension);
         var executable = QueryAssociationString(AssociationStringExecutable, extension);
-        string?[] candidates = [applicationId is null ? null : @"shell:AppsFolder\" + applicationId, executable];
-        foreach (var candidate in candidates.OfType<string>())
+        string[] candidates = [.. new[] { applicationId is null ? null : @"shell:AppsFolder\" + applicationId, executable }.OfType<string>()];
+        // Reading the icon may load the application's file, so it runs in the background, and only once it is fetched
+        var icon = candidates.Length == 0
+            ? null
+            : _icons.GetIcon(candidates[0], _ => RunOnShellThreadAsync("read the icon of " + name, () => ReadApplicationIcon(candidates)));
+        return new DesktopApplication(name, icon);
+    }
+
+    /// <returns>The icon the shell shows for the first of <paramref name="candidates"/> that has one, <c>null</c> if none has</returns>
+    private EncodedImage? ReadApplicationIcon(IReadOnlyList<string> candidates)
+    {
+        foreach (var candidate in candidates)
         {
             try
             {
@@ -239,7 +247,7 @@ public sealed class WindowsDesktopShell : IDesktopShell
                 _logger.LogWarning(exception, "Could not read the icon of {IconCandidate}", candidate);
             }
         }
-        _logger.LogDebug("Found no icon for the application of {FileExtension}, tried {IconCandidates}", extension, candidates.OfType<string>());
+        _logger.LogDebug("Found no application icon, tried {IconCandidates}", candidates);
         return null;
     }
 
@@ -338,4 +346,5 @@ public sealed class WindowsDesktopShell : IDesktopShell
     private const int IconSize = 32;
 
     private readonly DesktopShellCache<DesktopApplication?> _applications;
+    private readonly DesktopApplicationIcons _icons;
 }

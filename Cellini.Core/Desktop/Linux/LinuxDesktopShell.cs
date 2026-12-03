@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using Cellini.Core.Assets;
 using Cellini.Core.Imaging;
 using Microsoft.Extensions.Logging;
 
@@ -11,16 +12,20 @@ namespace Cellini.Core.Desktop.Linux;
 /// whose <c>.desktop</c> file decides whether it gets all files at once (<c>%F</c>, <c>%U</c>) or one start per file (<c>%f</c>, <c>%u</c>).
 /// Reveals files via the <c>org.freedesktop.FileManager1</c> D-Bus interface (<c>gdbus</c>), or by opening their folders if no file manager answers.
 /// </summary>
-/// <remarks>Needs <c>xdg-utils</c>; <c>gdbus</c> comes with GLib. Files without a known default application are handed to <c>xdg-open</c> one by one.</remarks>
+/// <remarks>
+/// Needs <c>xdg-utils</c>; <c>gdbus</c> comes with GLib. Files without a known default application are handed to <c>xdg-open</c> one by one.
+/// Application icons are assets, read when first fetched; disposing the shell deletes them.
+/// </remarks>
 [SupportedOSPlatform("linux")]
-public sealed class LinuxDesktopShell : IDesktopShell
+public sealed class LinuxDesktopShell : IDesktopShell, IDisposable
 {
+    /// <param name="assetHost">Holds the icons of the applications</param>
     /// <param name="timeProvider">Measures the age of cached default applications; <c>null</c> for the system time</param>
-    public LinuxDesktopShell(ILogger<LinuxDesktopShell> logger, TimeProvider? timeProvider = null)
+    public LinuxDesktopShell(ILogger<LinuxDesktopShell> logger, IAssetHost assetHost, TimeProvider? timeProvider = null)
     {
         _logger = logger;
         _defaultEntries = new DesktopShellCache<LinuxDesktopEntry?>(timeProvider ?? TimeProvider.System);
-        _icons = new DesktopShellCache<EncodedImage?>(timeProvider ?? TimeProvider.System);
+        _icons = new DesktopApplicationIcons(assetHost, logger);
     }
 
     public string RevealLabel => "Reveal in file manager";
@@ -29,9 +34,12 @@ public sealed class LinuxDesktopShell : IDesktopShell
     {
         if (await GetDefaultEntryAsync(nativePath, cancellationToken) is not { } entry)
             return null;
-        var icon = entry.Icon is null ? null : ReadIcon(entry.Icon);
+        var iconName = entry.Icon;
+        var icon = iconName is null ? null : _icons.GetIcon(iconName, cancellationToken => Task.Run(() => ReadIcon(iconName), cancellationToken));
         return new DesktopApplication(entry.Name, icon);
     }
+
+    public void Dispose() => _icons.Dispose();
 
     public async Task OpenWithDefaultApplicationsAsync(IReadOnlyList<string> nativePaths, CancellationToken cancellationToken = default)
     {
@@ -140,8 +148,6 @@ public sealed class LinuxDesktopShell : IDesktopShell
     /// <remarks>Looks in the hicolor theme, which every theme falls back to, and in the pixmaps folder; the user's theme is not followed.</remarks>
     private EncodedImage? ReadIcon(string icon)
     {
-        if (_icons.TryGetValue(icon, out var cachedIcon))
-            return cachedIcon;
         IEnumerable<string> candidates;
         if (Path.IsPathRooted(icon))
         {
@@ -168,7 +174,6 @@ public sealed class LinuxDesktopShell : IDesktopShell
                 _logger.LogDebug(exception, "Could not read the icon {FilePath}", candidate);
             }
         }
-        _icons.SetValue(icon, image);
         return image;
     }
 
@@ -217,5 +222,5 @@ public sealed class LinuxDesktopShell : IDesktopShell
     private static readonly string[] IconSizes = ["32x32", "48x48", "64x64", "24x24", "128x128", "256x256", "16x16"];
 
     private readonly DesktopShellCache<LinuxDesktopEntry?> _defaultEntries;
-    private readonly DesktopShellCache<EncodedImage?> _icons;
+    private readonly DesktopApplicationIcons _icons;
 }

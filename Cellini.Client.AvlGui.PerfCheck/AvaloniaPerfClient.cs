@@ -10,6 +10,7 @@ using Cellini.UI.Preferences;
 using Cellini.UI.Threading;
 using Cellini.UI.Widgets;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 using Cellini.Testkit.Perf;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,7 +51,7 @@ internal sealed class AvaloniaPerfClient : IPerfClient
         _preferences = new UserPreferences();
         _appearance = new AppearanceSettings(_preferences);
         Browser = new FacetBrowserWidgetViewModel(services.GetRequiredService<INodeGraph>(), services.GetRequiredService<INodePathCasingResolver>(), dispatcher, _preferences, _appearance,
-            services.GetRequiredService<INodeActionResolver>(), NullLoggerFactory.Instance);
+            services.GetRequiredService<INodeActionResolver>(), services.GetRequiredService<IAssetProvider>(), NullLoggerFactory.Instance);
         _window = new MainWindow
         {
             DataContext = Browser,

@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Cellini.UI.Appearance;
 using Cellini.UI.Preferences;
-using Cellini.UI.Threading;
+using Cellini.UI.Tests.Threading;
 
 namespace Cellini.UI.Tests.Preferences;
 
@@ -69,22 +69,5 @@ public sealed class UserPreferencesTests
         Assert.Equal(["a"], changedKeys);
         dispatcher.RunQueued();
         Assert.Equal(["a", "b"], changedKeys);
-    }
-
-    private sealed class QueueingDispatcher : IUIDispatcher
-    {
-        public bool HasAccess { get; set; }
-
-        public bool CheckAccess() => HasAccess;
-
-        public void Post(Action action) => _queue.Enqueue(action);
-
-        public void RunQueued()
-        {
-            while (_queue.TryDequeue(out var action))
-                action();
-        }
-
-        private readonly Queue<Action> _queue = [];
     }
 }

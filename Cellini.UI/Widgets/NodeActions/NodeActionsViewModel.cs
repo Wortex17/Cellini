@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
+using Cellini.UI.Assets;
 using Cellini.UI.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -52,9 +54,12 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
     /// </summary>
     public IAsyncRelayCommand RunDefaultActionsCommand { get; }
 
-    public NodeActionsViewModel(INodeActionResolver resolver, NodeActionContext context, NodeActionRunner runner, IUIDispatcher dispatcher, ILogger<NodeActionsViewModel> logger)
+    /// <param name="assetProvider">Fetches the icons of the actions' targets, eg. of applications</param>
+    public NodeActionsViewModel(INodeActionResolver resolver, NodeActionContext context, NodeActionRunner runner, IAssetProvider assetProvider, IUIDispatcher dispatcher,
+        ILogger<NodeActionsViewModel> logger)
     {
         _resolver = resolver;
+        _assetProvider = assetProvider;
         _context = context;
         _runner = runner;
         _dispatcher = dispatcher;
@@ -147,7 +152,7 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
         DefaultActionDisplay = _defaultActions switch
         {
             [] => null,
-            [var single] => NodeActionMenuItemViewModel.FromAction(single, RunDefaultActionsCommand),
+            [var single] => NodeActionMenuItemViewModel.FromAction(single, RunDefaultActionsCommand, FetchAsset),
             _ => new NodeActionMenuItemViewModel("Open", null, "OpenInApp", true, RunDefaultActionsCommand),
         };
         IsResolving = false;
@@ -170,13 +175,16 @@ public sealed class NodeActionsViewModel : ObservableObject, IDisposable
         foreach (var action in Actions)
         {
             var command = new AsyncRelayCommand(() => _runner.RunAsync([action]), AsyncRelayCommandOptions.AllowConcurrentExecutions);
-            MenuItems.Add(NodeActionMenuItemViewModel.FromAction(action, command));
+            MenuItems.Add(NodeActionMenuItemViewModel.FromAction(action, command, FetchAsset));
         }
         if (MenuItems.Count == 0)
             MenuItems.Add(NodeActionMenuItemViewModel.CreateHint("No actions"));
     }
 
+    private AssetViewModel FetchAsset(AssetRef reference) => new(reference, _assetProvider, _dispatcher, _logger);
+
     private readonly INodeActionResolver _resolver;
+    private readonly IAssetProvider _assetProvider;
     private readonly NodeActionContext _context;
     private readonly NodeActionRunner _runner;
     private readonly IUIDispatcher _dispatcher;

@@ -66,6 +66,7 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 | Collection sync | `UI.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
 | Natural sorting | `UI.Text.NaturalStringComparer` | Explorer-like name order, `file2` before `file10`. |
 | Icon names | `Client.AvlGui.Converters.MaterialIconKindConverter` | Maps icon names from view models (eg. `WeatherNight`) to Material icons. |
+| Assets | `UI.Assets.AssetViewModel` | An asset of the AssetServer for a view, eg. an application icon: fetched when created, `Data` set on the UI thread once it arrives, at once if ready. Bind through a `ContentControl` when the asset may be missing, see `NodeActionLabelTemplate` in `App.axaml`. |
 | Images | `Client.AvlGui.Converters.EncodedImageBitmapConverter` | Turns `EncodedImage`s from view models, eg. application icons, into bitmaps; one per image. |
 
 ## Shared styles (`App.axaml`)

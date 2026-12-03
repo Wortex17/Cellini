@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Cellini.Client.AvlGui.Threading;
 using Cellini.Client.AvlGui.Widgets;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Desktop;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
@@ -37,8 +38,8 @@ public sealed class FolderContentWidgetTests : IDisposable
         var resolver = _host.Services.GetRequiredService<INodeActionResolver>();
         var context = new NodeActionContext(_browser, null);
         var runner = new NodeActionRunner(null, NullLogger<NodeActionRunner>.Instance);
-        _selectionActions = new NodeActionsViewModel(resolver, context, runner, new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
-        _locationActions = new NodeActionsViewModel(resolver, context, runner, new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
+        _selectionActions = new NodeActionsViewModel(resolver, context, runner, _host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
+        _locationActions = new NodeActionsViewModel(resolver, context, runner, _host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<NodeActionsViewModel>.Instance);
         _browser.LocationChanged += (_, _) => _locationActions.SetNodes(_browser.LocationNode is { } node ? [node] : []);
     }
 
