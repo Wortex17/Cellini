@@ -37,6 +37,21 @@ public sealed class NodeActionMenuItemViewModelTests : IDisposable
     }
 
     [Fact]
+    public void IconAsset_ReplacesTheIconName()
+    {
+        using var asset = _assets.Define(AssetSource.FromData(new SymbolicIcon("FolderZipOutline")));
+        var action = new NodeAction("browse", "Browse as archive", [], (_, _) => Task.CompletedTask) { IconName = "FolderOpenOutline", Icon = asset.Ref };
+
+        var item = NodeActionMenuItemViewModel.FromAction(action, null, FetchAsset);
+        var withoutFetching = NodeActionMenuItemViewModel.FromAction(action, null);
+
+        Assert.True(item.HasIconAsset);
+        Assert.False(item.HasIcon);
+        Assert.Equal(new SymbolicIcon("FolderZipOutline"), item.IconAsset!.Data);
+        Assert.True(withoutFetching.HasIcon);
+    }
+
+    [Fact]
     public async Task MissingIcon_ShowsNoData()
     {
         var item = new NodeActionMenuItemViewModel("Open with Editor", null, null, true, null, new NodeActionTarget("Editor", AssetRef.FromAlias("missing")), FetchAsset);

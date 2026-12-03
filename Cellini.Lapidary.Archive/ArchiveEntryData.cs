@@ -13,7 +13,7 @@ namespace Cellini.Lapidary.Archive;
 /// The archive itself is described like a folder, as it is browsed like one. Entries carry no hidden or link flags.
 /// </remarks>
 public sealed class ArchiveEntryData(string displayName, string entryPath, bool isDirectory, long? size = null, DateTimeOffset? modifiedTime = null)
-    : FacetNodeData(displayName), IEntryFacetData
+    : FacetNodeData(displayName, FacetIconAssets.GetRef(Facet)), IEntryFacetData
 {
     public const string Facet = "archive";
 

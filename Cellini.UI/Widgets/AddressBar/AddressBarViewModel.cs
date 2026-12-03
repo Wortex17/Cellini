@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
+using Cellini.UI.Assets;
 using Cellini.UI.Nodes;
 using Cellini.UI.Sessions;
 using Cellini.UI.Threading;
@@ -83,10 +85,12 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
     /// <param name="casingResolver">Looks up the actual casing of typed addresses before navigating, as the graph is strict about casing</param>
     /// <param name="sessionCommands">Opens history entries in new windows; <c>null</c> if the client hosts no windows</param>
     /// <param name="locationActions">The actions of the location, owned by the caller; <c>null</c> to show none</param>
-    public AddressBarViewModel(INodeGraphBrowser browser, INodePathCasingResolver casingResolver, IUIDispatcher dispatcher, ILogger<AddressBarViewModel> logger,
-        IWindowSessionCommands? sessionCommands = null, NodeActionsViewModel? locationActions = null)
+    /// <param name="assetProvider">Fetches the icons of Facets for the breadcrumbs</param>
+    public AddressBarViewModel(INodeGraphBrowser browser, INodePathCasingResolver casingResolver, IAssetProvider assetProvider, IUIDispatcher dispatcher,
+        ILogger<AddressBarViewModel> logger, IWindowSessionCommands? sessionCommands = null, NodeActionsViewModel? locationActions = null)
     {
         LocationActions = locationActions;
+        _assetProvider = assetProvider;
         _browser = browser;
         _casingResolver = casingResolver;
         _sessionCommands = sessionCommands;
@@ -200,12 +204,17 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
         for (var stepCount = 1; stepCount <= locationPath.Steps.Length; stepCount++)
         {
             var crumbPath = locationPath.GetSelfOrPrefix(stepCount);
-            Breadcrumbs.Add(new BreadcrumbViewModel(NodeLabels.GetLabel(crumbPath, graph), crumbPath, isFirst: stepCount == 1, _browser.NavigateAsync));
+            // Only the step that switches to a Facet shows its icon, not every step of its private tree
+            var icon = crumbPath.Steps[^1].FacetSwitch is not null && crumbPath.Facet is { } facet && graph.GetFacetIcon(facet) is { } iconRef
+                ? new AssetViewModel(iconRef, _assetProvider, _dispatcher, _logger)
+                : null;
+            Breadcrumbs.Add(new BreadcrumbViewModel(NodeLabels.GetLabel(crumbPath, graph), crumbPath, isFirst: stepCount == 1, _browser.NavigateAsync, icon));
         }
     }
 
     private readonly INodeGraphBrowser _browser;
     private readonly INodePathCasingResolver _casingResolver;
+    private readonly IAssetProvider _assetProvider;
     private readonly IWindowSessionCommands? _sessionCommands;
     private readonly IUIDispatcher _dispatcher;
     private readonly ILogger<AddressBarViewModel> _logger;

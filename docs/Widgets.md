@@ -44,7 +44,7 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 | Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` with node icons (icons), error page |
 | Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid, node icon |
 | Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons, session menu, node action menu (selection) |
-| Node action menus | `Widgets.NodeActions.NodeActionsViewModel`, `NodeActionMenuItemViewModel` | `MenuFlyout` with `NodeActionMenuItemTheme` (`App.axaml`), shown by the folder content, the status bar and the address bar | Avalonia `MenuFlyout`, Material icons |
+| Node action menus | `Widgets.NodeActions.NodeActionsViewModel`, `NodeActionMenuItemViewModel` | `MenuFlyout` with `NodeActionMenuItemTheme` (`App.axaml`), shown by the folder content, the status bar and the address bar | Avalonia `MenuFlyout`, Material icons, assets; the action icon is `NodeActionIconTemplate` |
 | Action confirmation | `Widgets.NodeActions.NodeActionConfirmationViewModel`, `NodeActionConfirmationItemViewModel`, `NodeActionRunner`, `INodeActionConfirmationPresenter` | `Widgets.NodeActionConfirmationWindow`, shown by `HostedWindow` | modal `Window`, node icon |
 
 ## Non-visual building blocks
@@ -66,7 +66,7 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 | Collection sync | `UI.Collections.ObservableCollectionExtensions.SyncTo` | Minimal moves, inserts and removes, keeps instances and selection. |
 | Natural sorting | `UI.Text.NaturalStringComparer` | Explorer-like name order, `file2` before `file10`. |
 | Icon names | `Client.AvlGui.Converters.MaterialIconKindConverter` | Maps icon names from view models (eg. `WeatherNight`) to Material icons. |
-| Assets | `UI.Assets.AssetViewModel` | An asset of the AssetServer for a view, eg. an application icon: fetched when created, `Data` set on the UI thread once it arrives, at once if ready. Bind through a `ContentControl` when the asset may be missing, see `NodeActionLabelTemplate` in `App.axaml`. |
+| Assets | `UI.Assets.AssetViewModel` | An asset of the AssetServer for a view, eg. an application icon: fetched when created, `Data` set on the UI thread once it arrives, at once if ready. Shown by `Application.DataTemplates` in `App.axaml` by the type of its data: an `EncodedImage` as bitmap, a `SymbolicIcon` (eg. a Facet icon) as Material icon. Put it in a `ContentControl` inside a `Viewbox` to size it. |
 | Images | `Client.AvlGui.Converters.EncodedImageBitmapConverter` | Turns `EncodedImage`s from view models, eg. application icons, into bitmaps; one per image. |
 
 ## Shared styles (`App.axaml`)

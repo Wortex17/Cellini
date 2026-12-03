@@ -89,6 +89,7 @@ public sealed class BrowsingNodeActionProvider : INodeActionProvider
             })
             {
                 IconName = "FolderOpenOutline",
+                Icon = browser.Graph.GetFacetIcon(facet),
                 IsDefault = actions.Count == 0,
                 Order = NodeActionOrders.Enter,
             });

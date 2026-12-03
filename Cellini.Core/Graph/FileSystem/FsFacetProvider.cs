@@ -1,3 +1,4 @@
+using Cellini.Core.Assets;
 using Cellini.Core.VFS;
 using Microsoft.Extensions.Logging;
 
@@ -16,6 +17,8 @@ public sealed class FsFacetProvider(ILogger<FsFacetProvider> logger) : IFacetPro
     public IReadOnlyCollection<string> Facets { get; } = [FsFacetData.Facet];
 
     public IReadOnlyCollection<string> PrivateTreeFacets { get; } = [];
+
+    public IReadOnlyDictionary<string, AssetRef> FacetIcons { get; } = new Dictionary<string, AssetRef> { [FsFacetData.Facet] = FacetIconAssets.GetRef(FsFacetData.Facet) };
 
     public async ValueTask<bool> ProbeAsync(NodePath cnodePath, string facet, IVFSReader vfsProbe, CancellationToken cancellationToken)
     {

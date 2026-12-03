@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+using Cellini.Core.Assets;
 using Cellini.Core.VFS;
 
 namespace Cellini.Core.Graph;
@@ -22,6 +24,12 @@ public interface IFacetProvider
     /// Browsers offer to browse into these, eg. "Browse as archive". Empty for Facets that only describe their cnode, eg. <c>fs</c>.
     /// </returns>
     IReadOnlyCollection<string> PrivateTreeFacets { get; }
+
+    /// <returns>
+    /// The icons of Facets of <see cref="Facets"/>, by Facet, eg. <c>archive</c> to <c>archive/icon</c>, see <see cref="FacetIconAssets"/>.
+    /// The assets are defined by the module of the provider when it starts. Empty by default.
+    /// </returns>
+    IReadOnlyDictionary<string, AssetRef> FacetIcons => FrozenDictionary<string, AssetRef>.Empty;
 
     /// <summary>
     /// Facet probe: could the cnode at <paramref name="cnodePath"/> have the Facet <paramref name="facet"/>? Creates nothing.

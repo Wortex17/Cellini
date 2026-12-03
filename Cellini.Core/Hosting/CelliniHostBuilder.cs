@@ -160,6 +160,7 @@ public sealed class CelliniHostBuilder : IHostApplicationBuilder
         {
             services.AddSingleton<ICanonicalNodeProvider, VFSCanonicalNodeProvider>();
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IFacetProvider, FsFacetProvider>());
+            services.AddHostedService<FsFacetIcon>();
         }
         services.TryAddSingleton<IFacetProviderLocator>(provider => new FacetProviderLocator(provider.GetServices<IFacetProvider>()));
         services.TryAddSingleton<INodeGraph>(provider => new NodeGraph(

@@ -1,3 +1,4 @@
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 
 namespace Cellini.Core.Actions;
@@ -43,8 +44,11 @@ public sealed class NodeAction
     /// <returns>Further information to show along the label, eg. the applications that open the files; <c>null</c> for none</returns>
     public string? Detail { get; init; }
 
-    /// <returns>The name of a Material Design icon, eg. <c>OpenInApp</c>; <c>null</c> for none</returns>
+    /// <returns>The name of a Material Design icon, eg. <c>OpenInApp</c>; <c>null</c> for none. Shown unless <see cref="Icon"/> is set.</returns>
     public string? IconName { get; init; }
+
+    /// <returns>The icon as an asset, eg. the icon of a Facet, whose data is a <see cref="Imaging.SymbolicIcon"/> or an <see cref="Imaging.EncodedImage"/>; <c>null</c> to show <see cref="IconName"/></returns>
+    public AssetRef? Icon { get; init; }
 
     /// <returns>Whether the action runs on Enter or a double click</returns>
     public bool IsDefault { get; init; }
@@ -103,6 +107,7 @@ public sealed class NodeAction
             Target = Target,
             Detail = Detail,
             IconName = IconName,
+            Icon = Icon,
             IsDefault = false,
             Order = Order,
             ConfirmationQuestion = ConfirmationQuestion,

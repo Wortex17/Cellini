@@ -59,7 +59,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
         LocationActions = new NodeActionsViewModel(actionResolver, actionContext, actionRunner, assetProvider, dispatcher, loggerFactory.CreateLogger<NodeActionsViewModel>());
         _selectionActions = new NodeActionsViewModel(actionResolver, actionContext, actionRunner, assetProvider, dispatcher, loggerFactory.CreateLogger<NodeActionsViewModel>());
 
-        AddressBar = new AddressBarViewModel(Browser, casingResolver, dispatcher, loggerFactory.CreateLogger<AddressBarViewModel>(), sessionCommands, LocationActions);
+        AddressBar = new AddressBarViewModel(Browser, casingResolver, assetProvider, dispatcher, loggerFactory.CreateLogger<AddressBarViewModel>(), sessionCommands, LocationActions);
         FolderTree = new FolderTreeViewModel(Browser, dispatcher);
         FolderContent = new FolderContentViewModel(Browser, dispatcher, preferences, _selectionActions, LocationActions);
         StatusBar = new StatusBarViewModel(FolderContent, appearance, clearablePreferences ?? [preferences], sessionCommands is null ? null : new SessionMenuViewModel(sessionCommands));

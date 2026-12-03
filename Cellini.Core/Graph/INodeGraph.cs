@@ -1,3 +1,5 @@
+using Cellini.Core.Assets;
+
 namespace Cellini.Core.Graph;
 
 /// <summary>
@@ -19,6 +21,9 @@ public interface INodeGraph
 
     /// <returns>The Facets whose fnodes may have private trees, eg. <c>archive</c>, as declared by their providers.</returns>
     IReadOnlyCollection<string> PrivateTreeFacets { get; }
+
+    /// <returns>The icon of <paramref name="facet"/>, an asset whose data is a <see cref="Imaging.SymbolicIcon"/>, as declared by its provider; <c>null</c> if it has none</returns>
+    AssetRef? GetFacetIcon(string facet);
 
     /// <returns>The known cnode or fnode at <paramref name="path"/>, or <c>null</c>. Never discovers anything.</returns>
     INode? TryGetNode(NodePath path);

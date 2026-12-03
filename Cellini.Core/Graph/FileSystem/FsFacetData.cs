@@ -9,7 +9,7 @@ namespace Cellini.Core.Graph.FileSystem;
 /// A snapshot. A changed file is reported as dirtied, and rematerializing replaces the data.
 /// The display name is the entry name, except for drives, eg. <c>Data (D:)</c> with their volume label or <c>Local Disk (C:)</c> without.
 /// </remarks>
-public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayName(entry)), IEntryFacetData
+public sealed class FsFacetData(VFSEntry entry) : FacetNodeData(DescribeDisplayName(entry), FacetIconAssets.GetRef(Facet)), IEntryFacetData
 {
     public const string Facet = "fs";
 

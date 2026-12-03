@@ -80,7 +80,15 @@
                         <DataTemplate x:DataType="vm:BreadcrumbViewModel">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="›" IsVisible="{Binding !IsFirst}" VerticalAlignment="Center" Margin="1,0" Opacity="0.6" />
-                                <Button Classes="crumb" Content="{Binding Label}" Command="{Binding NavigateCommand}" Cursor="Arrow" />
+                                <Button Classes="crumb" Command="{Binding NavigateCommand}" Cursor="Arrow">
+                                    <StackPanel Orientation="Horizontal" Spacing="3">
+                                        <!-- The icon of the Facet the step switches to, eg. archive; see Application.DataTemplates in App.axaml -->
+                                        <Viewbox Width="14" Height="14" IsVisible="{Binding HasIcon}" VerticalAlignment="Center">
+                                            <ContentControl Content="{Binding Icon}" />
+                                        </Viewbox>
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

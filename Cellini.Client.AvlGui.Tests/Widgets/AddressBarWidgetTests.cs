@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Cellini.Client.AvlGui.Threading;
 using Cellini.Client.AvlGui.Widgets;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Sessions;
@@ -40,7 +41,7 @@ public sealed class AddressBarWidgetTests : IDisposable
         _folderPath = await casingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
         using var browser = new FacetBrowser(graph, NullLogger<FacetBrowser>.Instance);
         var commands = new RecordingCommands();
-        using var viewModel = new AddressBarViewModel(browser, casingResolver, new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
+        using var viewModel = new AddressBarViewModel(browser, casingResolver, host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
         var widget = new AddressBarWidget { DataContext = viewModel };
         var window = Headless.Show(widget, height: 300);
         await browser.NavigateAsync(PathOf(""));

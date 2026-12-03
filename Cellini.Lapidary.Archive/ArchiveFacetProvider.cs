@@ -1,3 +1,4 @@
+using Cellini.Core.Assets;
 using System.IO.Compression;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
@@ -22,6 +23,8 @@ public sealed class ArchiveFacetProvider(IVirtualFileSystem vfs, ILogger<Archive
     public IReadOnlyCollection<string> Facets { get; } = [ArchiveEntryData.Facet];
 
     public IReadOnlyCollection<string> PrivateTreeFacets { get; } = [ArchiveEntryData.Facet];
+
+    public IReadOnlyDictionary<string, AssetRef> FacetIcons { get; } = new Dictionary<string, AssetRef> { [ArchiveEntryData.Facet] = FacetIconAssets.GetRef(ArchiveEntryData.Facet) };
 
     public event EventHandler<NodeChangeset>? ChangesetReported;
 

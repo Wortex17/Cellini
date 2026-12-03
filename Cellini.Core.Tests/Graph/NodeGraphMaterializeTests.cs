@@ -220,6 +220,9 @@ public sealed class NodeGraphMaterializeTests : IDisposable
         var locator = new FacetProviderLocator([FakeFacetProvider.ForPaths("music"), FakeFacetProvider.ForPaths("archive"), new FsFacetProvider(NullLogger<FsFacetProvider>.Instance)]);
 
         Assert.Equal(["archive", "music"], locator.PrivateTreeFacets);
+        Assert.Equal(FacetIconAssets.GetRef("fs"), locator.GetFacetIcon("fs"));
+        // Providers declare no icons by default
+        Assert.Null(locator.GetFacetIcon("music"));
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using Cellini.Core.Assets;
+
 namespace Cellini.Core.Graph;
 
 /// <summary>
@@ -13,6 +15,9 @@ public interface IFacetProviderLocator
 
     /// <returns>The Facets whose fnodes may have private trees, see <see cref="IFacetProvider.PrivateTreeFacets"/>.</returns>
     IReadOnlyCollection<string> PrivateTreeFacets { get; }
+
+    /// <returns>The icon of <paramref name="facet"/>, see <see cref="IFacetProvider.FacetIcons"/>; <c>null</c> if it has none</returns>
+    AssetRef? GetFacetIcon(string facet);
 
     /// <returns>The provider of <paramref name="facet"/>, or <c>null</c> if there is none.</returns>
     IFacetProvider? GetProvider(string facet);

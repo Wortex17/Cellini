@@ -1,3 +1,4 @@
+using Cellini.Core.Assets;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Cellini.Core.VFS;
@@ -22,6 +23,8 @@ public sealed partial class NodeGraph : INodeGraph, IDisposable
     public string RootDisplayName => _canonicalProvider.RootDisplayName;
 
     public IReadOnlyCollection<string> PrivateTreeFacets => _providerLocator.PrivateTreeFacets;
+
+    public AssetRef? GetFacetIcon(string facet) => _providerLocator.GetFacetIcon(facet);
 
     public NodeGraph(ICanonicalNodeProvider canonicalProvider, IFacetProviderLocator providerLocator, IVirtualFileSystem vfs, ILogger<NodeGraph> logger, NodeGraphOptions? options = null)
     {

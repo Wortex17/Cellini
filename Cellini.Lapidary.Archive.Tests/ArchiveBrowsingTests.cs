@@ -1,6 +1,7 @@
 using System.IO.Abstractions.TestingHelpers;
 using System.IO.Compression;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Desktop;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
@@ -30,6 +31,9 @@ public sealed class ArchiveBrowsingTests : IDisposable
     public void Graph_DeclaresArchiveAsPrivateTree()
     {
         Assert.Equal([ArchiveEntryData.Facet], _graph.PrivateTreeFacets);
+        Assert.Equal(AssetRef.FromAlias("archive/icon"), _graph.GetFacetIcon(ArchiveEntryData.Facet));
+        Assert.Equal(AssetRef.FromAlias("fs/icon"), _graph.GetFacetIcon(FsFacetData.Facet));
+        Assert.Null(_graph.GetFacetIcon("music"));
     }
 
     [Fact]
@@ -43,6 +47,7 @@ public sealed class ArchiveBrowsingTests : IDisposable
 
         Assert.Equal(NodeActionIds.BrowseAs(ArchiveEntryData.Facet), browseAs.Id);
         Assert.Equal("Browse as archive", browseAs.Label);
+        Assert.Equal(FacetIconAssets.GetRef(ArchiveEntryData.Facet), browseAs.Icon);
         Assert.True(browseAs.IsDefault);
         Assert.Equal(PathOf("folder/a.zip:archive:"), _browser.LocationPath);
         Assert.IsAssignableFrom<IFNode>(_browser.LocationNode);

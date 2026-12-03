@@ -29,9 +29,15 @@ public sealed class NodeActionMenuItemViewModel
     /// <returns>Further information, eg. the applications opening the files; shown as tool tip</returns>
     public string? Detail { get; }
 
+    /// <returns>The name of a Material Design icon to show; unused when <see cref="IconAsset"/> is set</returns>
     public string? IconName { get; }
 
-    public bool HasIcon => IconName is not null;
+    public bool HasIcon => IconName is not null && IconAsset is null;
+
+    /// <returns>The icon as an asset, eg. the icon of a Facet, fetched when the entry is created; <c>null</c> to show <see cref="IconName"/></returns>
+    public AssetViewModel? IconAsset { get; }
+
+    public bool HasIconAsset => IconAsset is not null;
 
     /// <returns>Whether the entry is a default action, ie. one Enter runs; shown highlighted, like the default verb in Explorer</returns>
     public bool IsDefault { get; }
@@ -41,23 +47,25 @@ public sealed class NodeActionMenuItemViewModel
 
     public bool IsEnabled => Command is not null;
 
-    /// <param name="fetchAsset">Fetches the icon of <paramref name="target"/>; <c>null</c> to show no icon</param>
+    /// <param name="fetchAsset">Fetches the icons of <paramref name="target"/> and <paramref name="icon"/>; <c>null</c> to show neither</param>
+    /// <param name="icon">The icon as an asset, shown in place of <paramref name="iconName"/>; <c>null</c> for none</param>
     public NodeActionMenuItemViewModel(string label, string? detail, string? iconName, bool isDefault, ICommand? command, NodeActionTarget? target = null,
-        Func<AssetRef, AssetViewModel>? fetchAsset = null)
+        Func<AssetRef, AssetViewModel>? fetchAsset = null, AssetRef? icon = null)
     {
         Label = label;
         LabelBeforeTarget = target is not null && label.EndsWith(target.Name, StringComparison.Ordinal) ? label[..^target.Name.Length].TrimEnd() : label;
         TargetName = LabelBeforeTarget == label ? null : target?.Name;
-        TargetIcon = TargetName is null || target?.Icon is not { } icon || fetchAsset is null ? null : fetchAsset(icon);
+        TargetIcon = TargetName is null || target?.Icon is not { } targetIcon || fetchAsset is null ? null : fetchAsset(targetIcon);
         Detail = detail;
         IconName = iconName;
+        IconAsset = icon is null || fetchAsset is null ? null : fetchAsset(icon);
         IsDefault = isDefault;
         Command = command;
     }
 
-    /// <param name="fetchAsset">Fetches the icon of the action's target; <c>null</c> to show no icon</param>
+    /// <param name="fetchAsset">Fetches the icons of the action and its target; <c>null</c> to show neither</param>
     public static NodeActionMenuItemViewModel FromAction(NodeAction action, ICommand? command, Func<AssetRef, AssetViewModel>? fetchAsset = null)
-        => new(action.Label, action.Detail, action.IconName, action.IsDefault, command, action.Target, fetchAsset);
+        => new(action.Label, action.Detail, action.IconName, action.IsDefault, command, action.Target, fetchAsset, action.Icon);
 
     public static NodeActionMenuItemViewModel CreateHint(string label) => new(label, null, null, false, null);
 }

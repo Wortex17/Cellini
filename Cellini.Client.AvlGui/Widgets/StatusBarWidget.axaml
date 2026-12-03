@@ -84,8 +84,9 @@
                             IsEnabled="{Binding SelectionActions.HasDefaultAction}"
                             ToolTip.Tip="{Binding SelectionActions.DefaultActionDescription}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <materialIcons:MaterialIcon Kind="{Binding SelectionActions.DefaultActionDisplay.IconName, FallbackValue={x:Null}, Converter={x:Static converters:MaterialIconKindConverter.Instance}}"
-                                                        IsVisible="{Binding SelectionActions.HasDefaultAction}" />
+                            <!-- Through the content, as there is no default action while resolving -->
+                            <ContentControl Content="{Binding SelectionActions.DefaultActionDisplay}" ContentTemplate="{StaticResource NodeActionIconTemplate}"
+                                            IsVisible="{Binding SelectionActions.HasDefaultAction}" VerticalAlignment="Center" />
                             <ContentControl Content="{Binding SelectionActions.DefaultActionDisplay}" ContentTemplate="{StaticResource NodeActionLabelTemplate}" MaxWidth="280" />
                         </StackPanel>
                     </Button>

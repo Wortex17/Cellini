@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.IO.Abstractions.TestingHelpers;
+using Cellini.Core.Assets;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Hosting;
+using Cellini.Core.Imaging;
 using Cellini.Core.VFS;
 using Cellini.Lapidary.Archive;
 using Cellini.Testkit.Hosting;
@@ -22,6 +24,24 @@ public sealed class CelliniRTTests
         Assert.IsType<ArchiveLapidary>(Assert.Single(host.Services.GetRequiredService<IRuntimeModules>().Modules));
         Assert.Equal([ArchiveEntryData.Facet], host.Services.GetRequiredService<INodeGraph>().PrivateTreeFacets);
         await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task FacetIcons_AreDefinedWhileTheRuntimeRuns()
+    {
+        using var host = TestHosts.CreateBuilder(new MockFileSystem()).Build();
+        var graph = host.Services.GetRequiredService<INodeGraph>();
+        var assets = host.Services.GetRequiredService<IAssetProvider>();
+        await host.StartAsync();
+
+        var archiveIcon = await assets.FetchAsync(graph.GetFacetIcon(ArchiveEntryData.Facet)!);
+        var fsIcon = await assets.FetchAsync(graph.GetFacetIcon(FsFacetData.Facet)!);
+        Assert.Equal(ArchiveLapidary.Icon, archiveIcon.Data);
+        Assert.IsType<SymbolicIcon>(fsIcon.Data);
+
+        await host.StopAsync();
+        Assert.False(assets.Contains(graph.GetFacetIcon(ArchiveEntryData.Facet)!));
+        Assert.False(assets.Contains(graph.GetFacetIcon(FsFacetData.Facet)!));
     }
 
     [Fact]

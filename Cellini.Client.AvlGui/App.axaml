@@ -3,6 +3,7 @@
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:nodeActions="using:Cellini.UI.Widgets.NodeActions"
              xmlns:assets="using:Cellini.UI.Assets"
+             xmlns:imaging="using:Cellini.Core.Imaging"
              xmlns:converters="using:Cellini.Client.AvlGui.Converters"
              x:Class="Cellini.Client.AvlGui.App"
              RequestedThemeVariant="Default">
@@ -22,22 +23,25 @@
             <SolidColorBrush x:Key="FolderIconBrush" Color="#E3B341" />
             <SolidColorBrush x:Key="FileIconBrush" Color="#8A8F98" />
 
+            <!-- The icon of a node action: its icon asset, eg. of a Facet, else its Material icon; see Application.DataTemplates -->
+            <DataTemplate x:Key="NodeActionIconTemplate" x:DataType="nodeActions:NodeActionMenuItemViewModel">
+                <Panel>
+                    <materialIcons:MaterialIcon IsVisible="{Binding HasIcon}"
+                                                Kind="{Binding IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+                    <Viewbox Width="16" Height="16" IsVisible="{Binding HasIconAsset}">
+                        <ContentControl Content="{Binding IconAsset}" />
+                    </Viewbox>
+                </Panel>
+            </DataTemplate>
+
             <!-- The label of a node action, with the target's icon in front of the target's name, eg. "Open with [icon] VLC media player" -->
             <DataTemplate x:Key="NodeActionLabelTemplate" x:DataType="nodeActions:NodeActionMenuItemViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Text="{Binding LabelBeforeTarget}" Classes.default-action="{Binding IsDefault}" VerticalAlignment="Center" />
-                    <!-- Through the content, as the icon is an asset that may be missing, or still loading -->
-                    <ContentControl Content="{Binding TargetIcon}" IsVisible="{Binding HasTargetIcon}" VerticalAlignment="Center">
-                        <ContentControl.ContentTemplate>
-                            <DataTemplate x:DataType="assets:AssetViewModel">
-                                <Image Width="16"
-                                       Height="16"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality"
-                                       IsVisible="{Binding HasData}"
-                                       Source="{Binding Data, Converter={x:Static converters:EncodedImageBitmapConverter.Instance}}" />
-                            </DataTemplate>
-                        </ContentControl.ContentTemplate>
-                    </ContentControl>
+                    <!-- Through the content, as the icon is an asset that may be missing, or still loading; see Application.DataTemplates -->
+                    <Viewbox Width="16" Height="16" IsVisible="{Binding HasTargetIcon}" VerticalAlignment="Center">
+                        <ContentControl Content="{Binding TargetIcon}" />
+                    </Viewbox>
                     <TextBlock Text="{Binding TargetName}"
                                IsVisible="{Binding HasTarget}"
                                Classes.default-action="{Binding IsDefault}"
@@ -58,14 +62,27 @@
                 <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
                 <Setter Property="Icon">
                     <Template>
-                        <materialIcons:MaterialIcon x:DataType="nodeActions:NodeActionMenuItemViewModel"
-                                                    IsVisible="{Binding HasIcon}"
-                                                    Kind="{Binding IconName, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+                        <ContentControl x:DataType="nodeActions:NodeActionMenuItemViewModel" Content="{Binding}" ContentTemplate="{StaticResource NodeActionIconTemplate}" />
                     </Template>
                 </Setter>
             </ControlTheme>
         </ResourceDictionary>
     </Application.Resources>
+    <!--
+    Assets for views, by the type of their data: an EncodedImage as bitmap, a SymbolicIcon as Material icon.
+    Wrap them in a Viewbox to size them, eg. <Viewbox Width="16" Height="16"><ContentControl Content="{Binding Icon}" /></Viewbox>.
+    -->
+    <Application.DataTemplates>
+        <DataTemplate DataType="assets:AssetViewModel">
+            <ContentControl Content="{Binding Data}" />
+        </DataTemplate>
+        <DataTemplate DataType="imaging:EncodedImage">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Converter={x:Static converters:EncodedImageBitmapConverter.Instance}}" />
+        </DataTemplate>
+        <DataTemplate DataType="imaging:SymbolicIcon">
+            <materialIcons:MaterialIcon Kind="{Binding Name, Converter={x:Static converters:MaterialIconKindConverter.Instance}}" />
+        </DataTemplate>
+    </Application.DataTemplates>
     <Application.Styles>
         <FluentTheme>
             <FluentTheme.Palettes>
