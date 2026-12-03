@@ -40,15 +40,15 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
 
     /// <param name="graph">The graph to browse, owned by the caller</param>
     /// <param name="casingResolver">Looks up the actual casing of addresses the user types</param>
-    /// <param name="preferences">The GUI settings of the widgets, eg. column layouts; usually the session preferences, shared with other windows of the session</param>
+    /// <param name="preferences">The GUI settings of the widgets, eg. column layouts; usually the ClientPreferences of the session, shared with its other windows</param>
     /// <param name="appearance">The app-wide appearance, applied by the client; switched from the status bar</param>
     /// <param name="actionResolver">Finds the actions of the selection and the location, eg. opening files</param>
     /// <param name="loggerFactory">Creates the loggers of the browser and the widgets</param>
-    /// <param name="appPreferences">The app preferences, cleared together with <paramref name="preferences"/> from the status bar; <c>null</c> if they are the same</param>
+    /// <param name="clearablePreferences">What the status bar clears, eg. scopes of the app and client preferences that hold GUI settings; <c>null</c> for <paramref name="preferences"/></param>
     /// <param name="sessionCommands">Window and session commands of the window showing the widget; <c>null</c> to offer none, which also leaves out opening folders in new windows</param>
     /// <param name="confirmationPresenter">Asks before actions that want that, eg. opening several windows; <c>null</c> to skip those actions</param>
     public FacetBrowserWidgetViewModel(INodeGraph graph, INodePathCasingResolver casingResolver, IUIDispatcher dispatcher, IUserPreferences preferences, AppearanceSettings appearance, INodeActionResolver actionResolver,
-        ILoggerFactory loggerFactory, IUserPreferences? appPreferences = null, IWindowSessionCommands? sessionCommands = null, INodeActionConfirmationPresenter? confirmationPresenter = null)
+        ILoggerFactory loggerFactory, IReadOnlyList<IUserPreferences>? clearablePreferences = null, IWindowSessionCommands? sessionCommands = null, INodeActionConfirmationPresenter? confirmationPresenter = null)
     {
         Browser = new FacetBrowser(graph, loggerFactory.CreateLogger<FacetBrowser>(), FacetFilter.Of(FsFacetData.Facet));
 
@@ -60,8 +60,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
         AddressBar = new AddressBarViewModel(Browser, casingResolver, dispatcher, loggerFactory.CreateLogger<AddressBarViewModel>(), sessionCommands, LocationActions);
         FolderTree = new FolderTreeViewModel(Browser, dispatcher);
         FolderContent = new FolderContentViewModel(Browser, dispatcher, preferences, _selectionActions, LocationActions);
-        IReadOnlyList<IUserPreferences> clearablePreferences = appPreferences is null ? [preferences] : [appPreferences, preferences];
-        StatusBar = new StatusBarViewModel(FolderContent, appearance, clearablePreferences, sessionCommands is null ? null : new SessionMenuViewModel(sessionCommands));
+        StatusBar = new StatusBarViewModel(FolderContent, appearance, clearablePreferences ?? [preferences], sessionCommands is null ? null : new SessionMenuViewModel(sessionCommands));
         Browser.LocationChanged += HandleLocationChanged;
     }
 

@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using Cellini.Core.Sessions;
 using Cellini.UI.Preferences;
+using Cellini.UI.Threading;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.UI.Sessions;
@@ -7,48 +9,54 @@ namespace Cellini.UI.Sessions;
 /// <summary>
 /// One window of a <see cref="SessionWindows"/>
 /// </summary>
-/// <param name="Preferences">The window's own preferences, eg. its placement</param>
-public sealed record SessionWindow(string Id, UserPreferences Preferences);
+/// <param name="Preferences">The window's own preferences, eg. its placement, under <c>window.{Id}.</c> in the ClientPreferences</param>
+public sealed record SessionWindow(string Id, UserPreferencesScope Preferences);
 
 /// <summary>
-/// The open windows of a session in a GUI process. Decides which windows the session keeps when windows close, like browsers do.
+/// The open windows of a <see cref="UserSession"/> in a GUI client. Decides which windows the session keeps when windows close, like browsers do.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>Holds the session's windows lock while open, so no other GUI process hosts the same session.</item>
+/// <item>Owns the session and its client while open. The client's lock keeps other runtimes from hosting the same session with the same client kind.</item>
+/// <item>Each window keeps its preferences in the ClientPreferences under <c>window.{id}.</c>, so the stored windows are found by that prefix.</item>
 /// <item>A window closed while the session has other open windows is forgotten, see <see cref="RemoveClosedWindow"/>.</item>
 /// <item>The last window closed keeps its preferences and closes the session, so the next start restores it.</item>
 /// <item>Closing the session at once keeps all open windows, see <see cref="Close"/>.</item>
-/// <item>A temporary session is deleted once it closes.</item>
+/// <item>A temporary session is deleted by the cleanup of a later launch, once no runtime holds it.</item>
 /// </list>
 /// Not thread-safe; use from the UI thread.
 /// </remarks>
 public sealed class SessionWindows
 {
-    public Session Session { get; }
+    public UserSession Session { get; }
+
+    /// <returns>The ClientPreferences of the session's client, shared by its windows, eg. for column layouts and the last placement</returns>
+    public UserPreferences ClientPreferences { get; }
 
     public IReadOnlyList<SessionWindow> OpenWindows => _openWindows;
 
     /// <summary>
     /// <c>false</c> once the session closed. Closed sessions hand out no windows.
     /// </summary>
-    public bool IsOpen => _windowsLock is not null;
+    public bool IsOpen { get; private set; } = true;
 
     /// <summary>
-    /// Opens the windows of <paramref name="session"/> for this process
+    /// Opens <paramref name="clientKind"/> on <paramref name="session"/> to host its windows. Takes over <paramref name="session"/>, and disposes it if that fails.
     /// </summary>
-    /// <returns><c>false</c> with a message if another process hosts the session's windows</returns>
-    public static bool TryOpen(Session session, ILogger<SessionWindows> logger, [NotNullWhen(true)] out SessionWindows? windows, [NotNullWhen(false)] out string? error)
+    /// <param name="clientKind">The client kind of the GUI, eg. <c>avlgui</c></param>
+    /// <param name="dispatcher">Raises preference changes on the UI thread; <c>null</c> to raise them on any thread</param>
+    /// <param name="error">Why the windows cannot be opened, eg. another runtime hosts them, for users</param>
+    public static bool TryOpen(UserSession session, string clientKind, IUIDispatcher? dispatcher, ILogger<SessionWindows> logger,
+        [NotNullWhen(true)] out SessionWindows? windows, [NotNullWhen(false)] out string? error)
     {
         windows = null;
-        if (!session.TryLockWindows(out var windowsLock))
+        if (!session.TryOpenClient(clientKind, out var client, out error))
         {
-            error = $"The session '{session.DisplayName}' is already open in another Cellini process.";
+            session.Dispose();
             return false;
         }
-        error = null;
-        windows = new SessionWindows(session, windowsLock, logger);
-        logger.LogInformation("Opened the windows of session {SessionName}", session.Name);
+        windows = new SessionWindows(session, client, new UserPreferences(client.Preferences, dispatcher), logger);
+        logger.LogInformation("Opened the windows of session {SessionName} with the client {ClientKind}", session.Name, clientKind);
         return true;
     }
 
@@ -56,9 +64,9 @@ public sealed class SessionWindows
     public IReadOnlyList<SessionWindow> RestoreStoredWindows()
     {
         ThrowIfClosed();
-        var restored = Session.GetStoredClientIds(SessionClientKind.Window)
+        var restored = GetStoredWindowIds()
             .Where(id => _openWindows.All(window => window.Id != id))
-            .Select(id => new SessionWindow(id, Session.OpenClientPreferences(SessionClientKind.Window, id)))
+            .Select(CreateWindow)
             .ToList();
         _openWindows.AddRange(restored);
         if (restored.Count > 0)
@@ -72,10 +80,11 @@ public sealed class SessionWindows
     public void ForgetStoredWindows()
     {
         ThrowIfClosed();
-        foreach (var id in Session.GetStoredClientIds(SessionClientKind.Window).Where(id => _openWindows.All(window => window.Id != id)))
+        foreach (var id in GetStoredWindowIds().Where(id => _openWindows.All(window => window.Id != id)))
         {
             _logger.LogInformation("Forgetting the stored window {WindowId} of session {SessionName}", id, Session.Name);
-            Session.OpenClientPreferences(SessionClientKind.Window, id).DeleteFile();
+            using var scope = new UserPreferencesScope(ClientPreferences, GetWindowKeyPrefix(id));
+            scope.Clear();
         }
     }
 
@@ -83,10 +92,9 @@ public sealed class SessionWindows
     public SessionWindow AddNewWindow()
     {
         ThrowIfClosed();
-        var id = Session.CreateClientId();
-        var window = new SessionWindow(id, Session.OpenClientPreferences(SessionClientKind.Window, id));
+        var window = CreateWindow(Guid.NewGuid().ToString("N")[..WindowIdLength]);
         _openWindows.Add(window);
-        _logger.LogDebug("Added the new window {WindowId} to session {SessionName}", id, Session.Name);
+        _logger.LogDebug("Added the new window {WindowId} to session {SessionName}", window.Id, Session.Name);
         return window;
     }
 
@@ -101,7 +109,8 @@ public sealed class SessionWindows
         if (_openWindows.Count > 0)
         {
             _logger.LogInformation("Forgetting the closed window {WindowId} of session {SessionName}, {WindowCount} windows stay open", window.Id, Session.Name, _openWindows.Count);
-            window.Preferences.DeleteFile();
+            window.Preferences.Clear();
+            window.Preferences.Dispose();
             return false;
         }
         _logger.LogInformation("The last window {WindowId} of session {SessionName} closed, keeping it", window.Id, Session.Name);
@@ -111,33 +120,53 @@ public sealed class SessionWindows
     }
 
     /// <summary>
-    /// Closes the session, keeping all open windows stored. Releases the windows lock; a temporary session is deleted.
+    /// Closes the session, keeping all open windows stored. Closes the client and the session, which releases their locks.
     /// </summary>
     /// <remarks>Close the client windows before, so they can store their last changes.</remarks>
     public void Close()
     {
-        if (_windowsLock is null)
+        if (!IsOpen)
             return;
-        _windowsLock.Dispose();
-        _windowsLock = null;
-        if (Session.IsTemporary)
-        {
-            _logger.LogInformation("Closed the temporary session {SessionName}, deleting it", Session.Name);
-            foreach (var window in _openWindows)
-                window.Preferences.DeleteFile();
-            Session.DeleteFolder();
-        }
-        else
-            _logger.LogInformation("Closed the windows of session {SessionName}, keeping {WindowCount} windows: {WindowIds}", Session.Name, _openWindows.Count, _openWindows.Select(window => window.Id));
+        IsOpen = false;
+        _logger.LogInformation("Closing the windows of session {SessionName}, keeping {WindowCount} windows: {WindowIds}", Session.Name, _openWindows.Count,
+            _openWindows.Select(window => window.Id));
+        foreach (var window in _openWindows)
+            window.Preferences.Dispose();
         _openWindows.Clear();
+        ClientPreferences.Dispose();
+        _client.Dispose();
+        Session.Dispose();
     }
 
-    private SessionWindows(Session session, IDisposable windowsLock, ILogger<SessionWindows> logger)
+    /// <summary>
+    /// Prefix of the keys of every window in the ClientPreferences, followed by the window's id and a dot
+    /// </summary>
+    public const string WindowKeyPrefix = "window.";
+
+    private const int WindowIdLength = 8;
+
+    private static string GetWindowKeyPrefix(string id) => WindowKeyPrefix + id + ".";
+
+    private SessionWindows(UserSession session, UserSessionClient client, UserPreferences clientPreferences, ILogger<SessionWindows> logger)
     {
         Session = session;
-        _windowsLock = windowsLock;
+        ClientPreferences = clientPreferences;
+        _client = client;
         _logger = logger;
     }
+
+    /// <returns>The ids of the windows with stored preferences, in the order of the store</returns>
+    private IEnumerable<string> GetStoredWindowIds()
+    {
+        return ClientPreferences.GetKeys()
+            .Where(key => key.StartsWith(WindowKeyPrefix, StringComparison.Ordinal))
+            .Select(key => key[WindowKeyPrefix.Length..])
+            .Where(rest => rest.IndexOf('.') > 0)
+            .Select(rest => rest[..rest.IndexOf('.')])
+            .Distinct();
+    }
+
+    private SessionWindow CreateWindow(string id) => new(id, new UserPreferencesScope(ClientPreferences, GetWindowKeyPrefix(id)));
 
     private void ThrowIfClosed()
     {
@@ -145,7 +174,7 @@ public sealed class SessionWindows
             throw new InvalidOperationException($"The windows of the session '{Session.DisplayName}' are closed. Open them again with {nameof(TryOpen)}.");
     }
 
+    private readonly UserSessionClient _client;
     private readonly ILogger<SessionWindows> _logger;
     private readonly List<SessionWindow> _openWindows = [];
-    private IDisposable? _windowsLock;
 }

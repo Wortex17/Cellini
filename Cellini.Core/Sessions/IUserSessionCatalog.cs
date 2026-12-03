@@ -27,6 +27,12 @@ public interface IUserSessionCatalog
     bool TryOpen(UserSessionSelector selector, [NotNullWhen(true)] out UserSession? session, [NotNullWhen(false)] out string? error);
 
     /// <summary>
+    /// Finds the session <paramref name="selector"/> picks among the sessions this runtime has open, eg. to bring it to the front instead of opening it.
+    /// </summary>
+    /// <returns><c>false</c> if it is not open; always for selectors of new temporary sessions</returns>
+    bool TryGetOpen(UserSessionSelector selector, [NotNullWhen(true)] out UserSession? session);
+
+    /// <summary>
     /// Deletes the temporary sessions no runtime holds any more, and leftovers of crashed ones. Never touches a session a runtime holds.
     /// </summary>
     /// <returns>The number of deleted temporary sessions</returns>

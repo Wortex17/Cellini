@@ -1,4 +1,5 @@
 using Cellini.Core.Graph;
+using Cellini.Core.Sessions;
 
 namespace Cellini.UI.Sessions;
 
@@ -8,9 +9,9 @@ namespace Cellini.UI.Sessions;
 public interface IWindowSessionCommands
 {
     /// <returns>The session of the window</returns>
-    Session Session { get; }
+    UserSession Session { get; }
 
-    /// <returns>The names of the sessions to offer, see <see cref="ISessionCatalog.GetSessionNames"/></returns>
+    /// <returns>The names of the sessions to offer, see <see cref="IUserSessionCatalog.GetSessionNames"/></returns>
     IReadOnlyList<string> GetSessionNames();
 
     /// <summary>
@@ -24,10 +25,10 @@ public interface IWindowSessionCommands
     /// Closes the window's session, keeping its windows, and opens the session <paramref name="selector"/> picks instead.
     /// If that session is open already, its windows come to the front.
     /// </summary>
-    void SwitchSession(SessionSelector selector);
+    void SwitchSession(UserSessionSelector selector);
 
     /// <summary>
     /// Opens the session <paramref name="selector"/> picks next to the open ones. If it is open already, its windows come to the front.
     /// </summary>
-    void OpenSession(SessionSelector selector);
+    void OpenSession(UserSessionSelector selector);
 }

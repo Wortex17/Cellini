@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Cellini.Core.Sessions;
 using Cellini.UI.Sessions;
 using CommunityToolkit.Mvvm.Input;
 
@@ -44,14 +45,14 @@ public sealed class SessionMenuViewModel
         Fill(OpenItems, names, current, _commands.OpenSession);
     }
 
-    private static void Fill(ObservableCollection<SessionMenuItemViewModel> items, IReadOnlyList<string> names, Session current, Action<SessionSelector> execute)
+    private static void Fill(ObservableCollection<SessionMenuItemViewModel> items, IReadOnlyList<string> names, UserSession current, Action<UserSessionSelector> execute)
     {
         items.Clear();
         foreach (var name in names)
-            items.Add(new SessionMenuItemViewModel(name, !current.IsTemporary && name == current.Name, () => execute(SessionSelector.Named(name))));
+            items.Add(new SessionMenuItemViewModel(name, !current.IsTemporary && name == current.Name, () => execute(UserSessionSelector.Named(name))));
         if (items.Count > 0)
             items.Add(SessionMenuItemViewModel.CreateSeparator());
-        items.Add(new SessionMenuItemViewModel(TemporarySessionLabel, false, () => execute(SessionSelector.Temporary)));
+        items.Add(new SessionMenuItemViewModel(TemporarySessionLabel, false, () => execute(UserSessionSelector.Temporary)));
     }
 
     private readonly IWindowSessionCommands _commands;

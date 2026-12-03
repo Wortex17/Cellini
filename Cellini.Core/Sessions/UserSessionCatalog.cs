@@ -92,6 +92,21 @@ public sealed class UserSessionCatalog : IUserSessionCatalog, IDisposable
         return true;
     }
 
+    public bool TryGetOpen(UserSessionSelector selector, [NotNullWhen(true)] out UserSession? session)
+    {
+        lock (_lock)
+        {
+            var name = selector.Kind switch
+            {
+                UserSessionSelectorKind.Named => selector.Name,
+                UserSessionSelectorKind.Last => GetLastSessionName(),
+                _ => null,
+            };
+            session = name is null ? null : _openSessions.FirstOrDefault(open => open.Name == name);
+            return session is not null;
+        }
+    }
+
     public int CleanUpTemporarySessions() => CleanUpTemporarySessions(_environment.FileSystem, _sessionsFolderPath, _logger);
 
     /// <summary>
@@ -176,6 +191,11 @@ public sealed class UserSessionCatalog : IUserSessionCatalog, IDisposable
         foreach (var session in OpenSessions)
             session.Dispose();
     }
+
+    /// <summary>
+    /// The session opened by <c>:last</c> when no session was used yet
+    /// </summary>
+    public const string DefaultSessionName = "default";
 
     internal const string TemporaryPrefix = ".temp.";
 
@@ -286,7 +306,6 @@ public sealed class UserSessionCatalog : IUserSessionCatalog, IDisposable
             _openSessions.Remove(session);
     }
 
-    private const string DefaultSessionName = "default";
     private const string SessionFileName = "session.json";
     private const string LockExtension = ".lock";
     private const string LegacyTemporaryPrefix = "~temp-";

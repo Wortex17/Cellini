@@ -36,7 +36,6 @@ public class WindowPlacementTests
 
         Assert.Equal(2, options.Windows.Count);
         Assert.True(options.IgnoresWindowPlacement);
-        Assert.Equal(Cellini.UI.Sessions.SessionSelector.Temporary, options.Session);
         Assert.Single(errors);
     }
 

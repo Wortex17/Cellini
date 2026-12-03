@@ -4,6 +4,7 @@ using Cellini.Client.AvlGui.Threading;
 using Cellini.Client.AvlGui.Widgets;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
+using Cellini.Core.Sessions;
 using Cellini.Core.VFS;
 using Cellini.UI.Sessions;
 using Cellini.UI.Widgets.AddressBar;
@@ -79,7 +80,7 @@ public sealed class AddressBarWidgetTests : IDisposable
 
     private sealed class RecordingCommands : IWindowSessionCommands
     {
-        public Session Session => throw new NotSupportedException();
+        public UserSession Session => throw new NotSupportedException();
 
         public List<NavigationHistory> OpenedHistories { get; } = [];
 
@@ -87,9 +88,9 @@ public sealed class AddressBarWidgetTests : IDisposable
 
         public void OpenNewWindow(NavigationHistory? history = null) => OpenedHistories.Add(history ?? throw new ArgumentNullException(nameof(history)));
 
-        public void SwitchSession(SessionSelector selector) { }
+        public void SwitchSession(UserSessionSelector selector) { }
 
-        public void OpenSession(SessionSelector selector) { }
+        public void OpenSession(UserSessionSelector selector) { }
     }
 
     private readonly DirectoryInfo _folder;

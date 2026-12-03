@@ -11,7 +11,12 @@ namespace Cellini.UI.Appearance;
 /// </remarks>
 public sealed class AppearanceSettings : ObservableObject, IDisposable
 {
-    public const string ThemeModeKey = "appearance.themeMode";
+    /// <summary>
+    /// Prefix of every appearance key, eg. to clear them all
+    /// </summary>
+    public const string KeyPrefix = "appearance.";
+
+    public const string ThemeModeKey = KeyPrefix + "themeMode";
 
     public ThemeMode ThemeMode
     {

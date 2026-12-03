@@ -4,6 +4,7 @@ using Cellini.Client.AvlGui.Threading;
 using Cellini.Core.Actions;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
+using Cellini.Core.Sessions;
 using Cellini.Core.VFS;
 using Cellini.UI.Appearance;
 using Cellini.UI.Preferences;
@@ -18,13 +19,19 @@ namespace Cellini.Client.AvlGui.Windowing;
 /// Shows the windows of the open sessions of the desktop app: restores them, opens new ones, switches sessions and keeps the sessions' windows when they close.
 /// </summary>
 /// <remarks>
-/// Several sessions may be open at once. Which windows a session keeps is decided by its <see cref="SessionWindows"/>.
+/// Several sessions may be open at once, each opened with the client kind <see cref="ClientKind"/>. Which windows a session keeps is decided by its <see cref="SessionWindows"/>.
 /// When the app shuts down, eg. on log off, all open windows are kept. The app quits once no window is open anymore.
 /// Use from the UI thread. See docs/SessionsDesign.md.
 /// </remarks>
 public sealed class SessionWindowHost
 {
-    public SessionWindowHost(IClassicDesktopStyleApplicationLifetime desktop, ISessionCatalog catalog, SessionSettings sessionSettings,
+    /// <summary>
+    /// The client kind of the desktop GUI, which names its ClientPreferences in each session
+    /// </summary>
+    public const string ClientKind = "avlgui";
+
+    /// <param name="appPreferences">The AppPreferences, of which the status bar clears the appearance</param>
+    public SessionWindowHost(IClassicDesktopStyleApplicationLifetime desktop, IUserSessionCatalog catalog, RuntimePreferences runtimePreferences,
         IUserPreferences appPreferences, AppearanceSettings appearance, INodeGraph graph, INodePathCasingResolver casingResolver, INodeActionResolver actionResolver,
         ILoggerFactory loggerFactory)
     {
@@ -33,8 +40,8 @@ public sealed class SessionWindowHost
         _logger = loggerFactory.CreateLogger<SessionWindowHost>();
         _sessionWindowsLogger = loggerFactory.CreateLogger<SessionWindows>();
         _catalog = catalog;
-        _sessionSettings = sessionSettings;
-        _appPreferences = appPreferences;
+        _runtimePreferences = runtimePreferences;
+        _appearancePreferences = new UserPreferencesScope(appPreferences, AppearanceSettings.KeyPrefix);
         _appearance = appearance;
         _graph = graph;
         _casingResolver = casingResolver;
@@ -46,10 +53,11 @@ public sealed class SessionWindowHost
     /// <summary>
     /// Opens the first session as <paramref name="options"/> say: the windows given by <c>--window</c>, or the session's stored windows.
     /// </summary>
-    /// <returns><c>false</c> with a message if the session is open in another process</returns>
-    public bool TryOpenStartSession(Session session, LaunchOptions options, out string? error)
+    /// <remarks>Takes over <paramref name="session"/>, and closes it if it cannot be opened.</remarks>
+    /// <returns><c>false</c> with a message if another process runs the session with this client</returns>
+    public bool TryOpenStartSession(UserSession session, LaunchOptions options, out string? error)
     {
-        if (!SessionWindows.TryOpen(session, _sessionWindowsLogger, out var sessionWindows, out error))
+        if (!SessionWindows.TryOpen(session, ClientKind, _dispatcher, _sessionWindowsLogger, out var sessionWindows, out error))
             return false;
         _openSessions.Add(sessionWindows);
 
@@ -90,17 +98,16 @@ public sealed class SessionWindowHost
     /// <summary>
     /// Opens the session <paramref name="selector"/> picks in place of <paramref name="source"/>'s session, which closes and keeps its windows
     /// </summary>
-    internal void SwitchSession(HostedWindow source, SessionSelector selector)
+    internal void SwitchSession(HostedWindow source, UserSessionSelector selector)
     {
-        var target = _catalog.Open(selector, _sessionSettings.LastSessionName);
-        if (target == source.Session)
+        if (_catalog.TryGetOpen(selector, out var open) && open == source.Session)
         {
-            _logger.LogDebug("Window {WindowId} shows session {SessionName} already", source.Client.Id, target.Name);
+            _logger.LogDebug("Window {WindowId} shows session {SessionName} already", source.Client.Id, open.Name);
             return;
         }
-        _logger.LogInformation("Switching window {WindowId} from session {SourceSessionName} to {TargetSessionName}", source.Client.Id, source.Session.Name, target.Name);
+        _logger.LogInformation("Switching window {WindowId} from session {SourceSessionName} to {Selector}", source.Client.Id, source.Session.Name, selector);
         // A session without stored windows opens where the window was, as it replaces it
-        if (!TryActivateOrOpen(target, source.PlacementTracker.CapturePlacement(), cascadeSteps: 0))
+        if (!TryActivateOrOpen(selector, source.PlacementTracker.CapturePlacement(), cascadeSteps: 0))
             return;
         CloseSession(source.SessionWindows);
     }
@@ -108,29 +115,29 @@ public sealed class SessionWindowHost
     /// <summary>
     /// Opens the session <paramref name="selector"/> picks next to the open ones
     /// </summary>
-    internal void OpenSession(HostedWindow source, SessionSelector selector)
+    internal void OpenSession(HostedWindow source, UserSessionSelector selector)
     {
-        var target = _catalog.Open(selector, _sessionSettings.LastSessionName);
-        _logger.LogInformation("Opening session {SessionName} next to {SourceSessionName}", target.Name, source.Session.Name);
-        TryActivateOrOpen(target, source.PlacementTracker.CapturePlacement(), cascadeSteps: 1);
+        _logger.LogInformation("Opening session {Selector} next to {SourceSessionName}", selector, source.Session.Name);
+        TryActivateOrOpen(selector, source.PlacementTracker.CapturePlacement(), cascadeSteps: 1);
     }
 
     /// <summary>
-    /// Brings the windows of <paramref name="session"/> to the front if it is open, otherwise opens it
+    /// Brings the windows of the session <paramref name="selector"/> picks to the front if it is open, otherwise opens it
     /// </summary>
     /// <param name="fallbackPlacement">Where a session without stored windows opens its window, cascaded by <paramref name="cascadeSteps"/></param>
-    private bool TryActivateOrOpen(Session session, WindowPlacement? fallbackPlacement, int cascadeSteps)
+    private bool TryActivateOrOpen(UserSessionSelector selector, WindowPlacement? fallbackPlacement, int cascadeSteps)
     {
-        if (_openSessions.FirstOrDefault(open => open.Session == session) is { } openSession)
+        if (_catalog.TryGetOpen(selector, out var open) && _openSessions.FirstOrDefault(sessionWindows => sessionWindows.Session == open) is { } openSession)
         {
-            _logger.LogInformation("Session {SessionName} is open already, bringing its windows to the front", session.Name);
+            _logger.LogInformation("Session {SessionName} is open already, bringing its windows to the front", open.Name);
             foreach (var hosted in _windows.Where(hosted => hosted.SessionWindows == openSession))
                 hosted.Window.Activate();
             return true;
         }
-        if (!SessionWindows.TryOpen(session, _sessionWindowsLogger, out var sessionWindows, out var error))
+        if (!_catalog.TryOpen(selector, out var session, out var error)
+            || !SessionWindows.TryOpen(session, ClientKind, _dispatcher, _sessionWindowsLogger, out var sessionWindows, out error))
         {
-            _logger.LogWarning("Could not open session {SessionName}: {OpenError}", session.Name, error);
+            _logger.LogWarning("Could not open session {Selector}: {OpenError}", selector, error);
             return false;
         }
         _openSessions.Add(sessionWindows);
@@ -154,7 +161,7 @@ public sealed class SessionWindowHost
             {
                 if (ignoresPlacement)
                     return WindowPlacementResolver.Cascade(WindowPlacementResolver.Default(screens, (window.Width, window.Height)), cascadeSteps, screens);
-                var store = new WindowPlacementStore(client.Preferences, sessionWindows.Session.Preferences);
+                var store = new WindowPlacementStore(client.Preferences, sessionWindows.ClientPreferences);
                 return store.TryGetWindowPlacement(out var placement) || store.TryGetLastPlacement(out placement)
                     ? WindowPlacementResolver.FitToScreens(placement, screens)
                     : null;
@@ -171,7 +178,7 @@ public sealed class SessionWindowHost
                 return WindowPlacementResolver.Default(screens, (window.Width, window.Height));
             if (placeNewWindow?.Invoke(screens) is { } placement)
                 return placement;
-            return new WindowPlacementStore(newClient.Preferences, sessionWindows.Session.Preferences).TryGetLastPlacement(out var lastPlacement)
+            return new WindowPlacementStore(newClient.Preferences, sessionWindows.ClientPreferences).TryGetLastPlacement(out var lastPlacement)
                 ? WindowPlacementResolver.FitToScreens(lastPlacement, screens)
                 : null;
         }, null);
@@ -187,11 +194,11 @@ public sealed class SessionWindowHost
         var session = sessionWindows.Session;
         // Created on the UI thread, so the browser raises its events there
         var hosted = new HostedWindow(this, sessionWindows, client,
-            hostedWindow => new FacetBrowserWidgetViewModel(_graph, _casingResolver, new AvaloniaUIDispatcher(), session.Preferences, _appearance, _actionResolver, _loggerFactory, _appPreferences,
-                hostedWindow, hostedWindow),
+            hostedWindow => new FacetBrowserWidgetViewModel(_graph, _casingResolver, _dispatcher, sessionWindows.ClientPreferences, _appearance, _actionResolver, _loggerFactory,
+                [_appearancePreferences, hostedWindow.LayoutPreferences], hostedWindow, hostedWindow),
             _loggerFactory);
         var window = hosted.Window;
-        window.Title = session.Name == SessionNames.Default ? "Cellini" : $"Cellini - {session.DisplayName}";
+        window.Title = session.Name == UserSessionCatalog.DefaultSessionName ? "Cellini" : $"Cellini - {session.DisplayName}";
 
         var screens = WindowPlacementTracker.DescribeScreens(window);
         _logger.LogDebug("Screens: {Screens}", screens);
@@ -204,7 +211,9 @@ public sealed class SessionWindowHost
         window.Activated += (_, _) =>
         {
             _logger.LogTrace("Window {WindowId} of session {SessionName} was activated", client.Id, session.Name);
-            _sessionSettings.MarkAsLast(session);
+            // Temporary sessions never become the last session
+            if (!session.IsTemporary && !session.IsReadOnly)
+                _runtimePreferences.App.Set(RuntimePreferences.LastSessionKey, session.Name);
         };
         window.Closed += (_, _) => HandleWindowClosed(hosted);
         _windows.Add(hosted);
@@ -277,15 +286,17 @@ public sealed class SessionWindowHost
             sessionWindows.Close();
         _openSessions.Clear();
         _closingSessions.Clear();
+        _appearancePreferences.Dispose();
     }
 
     private readonly INodeActionResolver _actionResolver;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<SessionWindowHost> _logger;
     private readonly ILogger<SessionWindows> _sessionWindowsLogger;
-    private readonly ISessionCatalog _catalog;
-    private readonly SessionSettings _sessionSettings;
-    private readonly IUserPreferences _appPreferences;
+    private readonly IUserSessionCatalog _catalog;
+    private readonly RuntimePreferences _runtimePreferences;
+    private readonly UserPreferencesScope _appearancePreferences;
+    private readonly AvaloniaUIDispatcher _dispatcher = new();
     private readonly AppearanceSettings _appearance;
     private readonly INodeGraph _graph;
     private readonly INodePathCasingResolver _casingResolver;

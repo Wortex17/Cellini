@@ -44,6 +44,7 @@ public class UserPreferencesScopeTests
         preferences.SetValue("grid.a", 1);
         preferences.Clear();
 
-        Assert.Equal(["a", null], changedKeys);
+        // The store reports clearing per removed key
+        Assert.Equal(["a", "a"], changedKeys);
     }
 }

@@ -1,22 +1,19 @@
 using Cellini.Core.Graph;
+using Cellini.Core.Sessions;
 using Cellini.UI.Sessions;
-using Cellini.UI.Users;
+using Cellini.UI.Tests.Sessions;
 using Cellini.UI.Widgets.SessionMenu;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.UI.Tests.Widgets;
 
 public sealed class SessionMenuViewModelTests : IDisposable
 {
-    public void Dispose()
-    {
-        _directory.Delete(recursive: true);
-    }
+    public void Dispose() => _profile.Dispose();
 
     [Fact]
     public void Refresh_ListsSessionsWithTheCurrentOneChecked()
     {
-        var commands = new RecordingCommands(_catalog.Open("work"), ["music", "work"]);
+        var commands = new RecordingCommands(OpenSession("work"), ["music", "work"]);
         var menu = new SessionMenuViewModel(commands);
 
         menu.Refresh();
@@ -31,7 +28,7 @@ public sealed class SessionMenuViewModelTests : IDisposable
     [Fact]
     public void Commands_PassTheChosenSession()
     {
-        var commands = new RecordingCommands(_catalog.Open("work"), ["music", "work"]);
+        var commands = new RecordingCommands(OpenSession("work"), ["music", "work"]);
         var menu = new SessionMenuViewModel(commands);
         menu.Refresh();
 
@@ -42,9 +39,12 @@ public sealed class SessionMenuViewModelTests : IDisposable
         Assert.Equal(["switch music", "open :temp", "new window"], commands.Calls);
     }
 
-    private sealed class RecordingCommands(Session session, IReadOnlyList<string> sessionNames) : IWindowSessionCommands
+    // Read-only, so the profile is never written
+    private UserSession OpenSession(string name) => _profile.CreateRuntime(isReadOnly: true).Open(name);
+
+    private sealed class RecordingCommands(UserSession session, IReadOnlyList<string> sessionNames) : IWindowSessionCommands
     {
-        public Session Session => session;
+        public UserSession Session => session;
 
         public List<string> Calls { get; } = [];
 
@@ -52,11 +52,10 @@ public sealed class SessionMenuViewModelTests : IDisposable
 
         public void OpenNewWindow(NavigationHistory? history = null) => Calls.Add(history is null ? "new window" : $"new window at {history.Current}");
 
-        public void SwitchSession(SessionSelector selector) => Calls.Add($"switch {selector}");
+        public void SwitchSession(UserSessionSelector selector) => Calls.Add($"switch {selector}");
 
-        public void OpenSession(SessionSelector selector) => Calls.Add($"open {selector}");
+        public void OpenSession(UserSessionSelector selector) => Calls.Add($"open {selector}");
     }
 
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("cellini-session-menu-");
-    private SessionCatalog _catalog => new(new CelliniUser(_directory.FullName), NullLoggerFactory.Instance);
+    private readonly TestProfile _profile = new();
 }

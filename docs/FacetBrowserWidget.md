@@ -161,11 +161,10 @@ A compact pick of one out of a few options, used for the theme. View model `Choi
 
 ## User preferences
 
-GUI settings are kept in `Preferences.IUserPreferences` (`Cellini.UI`), key-value stores at three levels: app, session and window. Every setting lives at exactly one level, see [SessionsDesign.md](SessionsDesign.md#preference-levels).
+GUI settings are read and written through `Preferences.IUserPreferences` (`Cellini.UI`), untyped key-value access over the preference stores of Core: the AppPreferences and the ClientPreferences of the GUI in each session. Every setting lives in exactly one layer, see [SessionsDesign.md](SessionsDesign.md#preference-levels) and `design/UserPreferences.md`.
 
-- `UserPreferences` keeps them in memory and saves them as JSON on every change, one file per level: the app preferences in `%APPDATA%\Cellini\preferences.json` on Windows and `~/.config/Cellini/preferences.json` on Linux, the others in the session's folder next to it.
-- A file may be shared by several processes. Every save locks it, reads it again and only applies the keys this instance changed; values other processes saved meanwhile are taken over and raise `Changed`.
-- The widgets of the browser get the session preferences, so column layouts are shared by all windows of a session. The theme is an app preference.
+- `UserPreferences` adapts a store of Core, which saves on every change, merges with other processes and follows its file. Changes from other processes raise `Changed`, on the UI thread.
+- The widgets of the browser get the ClientPreferences of the session, so column layouts are shared by all windows of a session. The theme is an app preference.
 - Keys are dotted and grouped by owner, eg. `appearance.themeMode`. Values are JSON; enums are stored by name. Defaults are not stored.
 - Layouts that may differ by where the user is, eg. column widths, live in a context: `UserPreferencesContext` creates a `UserPreferencesScope` under `context.{context}.{owner}.`, eg. `context.default.folderContent.details.columns.name.width`. Only the `default` context exists so far.
 - An unreadable file starts with defaults instead of failing.

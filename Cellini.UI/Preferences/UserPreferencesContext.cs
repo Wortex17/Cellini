@@ -11,6 +11,11 @@ public sealed record UserPreferencesContext(string Id)
 {
     public static UserPreferencesContext Default { get; } = new("default");
 
+    /// <summary>
+    /// Prefix of the keys of every context, eg. to clear all layouts
+    /// </summary>
+    public const string KeyPrefix = "context.";
+
     /// <returns>The preferences of <paramref name="ownerId"/> in this context, ie. keys under <c>context.{Id}.{ownerId}.</c></returns>
-    public UserPreferencesScope CreateScope(IUserPreferences preferences, string ownerId) => new(preferences, $"context.{Id}.{ownerId}.");
+    public UserPreferencesScope CreateScope(IUserPreferences preferences, string ownerId) => new(preferences, $"{KeyPrefix}{Id}.{ownerId}.");
 }

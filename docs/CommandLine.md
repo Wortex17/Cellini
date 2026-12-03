@@ -3,7 +3,8 @@
 Options of the Cellini desktop app (`Cellini.Client.AvlGui`). Unknown options are ignored.
 
 ```
-Cellini.Client.AvlGui [--session NAME|:last|:temp] [--window SPEC]... [--ignore-window-placement] [--log-level LEVEL] [--Logging:KEY=VALUE]... [--dev-min-discovery-time DURATION]
+Cellini.Client.AvlGui [--session SELECTOR] [--window SPEC]... [--ignore-window-placement] [--preferences readonly] [--cleanup-temp-sessions=0|1]
+    [--Preferences:LAYER:KEY=VALUE]... [--log-level LEVEL] [--Logging:KEY=VALUE]... [--dev-min-discovery-time DURATION]
 ```
 
 From the source folder, put the options after `--`:
@@ -17,7 +18,7 @@ dotnet run --project Cellini.Client.AvlGui -- --window 1200x800+100+50
 Every window belongs to a session. When Cellini closes, the session keeps its open windows, and the next start with that session opens them again, where they were and at the folder they showed.
 Closing windows one by one only keeps the last one, like in a web browser. Several sessions can be open at once; the settings menu (cog in the status bar) switches the window's session or opens another one.
 
-### `--session NAME|:last|:temp`
+### `--session NAME|:last|:temp|:temp:NAME|:temp:last`
 
 Opens the given session.
 
@@ -25,12 +26,14 @@ Opens the given session.
 |---|---|
 | `NAME` | The session of that name. It is created if it does not exist, and starts with one window. |
 | `:last` | The session used last, ie. of the window that had the focus last. `default` if there is none. |
-| `:temp` | A new temporary session. It is deleted once its windows closed, so nothing it changes is kept, except app settings like the theme. |
+| `:temp` | A new temporary session. Nothing it changes is kept, except app settings like the theme. It is deleted at a later start, once no Cellini process uses it any more. |
+| `:temp:NAME` | A new temporary session that starts as a copy of the session `NAME`, eg. to try something on it. |
+| `:temp:last` | A new temporary session that starts as a copy of the session used last. |
 
-Without `--session`, Cellini opens the session used last.
-Session names may contain letters, digits, spaces and most punctuation, but not `\ / : * ? " < > |`, must not start with `:` or `~`, and must not end with a dot or space.
+Without `--session`, Cellini opens the session the app setting `sessions.startWith` names, by default the session used last.
+Session names may contain letters, digits, spaces and most punctuation, but not `\ / : * ? " < > |`, must not start with `:` or `.`, and must not end with a dot or space.
 
-A session's windows can only be open in one Cellini process. Starting Cellini again with a session that is open already quits right away.
+A session's windows can only be open in one Cellini process. Starting Cellini again with a session that is open already quits right away, unless it runs with `--preferences readonly`.
 
 ## Window size and position
 
@@ -102,7 +105,8 @@ Most useful is the level of a single category: a namespace or class name, which 
 
 | Option | Logs |
 |---|---|
-| `--Logging:LogLevel:Cellini.UI.Sessions=Trace` | Everything about sessions |
+| `--Logging:LogLevel:Cellini.Core.Sessions=Trace` | Everything about sessions in the core, eg. opening, locks and cleanup |
+| `--Logging:LogLevel:Cellini.UI.Sessions=Trace` | Everything about the windows of sessions |
 | `--Logging:LogLevel:Cellini.Core=Warning` | Only problems of the core, eg. no folder listings |
 | `--Logging:LogLevel:Avalonia=Information` | More of Avalonia's own messages. They are kept at `Warning` by default, as Avalonia logs a lot. |
 | `--Logging:Console:FormatterOptions:SingleLine=false` | Each message with its category on a line of its own |
@@ -131,8 +135,30 @@ Durations are milliseconds (`ms`, or a plain number) or seconds (`s`). Cellini l
 
 Settings are kept in `%APPDATA%\Cellini` on Windows and `~/.config/Cellini` on Linux:
 
-- `preferences.json`: app settings, eg. the theme.
-- `sessions/<name>/session.json`: settings of a session, eg. column widths.
-- `sessions/<name>/windows/`: one file per window of the session, eg. its size and position.
+- `app.json`: app settings, eg. the theme and the session to start with.
+- `sessions/<name>/session.json`: settings of a session shared by all clients.
+- `sessions/<name>/clients/avlgui/default.json`: settings of the desktop app in a session, eg. its windows with their size, position and folder, and column widths.
 
-"Clear user preferences" in the settings menu (cog in the status bar) resets the app settings and those of the window's session.
+Settings files of versions before, ie. `preferences.json` and the `windows/` folders, are no longer read and left as they are.
+Every Cellini process follows the files, so eg. a theme changed in one window shows in all processes.
+
+"Clear user preferences" in the settings menu (cog in the status bar) resets the theme and the column layouts of the window's session.
+
+### `--preferences readonly`
+
+Reads the settings but never writes them: changes are kept for this run only. Takes no locks, so the session may also be open in another process, and deletes no temporary sessions.
+
+### `--cleanup-temp-sessions=0|1`
+
+`0` skips deleting the temporary sessions no process uses any more at the start, `1` deletes them also with `--preferences readonly`. By default they are deleted, except with `--preferences readonly`.
+
+### `--Preferences:LAYER:KEY=VALUE`
+
+Overrides a setting for this run, without saving it. `LAYER` is `App`, `Session` or `Client:KIND`, eg. `Client:avlgui` for the desktop app. Values are JSON, except plain text, which may be given without quotes.
+
+| Option | Sets |
+|---|---|
+| `--Preferences:App:appearance.themeMode=Dark` | The dark theme |
+| `--Preferences:App:sessions.startWith=music` | Starts with the session `music` when `--session` is not given |
+
+Changing an overridden setting in the app ends the override and saves the change. Overrides no setting asks for are logged as a warning after the start, eg. a mistyped key.

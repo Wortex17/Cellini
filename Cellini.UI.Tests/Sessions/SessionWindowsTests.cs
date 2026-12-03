@@ -1,37 +1,32 @@
+using Cellini.Core.Sessions;
 using Cellini.UI.Sessions;
-using Cellini.UI.Users;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.UI.Tests.Sessions;
 
 public sealed class SessionWindowsTests : IDisposable
 {
-    public void Dispose()
-    {
-        _directory.Delete(recursive: true);
-    }
-
     [Fact]
-    public void TryOpen_FailsWhileAnotherProcessHostsTheSession()
+    public void TryOpen_FailsWhileAnotherRuntimeHostsTheSession_AndClosesItsSession()
     {
-        var session = _catalog.Open("work");
-        // Another catalog stands for another process
-        var sameSessionElsewhere = new SessionCatalog(_user, NullLoggerFactory.Instance).Open("work");
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var windows, out _));
+        var windows = OpenWindows(_profile.CreateRuntime(), "work");
+        // Another runtime stands for another process
+        var other = _profile.CreateRuntime();
+        var sameSessionElsewhere = other.Open("work");
 
-        Assert.False(SessionWindows.TryOpen(sameSessionElsewhere, NullLogger<SessionWindows>.Instance, out _, out var error));
+        Assert.False(SessionWindows.TryOpen(sameSessionElsewhere, ClientKind, null, NullLogger<SessionWindows>.Instance, out _, out var error));
         Assert.Contains("work", error);
+        Assert.True(sameSessionElsewhere.IsDisposed);
 
         windows.Close();
-        Assert.True(SessionWindows.TryOpen(sameSessionElsewhere, NullLogger<SessionWindows>.Instance, out var reopened, out _));
-        reopened.Close();
+        OpenWindows(other, "work").Close();
     }
 
     [Fact]
     public void RemoveClosedWindow_ForgetsAllButTheLastWindow()
     {
-        var session = _catalog.Open("work");
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var windows, out _));
+        var runtime = _profile.CreateRuntime();
+        var windows = OpenWindows(runtime, "work");
         var first = AddStoredWindow(windows);
         var last = AddStoredWindow(windows);
 
@@ -39,55 +34,70 @@ public sealed class SessionWindowsTests : IDisposable
         Assert.True(windows.RemoveClosedWindow(last));
 
         Assert.False(windows.IsOpen);
-        Assert.Equal([last.Id], session.GetStoredClientIds(SessionClientKind.Window));
+        Assert.True(windows.Session.IsDisposed);
+        var reopened = OpenWindows(runtime, "work");
+        Assert.Equal([last.Id], reopened.RestoreStoredWindows().Select(window => window.Id));
+        reopened.Close();
     }
 
     [Fact]
     public void Close_KeepsAllOpenWindowsForTheNextStart()
     {
-        var session = _catalog.Open("work");
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var windows, out _));
+        var windows = OpenWindows(_profile.CreateRuntime(), "work");
         var ids = new[] { AddStoredWindow(windows).Id, AddStoredWindow(windows).Id };
+        windows.ClientPreferences.SetValue(UI.Windowing.WindowPlacementStore.LastPlacementKey, 1);
 
         windows.Close();
 
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var reopened, out _));
+        var reopened = OpenWindows(_profile.CreateRuntime(), "work");
         var restored = reopened.RestoreStoredWindows();
         Assert.Equal(ids.Order(), restored.Select(window => window.Id).Order());
         Assert.True(restored[0].Preferences.TryGetValue<int>("a", out _));
+        Assert.Contains($"window.{ids[0]}.a", reopened.ClientPreferences.GetKeys());
         reopened.Close();
     }
 
     [Fact]
     public void ForgetStoredWindows_KeepsOpenWindows()
     {
-        var session = _catalog.Open("work");
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var windows, out _));
+        var runtime = _profile.CreateRuntime();
+        var windows = OpenWindows(runtime, "work");
         AddStoredWindow(windows);
         windows.Close();
 
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var reopened, out _));
+        var reopened = OpenWindows(runtime, "work");
         var replacement = AddStoredWindow(reopened);
         reopened.ForgetStoredWindows();
-
-        Assert.Equal([replacement.Id], session.GetStoredClientIds(SessionClientKind.Window));
         reopened.Close();
+
+        var again = OpenWindows(runtime, "work");
+        Assert.Equal([replacement.Id], again.RestoreStoredWindows().Select(window => window.Id));
+        again.Close();
     }
 
     [Fact]
-    public void Close_DeletesTemporarySession()
+    public void Close_LeavesATemporarySessionToTheCleanupOfALaterLaunch()
     {
-        var session = _catalog.CreateTemporary();
-        Assert.True(SessionWindows.TryOpen(session, NullLogger<SessionWindows>.Instance, out var windows, out _));
-        var window = AddStoredWindow(windows);
-        session.Preferences.SetValue("b", 2);
+        var windows = OpenWindows(_profile.CreateRuntime(), ":temp");
+        AddStoredWindow(windows);
+        var folderPath = windows.Session.FolderPath!;
 
         windows.Close();
-        // Late saves, eg. of a closing window, do not bring it back
-        window.Preferences.SetValue("c", 3);
 
-        Assert.False(Directory.Exists(session.FolderPath));
+        Assert.True(windows.Session.IsDisposed);
         Assert.Throws<InvalidOperationException>(() => windows.AddNewWindow());
+        Assert.Equal(1, _profile.CreateRuntime().Catalog.CleanUpTemporarySessions());
+        Assert.False(Directory.Exists(folderPath));
+    }
+
+    public void Dispose() => _profile.Dispose();
+
+    private const string ClientKind = "testgui";
+
+    private static SessionWindows OpenWindows(TestRuntime runtime, string selector)
+    {
+        Assert.True(SessionWindows.TryOpen(runtime.Open(selector), ClientKind, null, NullLogger<SessionWindows>.Instance, out var windows, out var error), error);
+        return windows;
     }
 
     private static SessionWindow AddStoredWindow(SessionWindows windows)
@@ -97,8 +107,5 @@ public sealed class SessionWindowsTests : IDisposable
         return window;
     }
 
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("cellini-session-windows-");
-    private CelliniUser _user => new(Path.Combine(_directory.FullName, "Cellini"));
-    private SessionCatalog _catalog => _catalogInstance ??= new SessionCatalog(_user, NullLoggerFactory.Instance);
-    private SessionCatalog? _catalogInstance;
+    private readonly TestProfile _profile = new();
 }

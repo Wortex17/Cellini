@@ -70,6 +70,24 @@ public sealed class UserSessionCatalogTests : IDisposable
     }
 
     [Fact]
+    public void TryGetOpen_FindsOpenSessionsByNameAndLast_NeverNewTemporaryOnes()
+    {
+        using var runtime = CreateRuntime();
+        var music = Open(runtime, "music");
+        Open(runtime, ":temp");
+
+        Assert.True(runtime.Catalog.TryGetOpen(UserSessionSelector.Named("music"), out var named));
+        Assert.True(runtime.Catalog.TryGetOpen(UserSessionSelector.Last, out var last));
+        Assert.Same(music, named);
+        Assert.Same(music, last);
+        Assert.False(runtime.Catalog.TryGetOpen(UserSessionSelector.Named("work"), out _));
+        Assert.False(runtime.Catalog.TryGetOpen(UserSessionSelector.Temporary, out _));
+
+        music.Dispose();
+        Assert.False(runtime.Catalog.TryGetOpen(UserSessionSelector.Named("music"), out _));
+    }
+
+    [Fact]
     public void ClientKind_IsLockedPerSession_OtherKindsAndReadOnlyRuntimesMayRun()
     {
         using var first = CreateRuntime();
