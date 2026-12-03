@@ -4,8 +4,7 @@ namespace Cellini.Core.Assets;
 /// A reference to an asset of the AssetServer, by its GUID or by an alias, eg. <c>music/icon.png</c>. Immutable, compared by value.
 /// </summary>
 /// <remarks>
-/// Assets that cross the boundary between Core and clients are passed as references, and clients fetch them. See design/AssetServer.md.
-/// The AssetServer that resolves references does not exist yet.
+/// Assets that cross the boundary between Core and clients are passed as references, and clients fetch them through <see cref="IAssetProvider"/>. See design/AssetServer.md.
 /// </remarks>
 public sealed record AssetRef
 {

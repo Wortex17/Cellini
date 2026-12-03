@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Desktop;
 using Cellini.Core.Desktop.Linux;
 using Cellini.Core.Desktop.Windows;
@@ -148,6 +149,11 @@ public sealed class CelliniHostBuilder : IHostApplicationBuilder
         services.TryAddSingleton(provider => VFSWatchOptions.CreateDefault(provider.GetRequiredService<IFileSystem>()));
         services.TryAddSingleton<IVirtualFileSystem>(provider => new VirtualFileSystem(provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<ILogger<VirtualFileSystem>>(),
             watchOptions: provider.GetRequiredService<VFSWatchOptions>()));
+
+        // One AssetServer serves both sides; disposed with the container, which deletes every asset
+        services.TryAddSingleton<AssetServer>();
+        services.TryAddSingleton<IAssetHost>(provider => provider.GetRequiredService<AssetServer>());
+        services.TryAddSingleton<IAssetProvider>(provider => provider.GetRequiredService<AssetServer>());
 
         // The fs provider of the VFS backed cnode provider; another cnode provider brings its own
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(ICanonicalNodeProvider)))

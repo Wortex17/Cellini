@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.Actions;
+using Cellini.Core.Assets;
 using Cellini.Core.Desktop;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
@@ -36,6 +37,7 @@ public sealed class CelliniHostBuilderTests
         Assert.Equal([FsFacetData.Facet], host.Services.GetRequiredService<IFacetProviderLocator>().Facets);
         Assert.IsType<VFSNodePathCasingResolver>(host.Services.GetRequiredService<INodePathCasingResolver>());
         Assert.Same(host.Services.GetRequiredService<IVirtualFileSystem>(), host.Services.GetRequiredService<IVirtualFileSystem>());
+        Assert.Same(host.Services.GetRequiredService<IAssetHost>(), host.Services.GetRequiredService<IAssetProvider>());
     }
 
     [Fact]
