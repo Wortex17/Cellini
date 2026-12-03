@@ -65,11 +65,6 @@ public sealed class VirtualFileSystem : IVirtualFileSystem, IDisposable
         }
     }
 
-    public IDisposable Watch(VFSPath folderPath, Action<VFSChange> handleChange)
-    {
-        return Subscribe(VFSWatchRequest.ForFolder(folderPath, new VFSReason("watch", folderPath.ToString())), handleChange);
-    }
-
     public IVFSWatchSubscription Subscribe(VFSWatchRequest request, Action<VFSChange> handleChange) => _watching.Subscribe(request, handleChange);
 
     public IReadOnlyList<VFSWatcherInfo> GetWatchers() => _watching.GetWatchers();

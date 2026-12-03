@@ -2,6 +2,7 @@ using System.IO.Compression;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.VFS;
+using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Lapidary.Archive;
@@ -56,7 +57,7 @@ public sealed class ArchiveFacetProvider(IVirtualFileSystem vfs, ILogger<Archive
             return CNodeList.Empty;
 
         // Watch first, so changes made while reading are reported and the graph lists again
-        var watch = TryWatch(fnode.Path, location.ArchivePath);
+        var watch = Watch(fnode.Path, location.ArchivePath);
         try
         {
             var contents = await ReadContentsAsync(location.ArchivePath, vfsProbe, cancellationToken);
@@ -71,7 +72,7 @@ public sealed class ArchiveFacetProvider(IVirtualFileSystem vfs, ILogger<Archive
         }
         catch
         {
-            watch?.Dispose();
+            watch.Dispose();
             throw;
         }
     }
@@ -148,27 +149,34 @@ public sealed class ArchiveFacetProvider(IVirtualFileSystem vfs, ILogger<Archive
         return new ArchiveEntryData(name, entry.Path, entry.IsDirectory, entry.Size, entry.ModifiedTime);
     }
 
-    /// <returns>A watch on the folder of the archive, reporting <paramref name="listedPath"/> as dirtied when the archive changes, or <c>null</c> if it cannot be watched.</returns>
-    private IDisposable? TryWatch(NodePath listedPath, VFSPath archivePath)
+    /// <returns>
+    /// A subscription on the archive file, reporting <paramref name="listedPath"/> as dirtied when the archive changes,
+    /// and when it wakes up after being dormant or unavailable, as it may have missed changes then.
+    /// </returns>
+    private IVFSWatchSubscription Watch(NodePath listedPath, VFSPath archivePath)
     {
-        try
+        // Changes of other files of the folder are not reported to a file subscription; an unknown change is, as it may concern the archive too
+        var subscription = vfs.Subscribe(VFSWatchRequest.ForFile(archivePath, new VFSReason("archive listing", listedPath.ToString())), change =>
         {
-            return vfs.Watch(archivePath.Parent!, change =>
+            logger.LogTrace("{ArchivePath} changed ({ChangeKind}), reporting {Path} as dirtied", archivePath, change.Kind, listedPath);
+            ReportDirtied(listedPath);
+        });
+        subscription.StateChanged += (_, e) =>
+        {
+            if (e.State != VFSWatchState.Awake)
             {
-                // An unknown change may concern the archive too
-                if (change.Kind == VFSChangeKind.Unknown || change.Name == archivePath.Name || change.OldName == archivePath.Name)
-                {
-                    logger.LogTrace("{ArchivePath} changed, reporting {Path} as dirtied", archivePath, listedPath);
-                    ChangesetReported?.Invoke(this, new NodeChangeset { Dirtied = [listedPath] });
-                }
-            });
-        }
-        catch (ArgumentException exception)
-        {
-            logger.LogWarning(exception, "{ArchivePath} cannot be watched, so changes to it are not reported", archivePath);
-            return null;
-        }
+                logger.LogDebug("{ArchivePath} is {State}, so its changes are not reported until it is awake again", archivePath, e.State);
+                return;
+            }
+            logger.LogDebug("{ArchivePath} is watched again and may have missed changes, reporting {Path} as dirtied", archivePath, listedPath);
+            ReportDirtied(listedPath);
+        };
+        if (subscription.State != VFSWatchState.Awake)
+            logger.LogDebug("{ArchivePath} is {State}, so its changes are not reported", archivePath, subscription.State);
+        return subscription;
     }
+
+    private void ReportDirtied(NodePath listedPath) => ChangesetReported?.Invoke(this, new NodeChangeset { Dirtied = [listedPath] });
 
     /// <param name="EntryPath">The path within the archive, empty for the archive itself.</param>
     private readonly record struct ArchiveLocation(VFSPath ArchivePath, string EntryPath);

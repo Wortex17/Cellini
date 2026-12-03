@@ -114,6 +114,21 @@ public sealed class ArchiveFacetProviderTests : IDisposable
         Assert.Contains(root.Children, child => child.Name == "added.txt");
     }
 
+    [Fact]
+    public async Task OtherFileOfTheFolder_DoesNotListTheArchiveAgain()
+    {
+        AddZip("folder/a.zip", ("readme.md", "hi"));
+        var root = await ExpandAsync("folder/a.zip:archive:", new ExpansionQuery(FacetFilter.None));
+        var listedChildren = root.Children;
+
+        // The archive watches its own file only
+        _fileSystem.GetLiveWatcher(TestFileSystem.NativePath("folder")).Raise(WatcherChangeTypes.Changed, "other.txt");
+        await Task.Delay(100);
+
+        Assert.Same(listedChildren[0], Assert.Single(root.Children));
+        Assert.Equal(ChildrenListingState.Listed, root.ChildrenState);
+    }
+
     public void Dispose()
     {
         _graph.Dispose();

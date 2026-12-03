@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using Cellini.Core.VFS;
+using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
@@ -88,8 +89,8 @@ public class VirtualFileSystemTests
         fileSystem.Mock.AddDirectory(TestFileSystem.NativePath("a"));
         using var vfs = CreateVirtualFileSystem(fileSystem);
 
-        var first = vfs.Watch(FolderPath("a"), _ => { });
-        var second = vfs.Watch(FolderPath("a"), _ => { });
+        var first = vfs.Subscribe(VFSWatchRequest.ForFolder(FolderPath("a"), WatchReason), _ => { });
+        var second = vfs.Subscribe(VFSWatchRequest.ForFolder(FolderPath("a"), WatchReason), _ => { });
         var watcher = Assert.Single(fileSystem.Watchers);
         first.Dispose();
         var isDisposedWithOneLeft = watcher.IsDisposed;
@@ -107,7 +108,7 @@ public class VirtualFileSystemTests
         using var vfs = CreateVirtualFileSystem(fileSystem);
         var changes = new List<VFSChange>();
 
-        using var subscription = vfs.Watch(FolderPath("a"), change =>
+        using var subscription = vfs.Subscribe(VFSWatchRequest.ForFolder(FolderPath("a"), WatchReason), change =>
         {
             lock (changes)
                 changes.Add(change);
@@ -135,7 +136,7 @@ public class VirtualFileSystemTests
         using var vfs = CreateVirtualFileSystem(fileSystem);
         var changeCount = 0;
 
-        var subscription = vfs.Watch(FolderPath("a"), _ => Interlocked.Increment(ref changeCount));
+        var subscription = vfs.Subscribe(VFSWatchRequest.ForFolder(FolderPath("a"), WatchReason), _ => Interlocked.Increment(ref changeCount));
         var watcher = fileSystem.GetLiveWatcher(TestFileSystem.NativePath("a"));
         subscription.Dispose();
         // Events of a disposed watcher may still be on their way
@@ -157,7 +158,7 @@ public class VirtualFileSystemTests
         using var vfs = new VirtualFileSystem(fileSystem, NullLogger<VirtualFileSystem>.Instance, TimeSpan.FromSeconds(1), time);
         var changes = new List<VFSChange>();
 
-        using var subscription = vfs.Watch(VFSPath.Root, change =>
+        using var subscription = vfs.Subscribe(VFSWatchRequest.ForFolder(VFSPath.Root, WatchReason), change =>
         {
             lock (changes)
                 changes.Add(change);
@@ -180,7 +181,7 @@ public class VirtualFileSystemTests
             Assert.True(VFSPath.TryFromNativePath(nativeFolderPath, out var folderPath));
             using var vfs = new VirtualFileSystem(new FileSystem(), NullLogger<VirtualFileSystem>.Instance);
             var changes = new List<VFSChange>();
-            using var subscription = vfs.Watch(folderPath, change =>
+            using var subscription = vfs.Subscribe(VFSWatchRequest.ForFolder(folderPath, WatchReason), change =>
             {
                 lock (changes)
                     changes.Add(change);
@@ -219,6 +220,8 @@ public class VirtualFileSystemTests
             await Task.Delay(5);
         }
     }
+
+    private static readonly VFSReason WatchReason = new("test", "");
 
     private static VirtualFileSystem CreateVirtualFileSystem(TestFileSystem fileSystem) => new(fileSystem, NullLogger<VirtualFileSystem>.Instance);
 }

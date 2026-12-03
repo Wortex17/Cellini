@@ -16,17 +16,6 @@ namespace Cellini.Core.VFS;
 public interface IVirtualFileSystem : IVFSReader
 {
     /// <summary>
-    /// Starts watching the folder at <paramref name="folderPath"/> for changes of its direct entries, until the returned subscription is disposed.
-    /// </summary>
-    /// <remarks>
-    /// Subscriptions on the same folder share one watcher. The Windows root watches drives arriving and leaving.
-    /// <paramref name="handleChange"/> is called on a background thread, never synchronously within this call. It should return quickly.
-    /// Folders that cannot be watched, eg. vanished ones, never report changes. That is logged, not thrown.
-    /// Cheap and non-blocking, so it may be called under a lock. A folder subscription with priority normal, see <see cref="Subscribe"/>, which replaces it.
-    /// </remarks>
-    IDisposable Watch(VFSPath folderPath, Action<VFSChange> handleChange);
-
-    /// <summary>
     /// Starts watching what <paramref name="request"/> asks for, until the returned subscription is disposed. See design/VFS.md, "Watching".
     /// </summary>
     /// <remarks>

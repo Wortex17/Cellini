@@ -3,6 +3,7 @@ using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Tests.VFS;
 using Cellini.Core.VFS;
+using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cellini.Core.Tests.Graph.FileSystem;
@@ -127,6 +128,30 @@ public sealed class VFSProvidersTests : IDisposable
 
         Assert.True(watcher.IsDisposed);
         folderPin.Dispose();
+    }
+
+    [Fact]
+    public async Task WatchWakingUp_ListsTheFolderAgain()
+    {
+        // Room for one watcher only, so another subscription of higher priority sends the listing's to sleep
+        using var vfs = new VirtualFileSystem(_fileSystem, NullLogger<VirtualFileSystem>.Instance, watchOptions: new VFSWatchOptions(MaxWatcherCount: 1));
+        var canonical = new VFSCanonicalNodeProvider(vfs, NullLogger<VFSCanonicalNodeProvider>.Instance);
+        using var graph = new NodeGraph(canonical, new FacetProviderLocator([new FsFacetProvider(NullLogger<FsFacetProvider>.Instance)]), vfs, NullLogger<NodeGraph>.Instance);
+        var (pin, result) = await graph.PinAndMaterializeAsync(PathOf("a"), FacetFilter.Of("fs"));
+        using var _ = pin;
+        var folder = (ICNode)result.Node!;
+        using var expansion = graph.Pin(folder.Path, expansion: new ExpansionQuery(FacetFilter.Of("fs")));
+        await WaitUntilAsync(() => folder.ChildrenState == ChildrenListingState.Listed);
+        _fileSystem.Mock.AddDirectory(TestFileSystem.NativePath("other"));
+        Assert.True(VFSPath.TryFromNativePath(TestFileSystem.NativePath("other"), out var otherPath));
+        var other = vfs.Subscribe(VFSWatchRequest.ForFolder(otherPath, new VFSReason("test", "")) with { Priority = VFSWatchPriority.High }, _ => { });
+
+        // Missed while dormant
+        AddFile("a/missed.txt", "1");
+        other.Dispose();
+        await WaitUntilAsync(() => folder.Children.Count == 1 && folder.ChildrenState == ChildrenListingState.Listed);
+
+        Assert.Equal("missed.txt", Assert.Single(folder.Children).Name);
     }
 
     [Fact]

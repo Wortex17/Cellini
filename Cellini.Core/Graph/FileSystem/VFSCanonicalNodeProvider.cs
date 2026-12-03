@@ -1,4 +1,5 @@
 using Cellini.Core.VFS;
+using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.Logging;
 
 namespace Cellini.Core.Graph.FileSystem;
@@ -33,7 +34,7 @@ public sealed class VFSCanonicalNodeProvider(IVirtualFileSystem vfs, ILogger<VFS
             return CNodeList.Empty;
 
         // Watch first, so changes made while listing are reported and the graph lists again
-        var watch = TryWatch(cnodePath, folderPath);
+        var watch = Watch(cnodePath, folderPath);
         try
         {
             var entries = await vfsProbe.ListAsync(folderPath, cancellationToken: cancellationToken);
@@ -49,23 +50,31 @@ public sealed class VFSCanonicalNodeProvider(IVirtualFileSystem vfs, ILogger<VFS
         }
         catch
         {
-            watch?.Dispose();
+            watch.Dispose();
             throw;
         }
     }
 
-    /// <returns>The watch subscription, or <c>null</c> if the folder cannot be watched, which is logged.</returns>
-    private IDisposable? TryWatch(NodePath cnodePath, VFSPath folderPath)
+    /// <returns>
+    /// The subscription on the listed folder. When it wakes up after being dormant or unavailable, it may have missed changes,
+    /// so the folder is reported as dirtied and the graph lists it again.
+    /// </returns>
+    private IVFSWatchSubscription Watch(NodePath cnodePath, VFSPath folderPath)
     {
-        try
+        var subscription = vfs.Subscribe(VFSWatchRequest.ForFolder(folderPath, new VFSReason("listing", cnodePath.ToString())), change => Report(cnodePath, change));
+        subscription.StateChanged += (_, e) =>
         {
-            return vfs.Watch(folderPath, change => Report(cnodePath, change));
-        }
-        catch (ArgumentException exception)
-        {
-            logger.LogWarning(exception, "{Path} cannot be watched, so its changes are not reported", cnodePath);
-            return null;
-        }
+            if (e.State != VFSWatchState.Awake)
+            {
+                logger.LogDebug("{Path} is {State}, so its changes are not reported until it is awake again", cnodePath, e.State);
+                return;
+            }
+            logger.LogDebug("{Path} is watched again and may have missed changes, reporting it as dirtied", cnodePath);
+            ChangesetReported?.Invoke(this, new NodeChangeset { Dirtied = [cnodePath] });
+        };
+        if (subscription.State != VFSWatchState.Awake)
+            logger.LogDebug("{Path} is {State}, so its changes are not reported", cnodePath, subscription.State);
+        return subscription;
     }
 
     private void Report(NodePath folderCnodePath, VFSChange change)
