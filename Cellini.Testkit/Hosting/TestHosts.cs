@@ -1,6 +1,8 @@
 using System.IO.Abstractions;
 using Cellini.Core.Graph;
 using Cellini.Core.Hosting;
+using Cellini.Core.Preferences;
+using Cellini.Core.Users;
 using Cellini.RT;
 using Cellini.Testkit.Synthetic;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +15,8 @@ namespace Cellini.Testkit.Hosting;
 /// <remarks>
 /// Start from the common setup of <see cref="CelliniRT"/>, without a desktop shell, so nothing opens files or file manager windows.
 /// Log nothing unless <paramref name="args"/> ask for it, eg. with <c>--log-level Debug</c>.
+/// Never touch the user's real preferences: the profile is a folder in the temp folder that is never created, the preferences are read-only,
+/// and temporary sessions are not cleaned up.
 /// Unit tests construct what they test directly instead, see design/Refactoring.md, 6b.
 /// </remarks>
 public static class TestHosts
@@ -24,6 +28,8 @@ public static class TestHosts
     public static CelliniHostBuilder CreateBuilder(IFileSystem? fileSystem = null, params string[] args)
     {
         var builder = CelliniRT.CreateCommonBuilder(args, Settings);
+        builder.Services.AddSingleton(new CelliniUser(Path.Combine(Path.GetTempPath(), "cellini-test-profile-" + Guid.NewGuid().ToString("N"))));
+        builder.Services.AddSingleton(PreferenceLaunchOptions.None with { IsReadOnly = true, CleansUpTemporarySessions = false });
         if (fileSystem is not null)
             builder.Services.AddSingleton(fileSystem);
         return builder;

@@ -7,6 +7,9 @@ using Cellini.Core.Development;
 using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Logging;
+using Cellini.Core.Preferences;
+using Cellini.Core.Sessions;
+using Cellini.Core.Users;
 using Cellini.Core.VFS;
 using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.Configuration;
@@ -60,7 +63,9 @@ public sealed class CelliniHostBuilder : IHostApplicationBuilder
         _inner.Logging.AddConfiguration(loggingConfiguration).AddConsole().AddDebug();
         var developmentOptions = DevelopmentOptions.Parse(args, out var developmentErrors);
         _inner.Services.AddSingleton(developmentOptions);
-        StartupLog.LogOptionErrors(_bootstrapLogger, [.. loggingErrors, .. developmentErrors]);
+        var preferenceOptions = PreferenceLaunchOptions.Parse(args, out var preferenceErrors);
+        _inner.Services.AddSingleton(preferenceOptions);
+        StartupLog.LogOptionErrors(_bootstrapLogger, [.. loggingErrors, .. developmentErrors, .. preferenceErrors]);
     }
 
     /// <summary>
@@ -177,6 +182,18 @@ public sealed class CelliniHostBuilder : IHostApplicationBuilder
         services.AddSingleton(provider => new RuntimeModules(modules, provider, provider.GetRequiredService<ILogger<RuntimeModules>>()));
         services.AddSingleton<IRuntimeModules>(provider => provider.GetRequiredService<RuntimeModules>());
         services.AddHostedService(provider => provider.GetRequiredService<RuntimeModules>());
+
+        // Preferences and sessions; nothing is opened before something asks for it, apart from cleaning up stale temporary sessions at start
+        services.TryAddSingleton(_ => CelliniUser.FromHostUser(HostUser.Current));
+        services.TryAddSingleton(provider => RuntimeSession.Create(provider.GetRequiredService<PreferenceLaunchOptions>().IsReadOnly));
+        services.TryAddSingleton<IPreferenceCodec>(PlainJsonPreferenceCodec.Instance);
+        services.TryAddSingleton(provider => new RuntimePreferences(provider.GetRequiredService<CelliniUser>(), provider.GetRequiredService<RuntimeSession>(),
+            provider.GetRequiredService<PreferenceLaunchOptions>(), provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<IVirtualFileSystem>(),
+            provider.GetRequiredService<IPreferenceCodec>(), provider.GetRequiredService<ILogger<PreferenceStore>>(), provider.GetRequiredService<ILogger<RuntimePreferences>>()));
+        services.TryAddSingleton<IUserSessionCatalog>(provider => new UserSessionCatalog(provider.GetRequiredService<RuntimePreferences>(), provider.GetRequiredService<PreferenceLaunchOptions>(),
+            provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<IVirtualFileSystem>(), provider.GetRequiredService<IPreferenceCodec>(),
+            provider.GetRequiredService<ILoggerFactory>()));
+        services.AddHostedService<TemporarySessionCleanup>();
     }
 
     private readonly HostApplicationBuilder _inner;

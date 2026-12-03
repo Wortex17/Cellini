@@ -103,7 +103,8 @@ public sealed class CelliniHostBuilderTests
     public async Task Modules_AreConfiguredWhenAdded_StartedInOrder_AndStoppedInReverse()
     {
         RecordingModule.Events.Clear();
-        var builder = CelliniHostBuilder.CreateBarebones([], NoShell);
+        // Starting runs the cleanup of temporary sessions, which must not touch the real profile
+        var builder = CelliniHostBuilder.CreateBarebones(["--cleanup-temp-sessions=0"], NoShell);
 
         builder.AddRuntimeModule<FirstModule>().AddRuntimeModule<SecondModule>().AddRuntimeModule<FirstModule>();
         Assert.Equal(["configure FirstModule", "configure SecondModule"], RecordingModule.Events);
