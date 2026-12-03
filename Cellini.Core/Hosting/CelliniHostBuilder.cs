@@ -8,6 +8,7 @@ using Cellini.Core.Graph;
 using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Logging;
 using Cellini.Core.VFS;
+using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,7 +24,7 @@ namespace Cellini.Core.Hosting;
 /// </summary>
 /// <remarks>
 /// The Core services are added as defaults with <c>TryAdd</c> when <see cref="Build"/> runs, so services registered before replace them,
-/// eg. a test's own <see cref="IFileSystem"/> or cnode provider. The default <c>fs</c> provider comes with the default cnode provider only,
+/// eg. a test's own <see cref="IFileSystem"/> or cnode provider, or <see cref="VFSWatchOptions"/> with another capacity for watching. The default <c>fs</c> provider comes with the default cnode provider only,
 /// as another cnode provider brings its own, eg. the synthetic one of <c>Cellini.Testkit</c>.
 /// Logging is configured from the command line, see <see cref="LoggingCommandLine"/>. Until the host is built, problems go to a bootstrap logger on the console.
 /// One host is one RuntimeSession.
@@ -139,7 +140,9 @@ public sealed class CelliniHostBuilder : IHostApplicationBuilder
     {
         var services = _inner.Services;
         services.TryAddSingleton<IFileSystem>(_ => new FileSystem());
-        services.TryAddSingleton<IVirtualFileSystem>(provider => new VirtualFileSystem(provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<ILogger<VirtualFileSystem>>()));
+        services.TryAddSingleton(provider => VFSWatchOptions.CreateDefault(provider.GetRequiredService<IFileSystem>()));
+        services.TryAddSingleton<IVirtualFileSystem>(provider => new VirtualFileSystem(provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<ILogger<VirtualFileSystem>>(),
+            watchOptions: provider.GetRequiredService<VFSWatchOptions>()));
 
         // The fs provider of the VFS backed cnode provider; another cnode provider brings its own
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(ICanonicalNodeProvider)))

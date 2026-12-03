@@ -20,6 +20,11 @@ internal sealed class TestFileSystem : IFileSystem
     /// <returns>Watchers created so far, including disposed ones</returns>
     public List<TestFileSystemWatcher> Watchers { get; } = [];
 
+    /// <summary>
+    /// Native paths whose watchers fail to start, like a real watcher on a missing folder or an unsupported share
+    /// </summary>
+    public HashSet<string> FailingWatchPaths { get; } = [];
+
     /// <returns>How often a folder listing was enumerated</returns>
     public int ListingCount => _listingCount;
 
@@ -152,6 +157,8 @@ internal sealed class TestFileSystem : IFileSystem
 
         public IFileSystemWatcher New(string path, string filter)
         {
+            if (fileSystem.FailingWatchPaths.Contains(path))
+                throw new ArgumentException($"The directory name '{path}' does not exist.", nameof(path));
             var watcher = new TestFileSystemWatcher(fileSystem, path, filter);
             lock (fileSystem.Watchers)
                 fileSystem.Watchers.Add(watcher);

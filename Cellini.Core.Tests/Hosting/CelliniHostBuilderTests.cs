@@ -8,6 +8,7 @@ using Cellini.Core.Hosting;
 using Cellini.Core.Tests.Graph;
 using Cellini.Core.Tests.VFS;
 using Cellini.Core.VFS;
+using Cellini.Core.VFS.Watching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -50,6 +51,26 @@ public sealed class CelliniHostBuilderTests
         Assert.IsType<FakeCanonicalProvider>(host.Services.GetRequiredService<ICanonicalNodeProvider>());
         Assert.IsType<FakeFacetProvider>(Assert.Single(host.Services.GetServices<IFacetProvider>()));
         Assert.Equal("Root", host.Services.GetRequiredService<INodeGraph>().RootDisplayName);
+    }
+
+    [Fact]
+    public void WatchOptionsRegisteredBefore_SetTheCapacityOfTheVFS()
+    {
+        var fileSystem = new TestFileSystem();
+        fileSystem.Mock.AddDirectory(TestFileSystem.NativePath("a"));
+        fileSystem.Mock.AddDirectory(TestFileSystem.NativePath("b"));
+        var builder = CelliniHostBuilder.CreateBarebones([], NoShell);
+        builder.Services.AddSingleton<IFileSystem>(fileSystem);
+        builder.Services.AddSingleton(new VFSWatchOptions(MaxWatcherCount: 1));
+
+        using var host = builder.Build();
+        var vfs = host.Services.GetRequiredService<IVirtualFileSystem>();
+        Assert.True(VFSPath.TryFromNativePath(TestFileSystem.NativePath("a"), out var a));
+        Assert.True(VFSPath.TryFromNativePath(TestFileSystem.NativePath("b"), out var b));
+        using var first = vfs.Subscribe(VFSWatchRequest.ForFolder(a, new VFSReason("test", "")), _ => { });
+        using var second = vfs.Subscribe(VFSWatchRequest.ForFolder(b, new VFSReason("test", "")), _ => { });
+
+        Assert.Equal(VFSWatchState.Dormant, second.State);
     }
 
     [Fact]
