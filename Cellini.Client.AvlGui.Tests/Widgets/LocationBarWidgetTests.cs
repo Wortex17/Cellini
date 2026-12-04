@@ -8,7 +8,7 @@ using Cellini.Core.Graph.FileSystem;
 using Cellini.Core.Sessions;
 using Cellini.Core.VFS;
 using Cellini.UI.Sessions;
-using Cellini.UI.Widgets.AddressBar;
+using Cellini.UI.Widgets.LocationBar;
 using Cellini.Testkit.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -19,9 +19,9 @@ namespace Cellini.Client.AvlGui.Tests.Widgets;
 /// <summary>
 /// Browses temporary folders on disk with the real VFS
 /// </summary>
-public sealed class AddressBarWidgetTests : IDisposable
+public sealed class LocationBarWidgetTests : IDisposable
 {
-    public AddressBarWidgetTests()
+    public LocationBarWidgetTests()
     {
         _folder = Directory.CreateTempSubdirectory("cellini-tests-");
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "alpha"));
@@ -41,8 +41,8 @@ public sealed class AddressBarWidgetTests : IDisposable
         _folderPath = await casingResolver.ResolveCasingAsync(VFSNodePaths.ToNodePath(folderPath));
         using var browser = new FacetBrowser(graph, NullLogger<FacetBrowser>.Instance);
         var commands = new RecordingCommands();
-        using var viewModel = new AddressBarViewModel(browser, casingResolver, host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<AddressBarViewModel>.Instance, commands);
-        var widget = new AddressBarWidget { DataContext = viewModel };
+        using var viewModel = new LocationBarViewModel(browser, casingResolver, host.Services.GetRequiredService<IAssetProvider>(), new AvaloniaUIDispatcher(), NullLogger<LocationBarViewModel>.Instance, commands);
+        var widget = new LocationBarWidget { DataContext = viewModel };
         var window = Headless.Show(widget, height: 300);
         await browser.NavigateAsync(PathOf(""));
         await browser.NavigateAsync(PathOf("alpha"));

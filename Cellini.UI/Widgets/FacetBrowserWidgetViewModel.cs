@@ -6,7 +6,7 @@ using Cellini.UI.Appearance;
 using Cellini.UI.Preferences;
 using Cellini.UI.Sessions;
 using Cellini.UI.Threading;
-using Cellini.UI.Widgets.AddressBar;
+using Cellini.UI.Widgets.LocationBar;
 using Cellini.UI.Widgets.FolderContent;
 using Cellini.UI.Widgets.FolderTree;
 using Cellini.UI.Widgets.NodeActions;
@@ -18,7 +18,8 @@ namespace Cellini.UI.Widgets;
 
 /// <summary>
 /// An Explorer-like browser made of independent pane widgets that share one <see cref="INodeGraphBrowser"/>:
-/// address bar, folder tree, folder content and status bar.
+/// location bar, folder tree, folder content and status bar.
+/// The folder tree fills the Navigator pane and the folder content the Browser pane, see docs/WindowLayout.md.
 /// </summary>
 /// <remarks>The file browser paradigm: the browser materializes its location with <c>fs</c>, and every widget expands what it shows with <c>fs</c>.</remarks>
 /// <remarks>Create on the UI thread, so the browser raises its events there. See docs/FacetBrowserWidget.md.</remarks>
@@ -26,7 +27,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
 {
     public INodeGraphBrowser Browser { get; }
 
-    public AddressBarViewModel AddressBar { get; }
+    public LocationBarViewModel LocationBar { get; }
 
     public FolderTreeViewModel FolderTree { get; }
 
@@ -35,7 +36,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
     public StatusBarViewModel StatusBar { get; }
 
     /// <summary>
-    /// The actions of the location, shared by the address bar and the folder content
+    /// The actions of the location, shared by the location bar and the folder content
     /// </summary>
     public NodeActionsViewModel LocationActions { get; }
 
@@ -59,7 +60,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
         LocationActions = new NodeActionsViewModel(actionResolver, actionContext, actionRunner, assetProvider, dispatcher, loggerFactory.CreateLogger<NodeActionsViewModel>());
         _selectionActions = new NodeActionsViewModel(actionResolver, actionContext, actionRunner, assetProvider, dispatcher, loggerFactory.CreateLogger<NodeActionsViewModel>());
 
-        AddressBar = new AddressBarViewModel(Browser, casingResolver, assetProvider, dispatcher, loggerFactory.CreateLogger<AddressBarViewModel>(), sessionCommands, LocationActions);
+        LocationBar = new LocationBarViewModel(Browser, casingResolver, assetProvider, dispatcher, loggerFactory.CreateLogger<LocationBarViewModel>(), sessionCommands, LocationActions);
         FolderTree = new FolderTreeViewModel(Browser, dispatcher);
         FolderContent = new FolderContentViewModel(Browser, dispatcher, preferences, _selectionActions, LocationActions);
         StatusBar = new StatusBarViewModel(FolderContent, appearance, clearablePreferences ?? [preferences], sessionCommands is null ? null : new SessionMenuViewModel(sessionCommands));
@@ -74,7 +75,7 @@ public sealed class FacetBrowserWidgetViewModel : IDisposable
         StatusBar.Dispose();
         FolderContent.Dispose();
         FolderTree.Dispose();
-        AddressBar.Dispose();
+        LocationBar.Dispose();
         _selectionActions.Dispose();
         LocationActions.Dispose();
         Browser.Dispose();

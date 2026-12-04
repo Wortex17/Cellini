@@ -5,15 +5,19 @@
              x:Class="Cellini.Client.AvlGui.Widgets.FacetBrowserWidget"
              x:DataType="vm:FacetBrowserWidgetViewModel">
     <DockPanel>
-        <widgets:AddressBarWidget DockPanel.Dock="Top" DataContext="{Binding AddressBar}" />
+        <widgets:LocationBarWidget DockPanel.Dock="Top" DataContext="{Binding LocationBar}" />
         <widgets:StatusBarWidget DockPanel.Dock="Bottom" DataContext="{Binding StatusBar}" />
-        <!-- Each pane scrolls on its own -->
+        <!-- Each pane scrolls on its own. Pane names follow docs/WindowLayout.md; the Inspector pane right of the Browser pane is not used yet -->
         <Grid ColumnDefinitions="260,4,*">
-            <widgets:FolderTreeWidget Grid.Column="0" DataContext="{Binding FolderTree}" />
+            <Panel x:Name="NavigatorPane" Grid.Column="0">
+                <widgets:FolderTreeWidget DataContext="{Binding FolderTree}" />
+            </Panel>
             <!-- A thin line like Explorer's; the transparent splitter around it keeps a wider grab area -->
             <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource TextControlBorderBrush}" IsHitTestVisible="False" />
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
-            <widgets:FolderContentWidget Grid.Column="2" DataContext="{Binding FolderContent}" />
+            <Panel x:Name="BrowserPane" Grid.Column="2">
+                <widgets:FolderContentWidget DataContext="{Binding FolderContent}" />
+            </Panel>
         </Grid>
     </DockPanel>
 </UserControl>

@@ -2,10 +2,10 @@ using Cellini.Core.Graph;
 using Cellini.UI.Assets;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Cellini.UI.Widgets.AddressBar;
+namespace Cellini.UI.Widgets.LocationBar;
 
 /// <summary>
-/// One clickable step of the address bar, navigating to <see cref="Path"/>.
+/// One clickable step of the location bar, navigating to <see cref="Path"/>.
 /// </summary>
 public sealed class BreadcrumbViewModel
 {

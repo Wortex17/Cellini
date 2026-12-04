@@ -83,7 +83,7 @@ Entry format: **Symptom**, **Cause**, **Fix**, **Where**. Failed attempts stay l
 - **Symptom**: Entries of a bound `MenuFlyout` show their view model's `ToString()` instead of the header set by an `ItemContainerTheme` in a `MenuFlyoutPresenter` style (`FlyoutPresenterClasses`).
 - **Cause**: The flyout hands its own `ItemContainerTheme`, `null` if unset, to the presenter, which overrides the style.
 - **Fix**: Set `ItemContainerTheme` on the `MenuFlyout` itself, eg. from a keyed `ControlTheme` resource shared by several flyouts.
-- **Where**: `Cellini.Client.AvlGui.Widgets.AddressBarWidget` (history menus).
+- **Where**: `Cellini.Client.AvlGui.Widgets.LocationBarWidget` (history menus).
 
 ### A menu closes on any button's release, before handlers of the entry run
 

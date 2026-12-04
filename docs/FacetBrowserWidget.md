@@ -3,14 +3,15 @@
 Status: first version, file browser paradigm only.
 
 The facet browser widget is an Explorer-like client for one `INodeGraphBrowser` over the node graph (see design/NodeGraph.md in the workspace repo for the model behind it).
-It is made of independent pane widgets, so panes can be reused or recombined later, eg. a tree without a content pane.
-All widgets, including the generic ones the panes are built on, are listed in [Widgets.md](Widgets.md).
+It is made of independent widgets, so they can be reused or recombined later, eg. a tree without a Browser pane.
+The parts of the window (location bar, Navigator, Browser and Inspector pane, status bar) are named in [WindowLayout.md](WindowLayout.md).
+All widgets, including the generic ones they are built on, are listed in [Widgets.md](Widgets.md).
 
 ## Layout
 
 ```
 +--------------------------------------------------------------+
-| <- -> ^  [ This PC > Local Disk (C:) > Users > me ]     ϟ˅ ⟳ |  Address bar
+| <- -> ^  [ This PC > Local Disk (C:) > Users > me ]     ϟ˅ ⟳ |  Location bar
 +----------------+---------------------------------------------+
 | Folder tree    | Folder content                              |
 |  > C:          |  Name           Date modified  Type    Size  |
@@ -22,7 +23,8 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 +--------------------------------------------------------------+
 ```
 
-- Tree and content scroll independently. A splitter between them resizes the tree.
+- The folder tree fills the Navigator pane, the folder content the Browser pane. The Inspector pane is not used yet.
+- Tree and content scroll independently. A splitter between them resizes the Navigator pane.
 - Every window belongs to a session; which windows a session keeps and restores is described in [SessionsDesign.md](SessionsDesign.md).
 - A window opens at its stored location (`BrowserLocationTracker`, `browser.location` in the window preferences). A new window with nothing stored starts at the user's home directory; a window opened from another one at that window's location, with a copy of its back and forward history.
 - Every way to open a new window from a window copies the history, ie. goes through `IWindowSessionCommands.OpenNewWindow`. Navigating in the new window then rewrites its forward history as usual. Histories are not stored, so a restored window starts without one.
@@ -36,29 +38,29 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 - If its title bar would be mostly off all screens, eg. after a monitor was removed or a resolution changed, it is moved onto the screen it was stored for, or the primary screen, and shrunk to fit.
 - Command line options (`LaunchOptions`): `--session` picks the session, `--window` replaces the session's windows with windows at a given size and position, `--ignore-window-placement` restores the session's windows at the default placement, cascaded. See [CommandLine.md](CommandLine.md).
 
-## Panes
+## Widgets
 
-| Pane | View model (`Cellini.UI.Widgets`) | Avalonia widget (`Cellini.Client.AvlGui.Widgets`) |
-|---|---|---|
-| Whole browser | `FacetBrowserWidgetViewModel` | `FacetBrowserWidget` |
-| Address bar | `AddressBar.AddressBarViewModel` | `AddressBarWidget` |
-| Folder tree | `FolderTree.FolderTreeViewModel` | `FolderTreeWidget` |
-| Folder content | `FolderContent.FolderContentViewModel` | `FolderContentWidget` |
-| Error page | `FolderContent.ErrorPageViewModel` | `ErrorPageWidget` |
-| Status bar | `StatusBar.StatusBarViewModel` | `StatusBarWidget` |
+| Widget | Part of the window | View model (`Cellini.UI.Widgets`) | Avalonia widget (`Cellini.Client.AvlGui.Widgets`) |
+|---|---|---|---|
+| Whole browser | all | `FacetBrowserWidgetViewModel` | `FacetBrowserWidget` |
+| Location bar | Location bar | `LocationBar.LocationBarViewModel` | `LocationBarWidget` |
+| Folder tree | Navigator pane | `FolderTree.FolderTreeViewModel` | `FolderTreeWidget` |
+| Folder content | Browser pane | `FolderContent.FolderContentViewModel` | `FolderContentWidget` |
+| Error page | Browser pane, in the folder content | `FolderContent.ErrorPageViewModel` | `ErrorPageWidget` |
+| Status bar | Status bar | `StatusBar.StatusBarViewModel` | `StatusBarWidget` |
 
-- View models live in `Cellini.UI` and reference no UI framework. Panes only share the `INodeGraphBrowser` (and its graph), not each other, except the status bar, which summarises the folder content.
+- View models live in `Cellini.UI` and reference no UI framework. Widgets only share the `INodeGraphBrowser` (and its graph), not each other, except the status bar, which summarises the folder content.
 - Node graph events arrive on the graph's update loop. View models marshal them via `IUIDispatcher`; the Avalonia client implements it with `Dispatcher.UIThread`.
 - `FacetBrowserWidgetViewModel` must be created on the UI thread, so the browser raises its events there.
 
-### Address bar
+### Location bar
 
 - Back, forward and up buttons, plus an actions button and a refresh button at the end. Up counts as a navigation, ie. it can be undone with back.
 - The actions button (lightning bolt with a chevron) opens the menu of the location's actions, the same as right-clicking empty space in the folder content. See [Actions](#actions).
 - Right-clicking back or forward lists its history entries, the nearest first, with the full path as tool tip. Clicking an entry goes back or forward to it, like web browsers: the skipped entries stay in the history.
-  Middle-clicking an entry opens a new window there, with a copy of the history moved to that entry, forward entries included. The lists are filled when a menu opens (`AddressBarViewModel.RefreshHistoryItems`).
+  Middle-clicking an entry opens a new window there, with a copy of the history moved to that entry, forward entries included. The lists are filled when a menu opens (`LocationBarViewModel.RefreshHistoryItems`).
 - They are soft buttons (`Button.soft` in `App.axaml`) with Material icons: no chrome, a background only on hover and press.
-  Soft buttons are dense like FinPress's status bar buttons (`Padding="8,3"`, 14px icons); the address bar makes them square and as high as the address field.
+  Soft buttons are dense like FinPress's status bar buttons (`Padding="8,3"`, 14px icons); the location bar makes them square and as high as the address field.
   Disabled ones only fade their icon and do not react to hover, so they draw less attention than enabled ones.
 - The address shows as breadcrumbs. Each crumb navigates to that ancestor. Crumbs use the display name of known nodes, eg. `Local Disk (C:)` instead of `C:`.
 - Clicking empty space in the bar turns it into a text field with the canonical `node://` path.
@@ -98,8 +100,8 @@ All widgets, including the generic ones the panes are built on, are listed in [W
 
 Errors are handled like a web browser does, not like Explorer:
 
-- No dialogs, and the browser never moves somewhere else on its own. The location stays at the requested path and the content pane shows a page in its place.
-- The address bar keeps showing the requested path, so it can be corrected.
+- No dialogs, and the browser never moves somewhere else on its own. The location stays at the requested path and the Browser pane shows a page in its place.
+- The location bar keeps showing the requested path, so it can be corrected.
 - Every page offers "Retry" and "Go up".
 
 | Page | When |
@@ -131,7 +133,7 @@ The status codes are borrowed from HTTP for recognisability; they are derived fr
 
 What can be done with nodes comes from the `INodeActionResolver` in Core, see [NodeActions.md](NodeActions.md). The widgets only show and run the actions.
 
-- `NodeActions.NodeActionsViewModel` keeps the actions of a set of nodes: one for the selection (`FolderContentViewModel.SelectionActions`), one for the location (`FacetBrowserWidgetViewModel.LocationActions`, shared by the address bar and the folder content). It resolves them in the background whenever the nodes change.
+- `NodeActions.NodeActionsViewModel` keeps the actions of a set of nodes: one for the selection (`FolderContentViewModel.SelectionActions`), one for the location (`FacetBrowserWidgetViewModel.LocationActions`, shared by the location bar and the folder content). It resolves them in the background whenever the nodes change.
 - Menus list every action, the default ones semi-bold like Explorer's default verb, with details such as the applications as tool tip. Entries come from `NodeActionMenuItemTheme` in `App.axaml`.
 - An action naming a target, eg. the application, shows the target's icon in front of its name, in menus and on the status bar button (`NodeActionLabelTemplate`).
 - Actions so far:

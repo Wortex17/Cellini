@@ -4,7 +4,7 @@ Quick index of the GUI building blocks: what exists, where it lives and what it 
 
 - View models live in `Cellini.UI` and reference no UI framework, so other clients (CLI, web) can reuse them.
 - Avalonia widgets live in `Cellini.Client.AvlGui`: generic controls in `Controls/`, app widgets in `Widgets/`, shared styles in `App.axaml`.
-- How the browser widget behaves is described in [FacetBrowserWidget.md](FacetBrowserWidget.md). Avalonia quirks are collected in [AvaloniaQuirks.md](AvaloniaQuirks.md). The look follows FinPress, see `.claude/CLAUDE.md`.
+- The parts of a window (location bar, Navigator, Browser and Inspector pane, status bar) are named in [WindowLayout.md](WindowLayout.md). How the browser widget behaves is described in [FacetBrowserWidget.md](FacetBrowserWidget.md). Avalonia quirks are collected in [AvaloniaQuirks.md](AvaloniaQuirks.md). The look follows FinPress, see `.claude/CLAUDE.md`.
 - To look at a widget, render it with the `cellini-snapshot` skill (`tools/Cellini.Snapshot` in the workspace repo); it can also hover, click and drag.
 
 ## Generic base widgets
@@ -17,7 +17,7 @@ Reusable as they are, or as base for specialised widgets. Prefer extending these
 | Choice menu | `Widgets.ChoiceMenu.ChoiceMenuViewModel`, `ChoiceMenuOptionViewModel` | `Widgets.ChoiceMenuButton` | Soft icon button showing the selected option's icon; opens a menu of all options, the selected one checked. |
 | Node icon | (properties, no view model) | `Controls.NodeIcon` | Folder or file glyph with plain badges side by side in the lower right corner: hidden (crossed-out eye outline), then link (arrow) in the corner. Fits any size. Badge size: `BadgeMaxRelativeSize` of the icon width (default 25%), within `BadgeMinSize`/`BadgeMaxSize` (7.5 to 24px) and at least `BadgeMinRelativeSize`; the absolute minimum wins on small icons. Sizes refer to the drawn glyph. |
 | Error page | `Widgets.FolderContent.ErrorPageViewModel` | `Widgets.ErrorPageWidget` | Web browser style error page (404, 403, …) with Retry and Go up. Currently tied to `INodeGraphBrowser`. |
-| Middle click | (an `ICommand`) | attached property `Controls.MiddleClick.Command` | Runs a command on a middle click, eg. to open something in a new window. Settable from styles and control themes; inside a menu it also closes the menu. Used by the history menus of the address bar. |
+| Middle click | (an `ICommand`) | attached property `Controls.MiddleClick.Command` | Runs a command on a middle click, eg. to open something in a new window. Settable from styles and control themes; inside a menu it also closes the menu. Used by the history menus of the location bar. |
 | Loading spinner | (a boolean, eg. `IsLoading`) | style class `spinner` on a `MaterialIcon`, in `App.axaml` | Rotating loading icon. Bind `IsVisible` of the icon itself: it only animates while visible. Shown by the folder content and the status bar while loading. |
 
 ### Data grid
@@ -38,13 +38,13 @@ They share one `INodeGraphBrowser`, which pins and materializes the location wit
 
 | Widget | View model | Avalonia | Built on |
 |---|---|---|---|
-| Whole browser | `Widgets.FacetBrowserWidgetViewModel` | `Widgets.FacetBrowserWidget` | the panes below |
-| Address bar | `Widgets.AddressBar.AddressBarViewModel`, `BreadcrumbViewModel`, `HistoryMenuItemViewModel` | `Widgets.AddressBarWidget` | soft buttons, `MenuFlyout` history menus with middle click |
+| Whole browser | `Widgets.FacetBrowserWidgetViewModel` | `Widgets.FacetBrowserWidget` | the widgets below |
+| Location bar | `Widgets.LocationBar.LocationBarViewModel`, `BreadcrumbViewModel`, `HistoryMenuItemViewModel` | `Widgets.LocationBarWidget` | soft buttons, `MenuFlyout` history menus with middle click |
 | Folder tree | `Widgets.FolderTree.FolderTreeViewModel` | `Widgets.FolderTreeWidget` | Avalonia `TreeView`, node icon |
 | Folder content | `Widgets.FolderContent.FolderContentViewModel` | `Widgets.FolderContentWidget` | data grid (details), Avalonia `ListBox` with node icons (icons), error page |
 | Details grid | `Widgets.FolderContent.FolderContentGridViewModel` | `Widgets.FolderContentDataGrid` | data grid, node icon |
 | Status bar | `Widgets.StatusBar.StatusBarViewModel` | `Widgets.StatusBarWidget` | choice menu (theme), soft buttons, session menu, node action menu (selection) |
-| Node action menus | `Widgets.NodeActions.NodeActionsViewModel`, `NodeActionMenuItemViewModel` | `MenuFlyout` with `NodeActionMenuItemTheme` (`App.axaml`), shown by the folder content, the status bar and the address bar | Avalonia `MenuFlyout`, Material icons, assets; the action icon is `NodeActionIconTemplate` |
+| Node action menus | `Widgets.NodeActions.NodeActionsViewModel`, `NodeActionMenuItemViewModel` | `MenuFlyout` with `NodeActionMenuItemTheme` (`App.axaml`), shown by the folder content, the status bar and the location bar | Avalonia `MenuFlyout`, Material icons, assets; the action icon is `NodeActionIconTemplate` |
 | Action confirmation | `Widgets.NodeActions.NodeActionConfirmationViewModel`, `NodeActionConfirmationItemViewModel`, `NodeActionRunner`, `INodeActionConfirmationPresenter` | `Widgets.NodeActionConfirmationWindow`, shown by `HostedWindow` | modal `Window`, node icon |
 
 ## Non-visual building blocks

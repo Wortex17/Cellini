@@ -3,13 +3,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Cellini.UI.Widgets.AddressBar;
+using Cellini.UI.Widgets.LocationBar;
 
 namespace Cellini.Client.AvlGui.Widgets;
 
-public partial class AddressBarWidget : UserControl
+public partial class LocationBarWidget : UserControl
 {
-    public AddressBarWidget()
+    public LocationBarWidget()
     {
         InitializeComponent();
         // The history changes with every navigation, so list it only when a menu opens; the flyouts are reached via their buttons, see docs/AvaloniaQuirks.md
@@ -17,7 +17,7 @@ public partial class AddressBarWidget : UserControl
         ((PopupFlyoutBase)ForwardButton.ContextFlyout!).Opening += HandleHistoryFlyoutOpening;
     }
 
-    private AddressBarViewModel? ViewModel => DataContext as AddressBarViewModel;
+    private LocationBarViewModel? ViewModel => DataContext as LocationBarViewModel;
 
     private void HandleHistoryFlyoutOpening(object? sender, EventArgs e)
     {

@@ -11,13 +11,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 
-namespace Cellini.UI.Widgets.AddressBar;
+namespace Cellini.UI.Widgets.LocationBar;
 
 /// <summary>
-/// Navigation buttons plus an address bar showing the location as breadcrumbs, which turns into a text field for typing a path.
+/// Navigation buttons plus an address field showing the location as breadcrumbs, which turns into a text field for typing a path.
 /// The back and forward buttons also offer their history entries as menus.
 /// </summary>
-public sealed class AddressBarViewModel : ObservableObject, IDisposable
+public sealed class LocationBarViewModel : ObservableObject, IDisposable
 {
     public ObservableCollection<BreadcrumbViewModel> Breadcrumbs { get; } = [];
 
@@ -86,8 +86,8 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
     /// <param name="sessionCommands">Opens history entries in new windows; <c>null</c> if the client hosts no windows</param>
     /// <param name="locationActions">The actions of the location, owned by the caller; <c>null</c> to show none</param>
     /// <param name="assetProvider">Fetches the icons of Facets for the breadcrumbs</param>
-    public AddressBarViewModel(INodeGraphBrowser browser, INodePathCasingResolver casingResolver, IAssetProvider assetProvider, IUIDispatcher dispatcher,
-        ILogger<AddressBarViewModel> logger, IWindowSessionCommands? sessionCommands = null, NodeActionsViewModel? locationActions = null)
+    public LocationBarViewModel(INodeGraphBrowser browser, INodePathCasingResolver casingResolver, IAssetProvider assetProvider, IUIDispatcher dispatcher,
+        ILogger<LocationBarViewModel> logger, IWindowSessionCommands? sessionCommands = null, NodeActionsViewModel? locationActions = null)
     {
         LocationActions = locationActions;
         _assetProvider = assetProvider;
@@ -217,7 +217,7 @@ public sealed class AddressBarViewModel : ObservableObject, IDisposable
     private readonly IAssetProvider _assetProvider;
     private readonly IWindowSessionCommands? _sessionCommands;
     private readonly IUIDispatcher _dispatcher;
-    private readonly ILogger<AddressBarViewModel> _logger;
+    private readonly ILogger<LocationBarViewModel> _logger;
     private bool _isEditing;
     private string _editText = "";
     private string? _inputError;

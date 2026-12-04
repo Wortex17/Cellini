@@ -12,6 +12,7 @@ namespace Cellini.UI.Widgets.FolderContent;
 
 /// <summary>
 /// The content of the browser's location: its children as details list or icon grid, or an error page.
+/// Shown in the Browser pane of the file browser paradigm.
 /// </summary>
 /// <remarks>
 /// Expands a container location while it shows it, so the graph lists its children and keeps them up to date:

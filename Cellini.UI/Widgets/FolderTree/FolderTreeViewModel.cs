@@ -9,6 +9,7 @@ namespace Cellini.UI.Widgets.FolderTree;
 
 /// <summary>
 /// Folder tree of a browser, like the navigation pane of Explorer. Highlights the browser's location and navigates on selection.
+/// Shown in the Navigator pane of the file browser paradigm.
 /// </summary>
 /// <remarks>
 /// The graph's root itself is not shown, its children (the drives on Windows) are the top level.

@@ -1,10 +1,10 @@
 using Cellini.Core.Graph;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Cellini.UI.Widgets.AddressBar;
+namespace Cellini.UI.Widgets.LocationBar;
 
 /// <summary>
-/// One entry of the back or forward history menu of the address bar
+/// One entry of the back or forward history menu of the location bar
 /// </summary>
 public sealed class HistoryMenuItemViewModel
 {

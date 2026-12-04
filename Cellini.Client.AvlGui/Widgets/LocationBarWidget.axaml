@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Cellini.UI.Widgets.AddressBar"
+             xmlns:vm="using:Cellini.UI.Widgets.LocationBar"
              xmlns:controls="using:Cellini.Client.AvlGui.Controls"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
-             x:Class="Cellini.Client.AvlGui.Widgets.AddressBarWidget"
-             x:DataType="vm:AddressBarViewModel">
+             x:Class="Cellini.Client.AvlGui.Widgets.LocationBarWidget"
+             x:DataType="vm:LocationBarViewModel">
     <UserControl.Resources>
         <!-- Entries of the history menus: a click goes there, a middle click opens it in a new window.
              Set on the MenuFlyout itself, as it overrides a theme styled onto its presenter. -->
